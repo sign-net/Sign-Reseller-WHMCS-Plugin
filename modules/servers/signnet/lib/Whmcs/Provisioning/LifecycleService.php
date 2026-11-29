@@ -182,7 +182,7 @@ final class LifecycleService
         } catch (ApiException $exception) {
             return ErrorText::describe($exception);
         }
-        $this->links->save($link->withoutSuspension()->with(['lastError' => null]));
+        $this->links->save($link->withoutSuspension()->with(['suspendAttemptAt' => null, 'lastError' => null]));
         logActivity(sprintf(
             'Sign.net: portal %s unsuspended for service #%d%s.',
             $link->hostname,
@@ -201,7 +201,7 @@ final class LifecycleService
      */
     private function findNothingToLift(ServiceLink $link, array $params): string
     {
-        $this->links->save($link->withoutSuspension()->with(['lastError' => null]));
+        $this->links->save($link->withoutSuspension()->with(['suspendAttemptAt' => null, 'lastError' => null]));
         logActivity(sprintf(
             'Sign.net: portal %s was no longer suspended, so nothing was lifted for service #%d.',
             $link->hostname,
