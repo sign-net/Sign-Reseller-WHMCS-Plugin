@@ -123,6 +123,20 @@ final class ProvisionServiceTest extends ModuleTestCase
     }
 
     #[Test]
+    public function anApprovalLeftOverFromAnEarlierRunDoesNotConfirmALaterOne(): void
+    {
+        $this->links->save(new ServiceLink(self::SERVICE_ID, $this->serverId, approvedAt: time() - 3600));
+        $this->queueToken();
+        $this->transport->queueData(R::quota(['seats' => 4]));
+        $this->transport->queueData(R::package('pkg-1', ['seats' => 10]));
+
+        $result = $this->service()->create($this->params());
+
+        self::assertStringStartsWith(ProvisionService::HELD_PREFIX, $result);
+        self::assertNotContains(R::PROVISION_CALL, $this->calls());
+    }
+
+    #[Test]
     public function anApprovedOrderGoesPastTheAllowanceOnceByConfirmingIt(): void
     {
         $this->links->save(new ServiceLink(self::SERVICE_ID, $this->serverId, approvedAt: time()));

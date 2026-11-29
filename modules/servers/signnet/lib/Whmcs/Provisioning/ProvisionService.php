@@ -42,6 +42,8 @@ final class ProvisionService
 
     private const LOCK_WAIT_SECONDS = 5;
 
+    private const APPROVAL_LASTS_SECONDS = 300;
+
     private readonly AddonCatalogue $addons;
     private readonly PlanConverger $converger;
     private readonly UnansweredCall $unanswered;
@@ -643,7 +645,17 @@ final class ProvisionService
 
     private function confirms(ServiceLink $link, ProductSettings $product): bool
     {
-        return $product->confirmsOverAllowance() || $link->approvedAt !== null;
+        return $product->confirmsOverAllowance() || self::isFreshlyApproved($link);
+    }
+
+    /**
+     * An approval is for the run its button starts straight away. A run that ends before it reaches the
+     * plan (the lock is busy, the order cannot be read) leaves the approval on the link, so one older
+     * than that run could take is not honoured by a later change of plan.
+     */
+    private static function isFreshlyApproved(ServiceLink $link): bool
+    {
+        return $link->approvedAt !== null && time() - $link->approvedAt < self::APPROVAL_LASTS_SECONDS;
     }
 
     private static function withOrder(ServiceLink $link, OrderDetails $order): ServiceLink
