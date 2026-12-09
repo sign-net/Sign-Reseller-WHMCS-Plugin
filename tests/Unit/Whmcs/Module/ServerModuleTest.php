@@ -181,6 +181,10 @@ final class ServerModuleTest extends ModuleTestCase
         self::assertSame('Ann Lee &lt;owner@acme.test&gt;', $fields['Owner']);
         self::assertStringContainsString('Starter (STARTER)', $fields['Package']);
         self::assertStringContainsString('SEATS5 × 2', $fields['Package']);
+        self::assertStringContainsString(
+            'Allocated: Documents 500 · Seats 20 · Templates 25 · Notarisations from your allowance',
+            $fields['Package'],
+        );
         self::assertStringContainsString('DNS pending', $fields['Domain']);
         self::assertStringContainsString('cname.vercel-dns.com', $fields['Domain']);
         self::assertStringContainsString(

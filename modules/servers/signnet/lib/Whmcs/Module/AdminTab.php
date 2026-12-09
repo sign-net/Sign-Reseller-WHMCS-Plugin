@@ -6,8 +6,10 @@ namespace SignNet\Whmcs\Module;
 
 use SignNet\ResellerApi\Model\AssignedAddon;
 use SignNet\ResellerApi\Model\DnsRecord;
+use SignNet\ResellerApi\Model\ItemCode;
 use SignNet\ResellerApi\Model\PrivateLabel;
 use SignNet\ResellerApi\Model\TenantStatus;
+use SignNet\Whmcs\Admin\CatalogueLabels;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Support\Html;
 
@@ -122,7 +124,10 @@ final class AdminTab
         if ($assignment->allocated !== []) {
             $allocated = [];
             foreach ($assignment->allocated as $itemCode => $quantity) {
-                $allocated[] = sprintf('%s %d', $itemCode, $quantity);
+                // A portal given no notarisations is not barred from them: it notarises from the reseller's pool.
+                $allocated[] = $itemCode === ItemCode::NOTARIZATIONS && $quantity === 0
+                    ? 'Notarisations from your allowance'
+                    : sprintf('%s %d', CatalogueLabels::item((string) $itemCode), $quantity);
             }
             $parts[] = 'Allocated: ' . Html::escape(implode(' · ', $allocated));
         }
