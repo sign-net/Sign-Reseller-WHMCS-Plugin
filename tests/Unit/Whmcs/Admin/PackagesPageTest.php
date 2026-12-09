@@ -132,6 +132,26 @@ final class PackagesPageTest extends AdminPageTestCase
     }
 
     #[Test]
+    public function itHoldsTheNameAndDescriptionToWhatSignNetStores(): void
+    {
+        $html = $this->get(['page' => 'packages', 'action' => 'create']);
+
+        self::assertStringContainsString('maxlength="255" name="name"', $html);
+        self::assertStringContainsString('rows="3" maxlength="1024">', $html);
+    }
+
+    #[Test]
+    public function itRefusesAQuantitySignNetWouldRefuseWithoutNamingTheField(): void
+    {
+        $html = $this->post(['page' => 'packages', 'action' => 'create'], self::newPackage([
+            'seats' => ['included' => '10000001', 'bundle_size' => '', 'bundle_price' => ''],
+        ]));
+
+        self::assertStringContainsString('Included seats can be at most 10,000,000.', $html);
+        self::assertSame([], $this->calls());
+    }
+
+    #[Test]
     public function itShowsWhatSignNetHoldsInTheEditForm(): void
     {
         $this->queueToken();

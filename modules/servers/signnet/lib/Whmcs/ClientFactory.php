@@ -76,7 +76,20 @@ final class ClientFactory
             );
         }
         $key = ApiKey::parse($apiKey);
-        $config = new ClientConfig($baseUrl, $key, 'SignNet-WHMCS/' . Version::PLUGIN);
+        try {
+            $config = new ClientConfig($baseUrl, $key, 'SignNet-WHMCS/' . Version::PLUGIN);
+        } catch (\InvalidArgumentException $refused) {
+            // Over plain http the address is refused; the server record says nothing of a URL's scheme.
+            if (str_starts_with($baseUrl, 'http://')) {
+                throw new \InvalidArgumentException(
+                    'Sign.net\'s API is reached over https: tick the server\'s Secure setting, and enter its Hostname '
+                        . 'without http://.',
+                    0,
+                    $refused,
+                );
+            }
+            throw $refused;
+        }
 
         return new ResellerClient(
             $config,

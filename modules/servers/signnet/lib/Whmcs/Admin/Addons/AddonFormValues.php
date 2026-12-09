@@ -13,6 +13,7 @@ use SignNet\ResellerApi\Model\ItemCode;
 use SignNet\Whmcs\Admin\AdminRequest;
 use SignNet\Whmcs\Admin\CatalogueLabels;
 use SignNet\Whmcs\Admin\FormNumbers;
+use SignNet\Whmcs\Admin\ItemQuantity;
 use SignNet\Whmcs\Catalogue\PriceMapper;
 
 /**
@@ -150,7 +151,7 @@ final class AddonFormValues
             $granted = $this->grants[$itemCode] ?? '';
             if ($granted !== '') {
                 $label = sprintf('%s granted per unit', CatalogueLabels::item($itemCode));
-                $items[] = new AddonItem($itemCode, FormNumbers::wholeNumber($label, $granted));
+                $items[] = new AddonItem($itemCode, ItemQuantity::read($label, $granted));
             }
         }
 

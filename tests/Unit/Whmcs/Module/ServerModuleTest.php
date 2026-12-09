@@ -165,6 +165,26 @@ final class ServerModuleTest extends ModuleTestCase
     }
 
     #[Test]
+    public function theAdminTabSaysWhenSignNetSuspendedThePortalBeforeWhoCanLiftIt(): void
+    {
+        $this->insertService(self::SERVICE_ID, 'Suspended');
+        $this->linkPortal();
+        $this->queueToken();
+        $this->transport->queueData(R::label([
+            'suspendedBy' => 'Platform',
+            'suspendedAt' => 1_772_625_600_000, // 2026-03-04 12:00 UTC
+            'suspendReason' => 'Abuse report',
+        ]));
+
+        $fields = signnet_AdminServicesTabFields($this->params());
+
+        self::assertStringEndsWith(
+            'by Sign.net since 2026-03-04, and only Sign.net can lift it. Reason: Abuse report',
+            $fields['Portal status'],
+        );
+    }
+
+    #[Test]
     public function theAdminTabShowsWhatSignNetSaysAboutThePortal(): void
     {
         $this->insertService(self::SERVICE_ID, 'Active');
@@ -181,6 +201,10 @@ final class ServerModuleTest extends ModuleTestCase
         self::assertSame('Ann Lee &lt;owner@acme.test&gt;', $fields['Owner']);
         self::assertStringContainsString('Starter (STARTER)', $fields['Package']);
         self::assertStringContainsString('SEATS5 × 2', $fields['Package']);
+        self::assertStringContainsString(
+            'Allocated: Documents 500 · Seats 20 · Templates 25 · Notarisations from your allowance',
+            $fields['Package'],
+        );
         self::assertStringContainsString('DNS pending', $fields['Domain']);
         self::assertStringContainsString('cname.vercel-dns.com', $fields['Domain']);
         self::assertStringContainsString(

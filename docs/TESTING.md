@@ -128,6 +128,7 @@ Use these values, so the messages you see match this guide.
 2. Click “Test Connection” again.
 3. Replace the whole key with `hello` and test again.
 4. Put the full key back, test again, and save.
+5. Untick “Secure” and click “Test Connection”. Then tick it again, test, and save.
 
 - [ ] Step 1 says “Sign.net refused the API key. Check that the server's Password field holds a current snk_
   key. (request <id>)”
@@ -137,6 +138,8 @@ Use these values, so the messages you see match this guide.
 - [ ] Step 3 says “The Sign.net API key is malformed: expected "snk_live_" or "snk_test_", a 32-character key
   id and the secret, as shown when the key was created.”
 - [ ] Step 4 succeeds. A refused key pauses only its own token minting, so the full key is not held up.
+- [ ] Step 5 first says “Sign.net's API is reached over https: tick the server's Secure setting, and enter its
+  Hostname without http://.”, then succeeds once Secure is ticked again.
 
 **A4 · high · A key without every scope**
 
@@ -223,10 +226,12 @@ Create another package with code `QA1-START`.
 
 1. On QA1-START, click “Edit”, change the Description, and click “Save changes”.
 2. Click “Edit” again, and click “Save changes” without changing anything.
+3. Click “Edit” again, set Included Seats to `10000001`, and click “Save changes”. Then click “Cancel”.
 
 - [ ] The edit form says “Code QA1-START, priced in <currency>, billed monthly. These cannot change.”
 - [ ] Step 1 says “Package QA1-START was saved.”
 - [ ] Step 2 says “Nothing was changed.”
+- [ ] Step 3 says “Included seats can be at most 10,000,000.”, and QA1-START still includes 5 seats.
 
 **B5 · normal · Archive and activate**
 
@@ -348,7 +353,8 @@ Open the service in the admin area.
 - [ ] “Sign.net portal” links to the address and shows “tenant <id>”.
 - [ ] “Portal status” reads “Active”.
 - [ ] “Owner” shows the client's name and email address.
-- [ ] “Package” reads “QA Starter (QA1-START)”, then “Add-ons: QA1-SEATS × 1”, then an “Allocated:” line.
+- [ ] “Package” reads “QA Starter (QA1-START)”, then “Add-ons: QA1-SEATS × 1”, then an “Allocated:” line that
+  names each item, such as “Seats 10”. Notarisations, if listed, read “Notarisations from your allowance”.
 - [ ] “Portal users” counts the portal's seats. For now that is 1: the owner.
 - [ ] “Domain” reads “DNS pending”, with a Type / Name / Value table. The table is usually one CNAME record for
   p01.qa1-dns.example.com.
@@ -461,7 +467,7 @@ D3 and D4 need Sign.net to act on staging while you test, so arrange a time with
 3. Run “Suspend”, then “Unsuspend”.
 
 - [ ] After step 2:
-  - “Portal status” reads “Suspended”, with “by Sign.net, and only Sign.net can lift it since <date>. Reason:
+  - “Portal status” reads “Suspended”, with “by Sign.net since <date>, and only Sign.net can lift it. Reason:
     QA platform test”;
   - “Needs attention” says “WHMCS shows this service Active, but the portal is suspended.”;
   - the addon's Dashboard lists “Suspended in Sign.net, Active in WHMCS”.

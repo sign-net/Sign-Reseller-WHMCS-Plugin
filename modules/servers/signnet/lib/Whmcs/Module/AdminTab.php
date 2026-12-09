@@ -6,8 +6,10 @@ namespace SignNet\Whmcs\Module;
 
 use SignNet\ResellerApi\Model\AssignedAddon;
 use SignNet\ResellerApi\Model\DnsRecord;
+use SignNet\ResellerApi\Model\ItemCode;
 use SignNet\ResellerApi\Model\PrivateLabel;
 use SignNet\ResellerApi\Model\TenantStatus;
+use SignNet\Whmcs\Admin\CatalogueLabels;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Support\Html;
 
@@ -80,15 +82,18 @@ final class AdminTab
             return '<span class="label label-success">Active</span>';
         }
         $by = match ($label->suspendedBy) {
-            TenantStatus::SUSPENDED_BY_PLATFORM => 'by Sign.net, and only Sign.net can lift it',
+            TenantStatus::SUSPENDED_BY_PLATFORM => 'by Sign.net',
             TenantStatus::SUSPENDED_BY_RESELLER => 'by you',
             default => '',
         };
         $since = $label->suspendedAt === null ? '' : ' since ' . gmdate('Y-m-d', intdiv($label->suspendedAt, 1000));
+        $onlySignNet = $label->suspendedBy === TenantStatus::SUSPENDED_BY_PLATFORM
+            ? ', and only Sign.net can lift it'
+            : '';
         $reason = trim((string) $label->suspendReason);
 
         return '<span class="label label-warning">Suspended</span> '
-            . Html::escape(trim($by . $since) . ($reason === '' ? '' : '. Reason: ' . $reason));
+            . Html::escape(trim($by . $since) . $onlySignNet . ($reason === '' ? '' : '. Reason: ' . $reason));
     }
 
     private static function owner(PrivateLabel $label): string
@@ -122,7 +127,10 @@ final class AdminTab
         if ($assignment->allocated !== []) {
             $allocated = [];
             foreach ($assignment->allocated as $itemCode => $quantity) {
-                $allocated[] = sprintf('%s %d', $itemCode, $quantity);
+                // A portal given no notarisations is not barred from them: it notarises from the reseller's pool.
+                $allocated[] = $itemCode === ItemCode::NOTARIZATIONS && $quantity === 0
+                    ? 'Notarisations from your allowance'
+                    : sprintf('%s %d', CatalogueLabels::item($itemCode), $quantity);
             }
             $parts[] = 'Allocated: ' . Html::escape(implode(' · ', $allocated));
         }

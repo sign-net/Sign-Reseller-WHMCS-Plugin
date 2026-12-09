@@ -63,10 +63,13 @@ final class PackageFormView
         );
     }
 
+    /** Sign.net's limits, which its refusal does not name; a browser counts them as Sign.net does. */
     private static function nameAndDescription(PackageFormValues $values): string
     {
-        return AdminHtml::field('Name', AdminHtml::input('name', $values->name, ['required' => true]))
-            . AdminHtml::field('Description', AdminHtml::textarea('description', $values->description));
+        $name = AdminHtml::input('name', $values->name, ['required' => true, 'maxlength' => '255']);
+        $description = AdminHtml::textarea('description', $values->description, ['maxlength' => '1024']);
+
+        return AdminHtml::field('Name', $name) . AdminHtml::field('Description', $description);
     }
 
     private static function priceAndItems(PackageFormValues $values): string
