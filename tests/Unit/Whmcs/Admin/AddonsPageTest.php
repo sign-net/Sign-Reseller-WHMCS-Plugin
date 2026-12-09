@@ -56,6 +56,15 @@ final class AddonsPageTest extends AdminPageTestCase
     }
 
     #[Test]
+    public function itHoldsTheNameAndDescriptionToWhatSignNetStores(): void
+    {
+        $html = $this->get(['page' => 'addons', 'action' => 'create']);
+
+        self::assertStringContainsString('maxlength="255" name="name"', $html);
+        self::assertStringContainsString('rows="3" maxlength="1024">', $html);
+    }
+
+    #[Test]
     public function itRefusesAGrantSignNetWouldRefuseWithoutNamingTheField(): void
     {
         $html = $this->post(['page' => 'addons', 'action' => 'create'], [

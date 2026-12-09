@@ -132,6 +132,15 @@ final class PackagesPageTest extends AdminPageTestCase
     }
 
     #[Test]
+    public function itHoldsTheNameAndDescriptionToWhatSignNetStores(): void
+    {
+        $html = $this->get(['page' => 'packages', 'action' => 'create']);
+
+        self::assertStringContainsString('maxlength="255" name="name"', $html);
+        self::assertStringContainsString('rows="3" maxlength="1024">', $html);
+    }
+
+    #[Test]
     public function itRefusesAQuantitySignNetWouldRefuseWithoutNamingTheField(): void
     {
         $html = $this->post(['page' => 'packages', 'action' => 'create'], self::newPackage([
