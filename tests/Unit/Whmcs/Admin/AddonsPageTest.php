@@ -56,6 +56,23 @@ final class AddonsPageTest extends AdminPageTestCase
     }
 
     #[Test]
+    public function itRefusesAGrantSignNetWouldRefuseWithoutNamingTheField(): void
+    {
+        $html = $this->post(['page' => 'addons', 'action' => 'create'], [
+            'code' => 'DOCS100',
+            'name' => '100 documents',
+            'description' => '',
+            'currency' => 'USD',
+            'billing_cycle' => 'Monthly',
+            'price' => '15',
+            'items' => ['documents' => ['granted' => '10000001']],
+        ]);
+
+        self::assertStringContainsString('Documents granted per unit can be at most 10,000,000.', $html);
+        self::assertSame([], $this->calls());
+    }
+
+    #[Test]
     public function itCreatesAnAddonThatGrantsNotarisations(): void
     {
         $this->queueToken();
