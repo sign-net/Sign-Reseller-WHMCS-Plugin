@@ -22,6 +22,9 @@ use SignNet\ResellerApi\Exception\ValidationException;
  */
 final class ErrorText
 {
+    /** The plan is re-read on every run, so running again works from what the portal holds now. */
+    private const RUN_AGAIN = 'Run the action again to bring the portal in line with its product.';
+
     public static function describe(\Throwable $error): string
     {
         $text = match (true) {
@@ -173,6 +176,10 @@ final class ErrorText
                 . 'longer change. Its price still can.',
             ErrorCode::NO_SUBSCRIPTION => 'Sign.net has not put your reseller account on a plan, so no package '
                 . 'can be assigned. Contact Sign.net.',
+            ErrorCode::ALREADY_ASSIGNED => 'The portal already holds a package; it may have been given one in your '
+                . 'Sign.net console meanwhile. ' . self::RUN_AGAIN,
+            ErrorCode::ALREADY_ATTACHED => 'That add-on is already attached to the portal; it may have been '
+                . 'attached in your Sign.net console meanwhile. ' . self::RUN_AGAIN,
             default => 'Sign.net refused this (' . self::code($error) . ').',
         };
     }

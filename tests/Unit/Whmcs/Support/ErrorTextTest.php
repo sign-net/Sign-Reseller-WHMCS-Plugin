@@ -98,6 +98,16 @@ final class ErrorTextTest extends TestCase
             'Sign.net refused the add-on\'s quantity: it must be at least 1, and the add-on may grant no more '
                 . 'than 10,000,000 of any item in all.',
         ];
+        yield 'package already held' => [
+            new ConflictException('x', 400, 'already_assigned'),
+            'The portal already holds a package; it may have been given one in your Sign.net console '
+                . 'meanwhile. Run the action again to bring the portal in line with its product.',
+        ];
+        yield 'add-on already attached' => [
+            new ConflictException('x', 400, 'already_attached'),
+            'That add-on is already attached to the portal; it may have been attached in your Sign.net console '
+                . 'meanwhile. Run the action again to bring the portal in line with its product.',
+        ];
         yield 'taken address' => [
             new ConflictException('x', 400, 'host_taken'),
             'That portal address is already in use on Sign.net.',
