@@ -59,6 +59,8 @@ final class ClientAreaView
             'showLinks' => $state === self::ACTIVE && $whmcsStatus === 'Active',
             // Only a portal waiting on its DNS asks for records: a suspended one cannot be used either way.
             'dnsRecords' => $state === self::DNS_PENDING && $label !== null ? self::dnsRecords($label) : [],
+            // Until the address is connected there may be no records yet; checking again is what connects it.
+            'canCheckAgain' => $state === self::DNS_PENDING,
             'packageName' => $label?->package?->name,
             'addons' => self::addons($label),
             'allocated' => self::allocated($label),

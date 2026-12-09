@@ -54,6 +54,18 @@ final class ClientAreaViewTest extends TestCase
     }
 
     #[Test]
+    public function itOffersCheckAgainForAnAddressNotConnectedYetThoughThereAreNoRecordsToShow(): void
+    {
+        $link = new ServiceLink(serviceId: 7, serverId: 1, tenantId: 'tenant-1', hostname: 'sign.acme.test');
+        $unattached = ['attached' => false, 'verified' => false, 'records' => [], 'note' => null];
+        $label = PrivateLabel::fromArray(['domainSetup' => $unattached, ...self::ACTIVE] + ApiFixtures::privateLabel());
+
+        $view = ClientAreaView::variables(7, $link, $label, false, 'Active');
+
+        self::assertSame(['dns_pending', [], true], [$view['state'], $view['dnsRecords'], $view['canCheckAgain']]);
+    }
+
+    #[Test]
     public function itListsOneCnamePerNameBecauseANameHoldsOnlyOne(): void
     {
         $label = PrivateLabel::fromArray(['domainSetup' => [
