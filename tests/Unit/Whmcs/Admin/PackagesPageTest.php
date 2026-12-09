@@ -302,6 +302,32 @@ final class PackagesPageTest extends AdminPageTestCase
     }
 
     #[Test]
+    public function itDoesNotSellAnArchivedPackage(): void
+    {
+        $groupId = WhmcsCatalogueSchema::insertGroup('tblproductgroups', 'Portals');
+        $this->queueToken();
+        $package = ApiFixtures::package();
+        $package['billingPackage'] = ['isActive' => false] + ApiFixtures::packageSummary();
+        $this->transport->queueData($package);
+
+        $html = $this->post(['page' => 'packages', 'action' => 'product', 'id' => 'pkg-1'], [
+            'group_id' => (string) $groupId,
+            'name' => '',
+            'server_group_id' => '',
+            'over_allowance' => 'hold',
+            'termination' => 'never',
+        ]);
+
+        self::assertStringContainsString(
+            'Package STARTER is archived in Sign.net, so orders for a product selling it would fail. Activate it '
+            . 'to sell it in WHMCS.',
+            $html,
+        );
+        self::assertStringNotContainsString('Create product', $html);
+        self::assertSame([], WhmcsFake::$apiCalls);
+    }
+
+    #[Test]
     public function itLinksAnExistingProductToAPackage(): void
     {
         $productId = WhmcsCatalogueSchema::insertProduct('Legacy plan', 'cpanel');

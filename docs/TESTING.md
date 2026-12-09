@@ -230,10 +230,12 @@ Create another package with code `QA1-START`.
 
 **B5 · normal · Archive and activate**
 
-On QA1-PRO, click “Archive”, then “Activate”.
+On QA1-PRO, click “Archive”, then “WHMCS product”. Go back to packages and click “Activate”.
 
 - [ ] Archiving says “The package is archived. It still counts towards your 100, and its code stays taken.”
   The status reads “Archived”.
+- [ ] “WHMCS product” offers no form, and says “Package QA1-PRO is archived in Sign.net, so orders for a product
+  selling it would fail. Activate it to sell it in WHMCS.”
 - [ ] Activating says “The package is active again.”
 
 **B6 · critical · Create a WHMCS product from a package**
