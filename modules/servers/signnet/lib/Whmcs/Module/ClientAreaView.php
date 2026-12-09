@@ -21,6 +21,7 @@ final class ClientAreaView
     public const ACTIVE = 'active';
     public const SUSPENDED = 'suspended';
     public const DELETED = 'deleted';
+    public const UNAVAILABLE = 'unavailable';
 
     private const LABELS = [
         self::SETTING_UP => 'Setting up',
@@ -28,6 +29,7 @@ final class ClientAreaView
         self::ACTIVE => 'Active',
         self::SUSPENDED => 'Suspended',
         self::DELETED => 'Deleted',
+        self::UNAVAILABLE => 'Unavailable',
     ];
 
     /**
@@ -44,7 +46,7 @@ final class ClientAreaView
         bool $loadFailed,
         ?string $whmcsStatus,
     ): array {
-        $state = self::state($link, $label);
+        $state = self::state($link, $label, $loadFailed);
         $portalUrl = $link === null || $link->hostname === '' ? null : 'https://' . $link->hostname;
 
         return [
@@ -67,13 +69,18 @@ final class ClientAreaView
         ];
     }
 
-    private static function state(?ServiceLink $link, ?PrivateLabel $label): string
+    private static function state(?ServiceLink $link, ?PrivateLabel $label, bool $loadFailed): string
     {
         if ($link !== null && $link->state === ServiceLink::STATE_TERMINATED) {
             return self::DELETED;
         }
         if ($link === null || !$link->isLinked() || $label === null) {
-            return $link !== null && $link->state === ServiceLink::STATE_SUSPENDED ? self::SUSPENDED : self::SETTING_UP;
+            if ($link !== null && $link->state === ServiceLink::STATE_SUSPENDED) {
+                return self::SUSPENDED;
+            }
+
+            // Whether the portal exists is not known, so it is not called one being set up.
+            return $loadFailed ? self::UNAVAILABLE : self::SETTING_UP;
         }
         if ($label->isSuspended()) {
             return self::SUSPENDED;

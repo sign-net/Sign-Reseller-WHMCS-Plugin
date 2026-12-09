@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use SignNet\ResellerApi\Model\PrivateLabel;
 use SignNet\Tests\Unit\ResellerApi\ApiFixtures;
+use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Module\ClientAreaView;
 
 /**
@@ -15,6 +16,24 @@ use SignNet\Whmcs\Module\ClientAreaView;
  */
 final class ClientAreaViewTest extends TestCase
 {
+    #[Test]
+    public function itDoesNotCallAPortalItCouldNotLoadOneBeingSetUp(): void
+    {
+        $link = new ServiceLink(serviceId: 7, serverId: 1, tenantId: 'tenant-1', hostname: 'sign.acme.test');
+
+        $view = ClientAreaView::variables(7, $link, null, true, 'Active');
+
+        self::assertSame(['unavailable', 'Unavailable'], [$view['state'], $view['stateLabel']]);
+    }
+
+    #[Test]
+    public function itSaysAServiceWithNoPortalYetIsBeingSetUp(): void
+    {
+        $view = ClientAreaView::variables(7, new ServiceLink(serviceId: 7, serverId: 1), null, false, 'Pending');
+
+        self::assertSame('setting_up', $view['state']);
+    }
+
     #[Test]
     public function itListsOneCnamePerNameBecauseANameHoldsOnlyOne(): void
     {
