@@ -38,10 +38,18 @@ final class PlanConverger
      */
     public function converge(string $tenantId, DesiredPlan $plan, bool $confirmOverAllowance): ConvergeResult
     {
-        $managed = $this->byAddonId($plan->addonQuantities);
+        $codes = $this->codesById($plan->addonQuantities);
+        $managed = [];
+        foreach ($codes as $addonId => $code) {
+            $managed[$addonId] = $plan->addonQuantities[$code];
+        }
         $current = $this->client->getAssignment($tenantId);
         $diff = PlanDiff::between($current, $plan->packageId, $managed);
         $notes = $diff->warnings;
+        // Only an add-on to be attached must still be on sale; one the portal keeps as it is may be archived.
+        foreach ($diff->attach as $addonId => $quantity) {
+            $this->addons->require($codes[$addonId], $quantity);
+        }
 
         if ($diff->unassign) {
             $this->requireActive($plan->packageId);
@@ -86,6 +94,24 @@ final class PlanConverger
         $ordered = array_filter($plan->addonQuantities, static fn (int $quantity): bool => $quantity > 0);
 
         return $this->attachAll($tenantId, $this->byAddonId($ordered), $confirmOverAllowance, []);
+    }
+
+    /**
+     * @param array<array-key, int> $quantities Add-on code => quantity.
+     *
+     * @return array<string, string> Add-on id => its code as the plan names it.
+     *
+     * @throws PlanException When Sign.net has no such add-on.
+     * @throws ApiException
+     */
+    private function codesById(array $quantities): array
+    {
+        $codes = [];
+        foreach (array_keys($quantities) as $code) {
+            $codes[$this->addons->require((string) $code, 0)->addonId] = (string) $code;
+        }
+
+        return $codes;
     }
 
     /**
