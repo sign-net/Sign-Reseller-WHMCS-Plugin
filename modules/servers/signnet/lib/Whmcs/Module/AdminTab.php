@@ -82,15 +82,18 @@ final class AdminTab
             return '<span class="label label-success">Active</span>';
         }
         $by = match ($label->suspendedBy) {
-            TenantStatus::SUSPENDED_BY_PLATFORM => 'by Sign.net, and only Sign.net can lift it',
+            TenantStatus::SUSPENDED_BY_PLATFORM => 'by Sign.net',
             TenantStatus::SUSPENDED_BY_RESELLER => 'by you',
             default => '',
         };
         $since = $label->suspendedAt === null ? '' : ' since ' . gmdate('Y-m-d', intdiv($label->suspendedAt, 1000));
+        $onlySignNet = $label->suspendedBy === TenantStatus::SUSPENDED_BY_PLATFORM
+            ? ', and only Sign.net can lift it'
+            : '';
         $reason = trim((string) $label->suspendReason);
 
         return '<span class="label label-warning">Suspended</span> '
-            . Html::escape(trim($by . $since) . ($reason === '' ? '' : '. Reason: ' . $reason));
+            . Html::escape(trim($by . $since) . $onlySignNet . ($reason === '' ? '' : '. Reason: ' . $reason));
     }
 
     private static function owner(PrivateLabel $label): string
