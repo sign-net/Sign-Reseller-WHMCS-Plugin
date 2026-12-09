@@ -66,6 +66,15 @@ final class ClientFactoryTest extends ModuleTestCase
     }
 
     #[Test]
+    public function itAsksForTheSecureSettingWhenTheApiWouldBeReachedOverHttp(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('tick the server\'s Secure setting');
+
+        ClientFactory::fromParams($this->params(['serverhostname' => 'api-app.sign.net', 'serversecure' => '']));
+    }
+
+    #[Test]
     public function itRefusesAnUnknownServer(): void
     {
         $this->expectException(\InvalidArgumentException::class);
