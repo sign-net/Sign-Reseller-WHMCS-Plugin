@@ -34,15 +34,27 @@ final class ErrorText
             $error instanceof EndpointNotAvailableException => 'This Sign.net server does not offer that '
                 . 'endpoint yet; it may be older than this plugin.',
             $error instanceof TransportException => 'Could not reach Sign.net: ' . $error->getMessage(),
-            $error instanceof ServerException => sprintf(
-                'Sign.net could not complete the request (HTTP %s). Try again later.',
-                $error->httpStatus ?? 'error',
-            ),
+            $error instanceof ServerException => self::server($error),
             default => $error->getMessage(),
         };
         $requestId = $error instanceof ApiException ? $error->requestId : null;
 
         return $requestId === null ? $text : $text . ' (request ' . $requestId . ')';
+    }
+
+    private static function server(ServerException $error): string
+    {
+        $status = $error->httpStatus;
+        // A success whose body could not be read: the call may well have taken effect.
+        if ($status !== null && $status >= 200 && $status < 300) {
+            return sprintf(
+                'Sign.net answered (HTTP %d), but not in a form this plugin can read; it may be newer than this '
+                . 'plugin. Check the result in your Sign.net console before trying again.',
+                $status,
+            );
+        }
+
+        return sprintf('Sign.net could not complete the request (HTTP %s). Try again later.', $status ?? 'error');
     }
 
     private static function authentication(AuthenticationException $error): string

@@ -13,6 +13,7 @@ use SignNet\ResellerApi\Exception\ConflictException;
 use SignNet\ResellerApi\Exception\ForbiddenException;
 use SignNet\ResellerApi\Exception\NotFoundException;
 use SignNet\ResellerApi\Exception\RateLimitedException;
+use SignNet\ResellerApi\Exception\ServerException;
 use SignNet\ResellerApi\Exception\TransportException;
 use SignNet\ResellerApi\Exception\ValidationException;
 use SignNet\Whmcs\Support\ErrorText;
@@ -115,6 +116,15 @@ final class ErrorTextTest extends TestCase
         yield 'grants locked' => [
             new ConflictException('x', 400, 'addon_in_use'),
             'This add-on has been attached to a portal, so what it grants can no longer change. Its price still can.',
+        ];
+        yield 'an answer the plugin cannot read' => [
+            new ServerException('x', 200),
+            'Sign.net answered (HTTP 200), but not in a form this plugin can read; it may be newer than this '
+                . 'plugin. Check the result in your Sign.net console before trying again.',
+        ];
+        yield 'a server error' => [
+            new ServerException('x', 503),
+            'Sign.net could not complete the request (HTTP 503). Try again later.',
         ];
         yield 'unknown validation code' => [
             new ValidationException('x', 400, 'something_new'),
