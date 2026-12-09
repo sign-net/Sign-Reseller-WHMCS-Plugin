@@ -163,6 +163,21 @@ final class ProductFactoryTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function itDefaultsAnotherModulesSettingsEvenWhenTheyLookLikeThisModules(): void
+    {
+        $productId = WhmcsCatalogueSchema::insertProduct('Hosting', 'othermodule', [
+            'configoption2' => 'auto',
+            'configoption3' => 'always',
+        ]);
+
+        (new ProductFactory())->link($productId, 'pkg-1');
+
+        $product = Rows::first(Capsule::table('tblproducts')->where('id', $productId));
+        self::assertNotNull($product);
+        self::assertSame(['hold', 'cancel_requests'], [$product['configoption2'], $product['configoption3']]);
+    }
+
+    #[Test]
     public function itAddsOnlyTheOrderFieldsALinkedProductLacks(): void
     {
         $productId = WhmcsCatalogueSchema::insertProduct('Old plan');
