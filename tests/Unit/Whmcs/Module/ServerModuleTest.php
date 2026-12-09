@@ -172,7 +172,7 @@ final class ServerModuleTest extends ModuleTestCase
         $this->queueToken();
         $this->transport->queueData(R::label([
             'suspendedBy' => 'Platform',
-            'suspendedAt' => gmmktime(12, 0, 0, 3, 4, 2026) * 1000,
+            'suspendedAt' => 1_772_625_600_000, // 2026-03-04 12:00 UTC
             'suspendReason' => 'Abuse report',
         ]));
 

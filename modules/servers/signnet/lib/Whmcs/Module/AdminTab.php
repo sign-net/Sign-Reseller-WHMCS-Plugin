@@ -130,7 +130,7 @@ final class AdminTab
                 // A portal given no notarisations is not barred from them: it notarises from the reseller's pool.
                 $allocated[] = $itemCode === ItemCode::NOTARIZATIONS && $quantity === 0
                     ? 'Notarisations from your allowance'
-                    : sprintf('%s %d', CatalogueLabels::item((string) $itemCode), $quantity);
+                    : sprintf('%s %d', CatalogueLabels::item($itemCode), $quantity);
             }
             $parts[] = 'Allocated: ' . Html::escape(implode(' · ', $allocated));
         }
