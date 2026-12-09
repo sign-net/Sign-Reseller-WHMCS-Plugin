@@ -54,6 +54,15 @@ final class ErrorText
             );
         }
 
+        // A refusal with none of Sign.net's codes is most often a web page at the wrong address.
+        if ($status !== null && $status >= 400 && $status < 500 && $error->errorCode === null) {
+            return sprintf(
+                'Something other than Sign.net\'s API answered (HTTP %d). Check that the server\'s Hostname is the '
+                . 'Sign.net API host.',
+                $status,
+            );
+        }
+
         return sprintf('Sign.net could not complete the request (HTTP %s). Try again later.', $status ?? 'error');
     }
 

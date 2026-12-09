@@ -122,6 +122,11 @@ final class ErrorTextTest extends TestCase
             'Sign.net answered (HTTP 200), but not in a form this plugin can read; it may be newer than this '
                 . 'plugin. Check the result in your Sign.net console before trying again.',
         ];
+        yield 'a page that is not Sign.net\'s API' => [
+            new ServerException('x', 404),
+            'Something other than Sign.net\'s API answered (HTTP 404). Check that the server\'s Hostname is the '
+                . 'Sign.net API host.',
+        ];
         yield 'a server error' => [
             new ServerException('x', 503),
             'Sign.net could not complete the request (HTTP 503). Try again later.',
