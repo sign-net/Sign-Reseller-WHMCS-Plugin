@@ -109,7 +109,9 @@ final class ErrorText
         }
         if ($error->errorCode === ErrorCode::TOO_FREQUENT) {
             return 'Sign.net sends a person at most one set-password email every five minutes, counting the one '
-                . 'sent when the portal was created. Try again later.';
+                . 'sent when the portal was created. ' . ($error->retryAfterSeconds === null
+                    ? 'Try again later.'
+                    : sprintf('Try again in %d seconds.', $error->retryAfterSeconds));
         }
 
         return $error->retryAfterSeconds === null

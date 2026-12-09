@@ -360,7 +360,8 @@ Open the service in the admin area.
 2. After five minutes, click it again.
 
 - [ ] Step 1 is refused: “Sign.net sends a person at most one set-password email every five minutes, counting
-  the one sent when the portal was created. Try again later. (request <id>)”
+  the one sent when the portal was created. Try again in <n> seconds. (request <id>)”, where <n> is what is left
+  of the five minutes.
 - [ ] Step 2 succeeds, and the client's mailbox gets another set-password email.
 - [ ] The activity log has “Sign.net: set-password email resent to the owner of p01.qa1-dns.example.com.”
 

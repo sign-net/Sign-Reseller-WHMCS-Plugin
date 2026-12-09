@@ -52,7 +52,12 @@ final class ErrorTextTest extends TestCase
             'Sign.net is rate limiting these requests; try again in 30 seconds.',
         ];
         yield 'invite throttle' => [
-            new RateLimitedException('x', 300, 429, 'too_frequent'),
+            new RateLimitedException('x', 287, 429, 'too_frequent'),
+            'Sign.net sends a person at most one set-password email every five minutes, counting the one sent '
+                . 'when the portal was created. Try again in 287 seconds.',
+        ];
+        yield 'invite throttle with no wait given' => [
+            new RateLimitedException('x', null, 429, 'too_frequent'),
             'Sign.net sends a person at most one set-password email every five minutes, counting the one sent '
                 . 'when the portal was created. Try again later.',
         ];
