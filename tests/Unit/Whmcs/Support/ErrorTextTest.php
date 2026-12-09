@@ -84,6 +84,11 @@ final class ErrorTextTest extends TestCase
             new ValidationException('x', 400, 'host_reserved'),
             'Sign.net keeps that portal address for itself. Ask the customer for another.',
         ];
+        yield 'address under Sign.net\'s own domain' => [
+            new ValidationException('x', 400, 'host_under_base'),
+            'Sign.net does not give a portal an address under its own domain. Ask the customer for an address on a '
+                . 'domain of their own, such as sign.example.com.',
+        ];
         yield 'portal colour' => [
             new ValidationException('x', 400, 'invalid_color'),
             'Sign.net refused a portal colour. Check the colours in the addon\'s settings.',

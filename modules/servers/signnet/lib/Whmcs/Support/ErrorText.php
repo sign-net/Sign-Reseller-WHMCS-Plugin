@@ -131,6 +131,8 @@ final class ErrorText
                 . 'sign.example.com in the service\'s Portal address field.',
             ErrorCode::HOST_RESERVED => 'Sign.net keeps that portal address for itself. Ask the customer for '
                 . 'another.',
+            ErrorCode::HOST_UNDER_BASE => 'Sign.net does not give a portal an address under its own domain. Ask '
+                . 'the customer for an address on a domain of their own, such as sign.example.com.',
             ErrorCode::INVALID_COLOR => 'Sign.net refused a portal colour. Check the colours in the addon\'s '
                 . 'settings.',
             ErrorCode::INVALID_URL => 'Sign.net refused a portal web address. Check the portal support and '
