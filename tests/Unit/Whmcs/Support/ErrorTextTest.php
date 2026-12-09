@@ -88,9 +88,10 @@ final class ErrorTextTest extends TestCase
             'Sign.net refused a portal web address. Check the portal support and website URLs in the addon\'s '
                 . 'settings.',
         ];
-        yield 'the reseller itself' => [
+        yield 'not a live portal' => [
             new ValidationException('x', 400, 'invalid_target'),
-            'Sign.net refused: that is your reseller account itself, not one of its portals.',
+            'Sign.net refused: that is not one of your live portals. It may have been deleted in your Sign.net '
+                . 'console.',
         ];
         yield 'taken address' => [
             new ConflictException('x', 400, 'host_taken'),

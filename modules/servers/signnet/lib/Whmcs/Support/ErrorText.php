@@ -121,8 +121,8 @@ final class ErrorText
                 . 'settings.',
             ErrorCode::INVALID_URL => 'Sign.net refused a portal web address. Check the portal support and '
                 . 'website URLs in the addon\'s settings.',
-            ErrorCode::INVALID_TARGET => 'Sign.net refused: that is your reseller account itself, not one of '
-                . 'its portals.',
+            ErrorCode::INVALID_TARGET => 'Sign.net refused: that is not one of your live portals. It may have '
+                . 'been deleted in your Sign.net console.',
             ErrorCode::EMPTY_CODE => 'Enter a code.',
             ErrorCode::EMPTY_NAME => 'Enter a name.',
             ErrorCode::DUPLICATE_ITEM => 'Each item can be listed only once.',
