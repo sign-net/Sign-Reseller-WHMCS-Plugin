@@ -128,6 +128,11 @@ final class ErrorTextTest extends TestCase
             'Something other than Sign.net\'s API answered (HTTP 404). Check that the server\'s Hostname is the '
                 . 'Sign.net API host.',
         ];
+        yield 'a redirect' => [
+            new ServerException('x', 301),
+            'Sign.net\'s API was asked at an address that redirects elsewhere (HTTP 301). Tick the server\'s Secure '
+                . 'setting, and check that its Hostname is the Sign.net API host itself.',
+        ];
         yield 'a server error' => [
             new ServerException('x', 503),
             'Sign.net could not complete the request (HTTP 503). Try again later.',

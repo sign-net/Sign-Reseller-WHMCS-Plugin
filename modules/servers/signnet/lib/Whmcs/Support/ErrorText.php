@@ -54,6 +54,15 @@ final class ErrorText
             );
         }
 
+        // The plugin follows no redirects; plain http to an https-only host is the usual cause.
+        if ($status !== null && $status >= 300 && $status < 400) {
+            return sprintf(
+                'Sign.net\'s API was asked at an address that redirects elsewhere (HTTP %d). Tick the server\'s '
+                . 'Secure setting, and check that its Hostname is the Sign.net API host itself.',
+                $status,
+            );
+        }
+
         // A refusal with none of Sign.net's codes is most often a web page at the wrong address.
         if ($status !== null && $status >= 400 && $status < 500 && $error->errorCode === null) {
             return sprintf(
