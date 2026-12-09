@@ -17,7 +17,12 @@ use SignNet\Whmcs\Module\ClientAreaView;
 final class ClientAreaViewTest extends TestCase
 {
     /** A portal nobody has suspended. */
-    private const ACTIVE = ['status' => 'Active', 'suspendedAt' => null, 'suspendedBy' => null, 'suspendReason' => null];
+    private const ACTIVE = [
+        'status' => 'Active',
+        'suspendedAt' => null,
+        'suspendedBy' => null,
+        'suspendReason' => null,
+    ];
 
     #[Test]
     public function itDoesNotCallAPortalItCouldNotLoadOneBeingSetUp(): void
