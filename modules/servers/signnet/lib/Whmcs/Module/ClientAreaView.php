@@ -57,7 +57,8 @@ final class ClientAreaView
             'portalUrl' => $portalUrl,
             'organisationUrl' => $portalUrl === null ? null : $portalUrl . '/organisation',
             'showLinks' => $state === self::ACTIVE && $whmcsStatus === 'Active',
-            'dnsRecords' => $label === null || $label->domainSetup->verified ? [] : self::dnsRecords($label),
+            // Only a portal waiting on its DNS asks for records: a suspended one cannot be used either way.
+            'dnsRecords' => $state === self::DNS_PENDING && $label !== null ? self::dnsRecords($label) : [],
             'packageName' => $label?->package?->name,
             'addons' => self::addons($label),
             'allocated' => self::allocated($label),

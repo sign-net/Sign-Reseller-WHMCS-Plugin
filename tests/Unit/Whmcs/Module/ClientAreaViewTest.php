@@ -16,6 +16,9 @@ use SignNet\Whmcs\Module\ClientAreaView;
  */
 final class ClientAreaViewTest extends TestCase
 {
+    /** A portal nobody has suspended. */
+    private const ACTIVE = ['status' => 'Active', 'suspendedAt' => null, 'suspendedBy' => null, 'suspendReason' => null];
+
     #[Test]
     public function itDoesNotCallAPortalItCouldNotLoadOneBeingSetUp(): void
     {
@@ -35,6 +38,22 @@ final class ClientAreaViewTest extends TestCase
     }
 
     #[Test]
+    public function itAsksForNoDnsRecordsWhileThePortalIsSuspended(): void
+    {
+        $link = new ServiceLink(serviceId: 7, serverId: 1, tenantId: 'tenant-1', hostname: 'sign.acme.test');
+        $label = PrivateLabel::fromArray([
+            'status' => 'Suspended',
+            'suspendedAt' => 1_700_000_000_000,
+            'suspendedBy' => 'reseller',
+            'suspendReason' => null,
+        ] + ApiFixtures::privateLabel());
+
+        $view = ClientAreaView::variables(7, $link, $label, false, 'Suspended');
+
+        self::assertSame(['suspended', []], [$view['state'], $view['dnsRecords']]);
+    }
+
+    #[Test]
     public function itListsOneCnamePerNameBecauseANameHoldsOnlyOne(): void
     {
         $label = PrivateLabel::fromArray(['domainSetup' => [
@@ -47,9 +66,11 @@ final class ClientAreaViewTest extends TestCase
                 ['type' => 'TXT', 'name' => '_verify.acme.test', 'value' => 'other-token'],
             ],
             'note' => null,
-        ]] + ApiFixtures::privateLabel());
+        ], ...self::ACTIVE] + ApiFixtures::privateLabel());
 
-        $records = ClientAreaView::variables(7, null, $label, false, 'Active')['dnsRecords'];
+        $link = new ServiceLink(serviceId: 7, serverId: 1, tenantId: 'tenant-1', hostname: 'sign.acme.test');
+
+        $records = ClientAreaView::variables(7, $link, $label, false, 'Active')['dnsRecords'];
 
         self::assertSame([
             ['type' => 'CNAME', 'name' => 'sign.acme.test', 'value' => 'first.example.net'],
