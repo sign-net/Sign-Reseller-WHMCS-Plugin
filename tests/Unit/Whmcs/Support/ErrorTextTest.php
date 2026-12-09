@@ -93,6 +93,11 @@ final class ErrorTextTest extends TestCase
             'Sign.net refused: that is not one of your live portals. It may have been deleted in your Sign.net '
                 . 'console.',
         ];
+        yield 'add-on quantity' => [
+            new ValidationException('x', 400, 'invalid_quantity'),
+            'Sign.net refused the add-on\'s quantity: it must be at least 1, and the add-on may grant no more '
+                . 'than 10,000,000 of any item in all.',
+        ];
         yield 'taken address' => [
             new ConflictException('x', 400, 'host_taken'),
             'That portal address is already in use on Sign.net.',

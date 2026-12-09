@@ -136,7 +136,8 @@ final class ErrorText
             ErrorCode::EMPTY_NAME => 'Enter a name.',
             ErrorCode::DUPLICATE_ITEM => 'Each item can be listed only once.',
             ErrorCode::NO_GRANTS => 'An add-on must grant at least one item.',
-            ErrorCode::INVALID_QUANTITY => 'A quantity must be a whole number of at least 1.',
+            ErrorCode::INVALID_QUANTITY => 'Sign.net refused the add-on\'s quantity: it must be at least 1, '
+                . 'and the add-on may grant no more than 10,000,000 of any item in all.',
             ErrorCode::CONFIRMATION_INVALID, ErrorCode::CONFIRMATION_EXPIRED => 'Sign.net did not accept the '
                 . 'confirmation to go past the allowance, or it expired. Try again.',
             default => 'Sign.net refused the request (' . self::code($error) . ').',
