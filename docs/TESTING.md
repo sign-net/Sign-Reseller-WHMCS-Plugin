@@ -183,7 +183,8 @@ calls the API Sign.net has retired, so on staging its calls now fail.
 
 Open Addons → Sign.net Reseller → Dashboard.
 
-- [ ] “Plan and allowance” shows “Plan: <your plan's name> (Monthly).”, then the billing window.
+- [ ] “Plan and allowance” shows “Plan: <your plan's name> (Monthly).”, then “The Used column counts” and the
+  dates from one month ago to today (UTC).
 - [ ] A table lists Documents, Seats, Templates and Notarisations under “Included”, “Allocated now”, “Used
   outside packages”, “Remaining” and “Used”.
   The figures match the console's “Package quota” card, which calls Documents “Documents sent”. “Used outside
