@@ -22,6 +22,9 @@ use SignNet\Whmcs\Support\ErrorText;
  */
 final class PlanConverger
 {
+    /** The confirmations an allocation may send: the first, and one more when its figures went stale. */
+    private const CONFIRMATIONS = 2;
+
     public function __construct(
         private readonly ResellerClient $client,
         private readonly AddonCatalogue $addons,
@@ -136,19 +139,32 @@ final class PlanConverger
 
     private function assign(string $tenantId, string $packageId, bool $confirm): AllocationOutcome
     {
-        $outcome = $this->client->assignPackage($tenantId, $packageId);
-        if ($outcome->isConfirmationRequired() && $confirm) {
-            $outcome = $this->client->assignPackage($tenantId, $packageId, $outcome->confirmationKey);
-        }
-
-        return $outcome;
+        return self::confirming(
+            fn (?string $key): AllocationOutcome => $this->client->assignPackage($tenantId, $packageId, $key),
+            $confirm,
+        );
     }
 
     private function attach(string $tenantId, string $addonId, int $quantity, bool $confirm): AllocationOutcome
     {
-        $outcome = $this->client->attachAddon($tenantId, $addonId, $quantity);
-        if ($outcome->isConfirmationRequired() && $confirm) {
-            $outcome = $this->client->attachAddon($tenantId, $addonId, $quantity, $outcome->confirmationKey);
+        return self::confirming(
+            fn (?string $key): AllocationOutcome => $this->client->attachAddon($tenantId, $addonId, $quantity, $key),
+            $confirm,
+        );
+    }
+
+    /**
+     * Sends an allocation, and when told to confirm, sends it again with each confirmation key Sign.net
+     * hands back. A key goes stale when the allowance moves before it arrives, and Sign.net then asks
+     * again with fresh figures and a new key, so one more confirmation is allowed for that.
+     *
+     * @param \Closure(?string): AllocationOutcome $send Given the confirmation key, or null for none.
+     */
+    private static function confirming(\Closure $send, bool $confirm): AllocationOutcome
+    {
+        $outcome = $send(null);
+        for ($sent = 0; $confirm && $outcome->isConfirmationRequired() && $sent < self::CONFIRMATIONS; $sent++) {
+            $outcome = $send($outcome->confirmationKey);
         }
 
         return $outcome;
