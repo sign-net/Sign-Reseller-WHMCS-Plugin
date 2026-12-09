@@ -252,6 +252,24 @@ final class PackagesPageTest extends AdminPageTestCase
     }
 
     #[Test]
+    public function itShowsWhmcsNamesAsTheAdministratorTypedThem(): void
+    {
+        // WHMCS keeps what administrators type HTML-encoded.
+        WhmcsCatalogueSchema::insertGroup('tblproductgroups', 'Web &amp; Mail');
+        WhmcsCatalogueSchema::insertGroup('tblservergroups', 'EU &amp; UK');
+        WhmcsCatalogueSchema::insertProduct('Tom &amp; Jerry');
+        $this->queueToken();
+        $this->transport->queueData(ApiFixtures::package());
+
+        $html = $this->get(['page' => 'packages', 'action' => 'product', 'id' => 'pkg-1']);
+
+        self::assertStringContainsString('>Web &amp; Mail</option>', $html);
+        self::assertStringContainsString('>EU &amp; UK</option>', $html);
+        self::assertStringContainsString('>Tom &amp; Jerry (#1)</option>', $html);
+        self::assertStringNotContainsString('&amp;amp;', $html);
+    }
+
+    #[Test]
     public function itCreatesAWhmcsProductForAPackage(): void
     {
         $groupId = WhmcsCatalogueSchema::insertGroup('tblproductgroups', 'Portals');
