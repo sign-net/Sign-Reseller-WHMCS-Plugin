@@ -183,7 +183,8 @@ calls the API Sign.net has retired, so on staging its calls now fail.
 
 Open Addons → Sign.net Reseller → Dashboard.
 
-- [ ] “Plan and allowance” shows “Plan: <your plan's name> (Monthly).”, then the billing window.
+- [ ] “Plan and allowance” shows “Plan: <your plan's name> (Monthly).”, then “The Used column counts” and the
+  dates from one month ago to today (UTC).
 - [ ] A table lists Documents, Seats, Templates and Notarisations under “Included”, “Allocated now”, “Used
   outside packages”, “Remaining” and “Used”.
   The figures match the console's “Package quota” card, which calls Documents “Documents sent”. “Used outside
@@ -229,10 +230,12 @@ Create another package with code `QA1-START`.
 
 **B5 · normal · Archive and activate**
 
-On QA1-PRO, click “Archive”, then “Activate”.
+On QA1-PRO, click “Archive”, then “WHMCS product”. Go back to packages and click “Activate”.
 
 - [ ] Archiving says “The package is archived. It still counts towards your 100, and its code stays taken.”
   The status reads “Archived”.
+- [ ] “WHMCS product” offers no form, and says “Package QA1-PRO is archived in Sign.net, so orders for a product
+  selling it would fail. Activate it to sell it in WHMCS.”
 - [ ] Activating says “The package is active again.”
 
 **B6 · critical · Create a WHMCS product from a package**
@@ -357,7 +360,8 @@ Open the service in the admin area.
 2. After five minutes, click it again.
 
 - [ ] Step 1 is refused: “Sign.net sends a person at most one set-password email every five minutes, counting
-  the one sent when the portal was created. Try again later. (request <id>)”
+  the one sent when the portal was created. Try again in <n> seconds. (request <id>)”, where <n> is what is left
+  of the five minutes.
 - [ ] Step 2 succeeds, and the client's mailbox gets another set-password email.
 - [ ] The activity log has “Sign.net: set-password email resent to the owner of p01.qa1-dns.example.com.”
 

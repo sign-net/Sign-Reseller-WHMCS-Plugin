@@ -49,12 +49,16 @@ final class ProductFactory
     public function link(int $productId, string $packageId): void
     {
         $product = Rows::first(
-            Capsule::table('tblproducts')->select('configoption2', 'configoption3')->where('id', $productId),
+            Capsule::table('tblproducts')
+                ->select('servertype', 'configoption2', 'configoption3')
+                ->where('id', $productId),
         );
         if ($product === null) {
             throw new CatalogueException(sprintf('WHMCS has no product #%d.', $productId));
         }
-        $settings = ProductSettings::fromParams(['configoption1' => $packageId] + $product);
+        // Another module's settings sit in the same positions and can hold values that read as this module's.
+        $kept = $product['servertype'] === Version::MODULE ? $product : [];
+        $settings = ProductSettings::fromParams(['configoption1' => $packageId] + $kept);
         Capsule::table('tblproducts')
             ->where('id', $productId)
             ->update(['servertype' => Version::MODULE] + $settings->toConfigOptions());

@@ -87,19 +87,25 @@ final class AddonsPage implements Page
     private function update(AdminRequest $request, string $addonId): string
     {
         $values = AddonFormValues::fromRequest($request);
-        $grantsLocked = false;
+        $current = null;
         try {
             $client = $this->server->client();
             $current = $client->getAddon($addonId);
-            $grantsLocked = $current->grantsLocked;
             $update = $values->toUpdate($current);
             if ($update->toArray() === []) {
                 return $this->listing($request, AdminHtml::alert('info', 'Nothing was changed.'));
             }
             $client->updateAddon($addonId, $update);
         } catch (\Exception $error) {
-            return AdminHtml::alert('danger', ErrorText::describe($error))
-                . AddonFormView::edit($request, $addonId, $values, $grantsLocked);
+            // Locked grant fields are not submitted, so they are shown again as Sign.net holds them.
+            $grantsLocked = $current !== null && $current->grantsLocked;
+
+            return AdminHtml::alert('danger', ErrorText::describe($error)) . AddonFormView::edit(
+                $request,
+                $addonId,
+                $grantsLocked ? $values->withGrantsOf($current) : $values,
+                $grantsLocked,
+            );
         }
 
         return $this->listing($request, AdminHtml::alert('success', sprintf('Add-on %s was saved.', $values->code)));

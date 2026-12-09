@@ -50,7 +50,11 @@ final class QuotaView
             return $line;
         }
 
-        return $line . sprintf(' Billing window: %s to %s (UTC).', self::date($windowFrom), self::date($windowTo));
+        return $line . sprintf(
+            ' The Used column counts %s to %s (UTC).',
+            self::date($windowFrom),
+            self::date($windowTo),
+        );
     }
 
     /**

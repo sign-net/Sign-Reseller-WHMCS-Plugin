@@ -13,6 +13,7 @@ use SignNet\ResellerApi\Exception\ConflictException;
 use SignNet\ResellerApi\Exception\ForbiddenException;
 use SignNet\ResellerApi\Exception\NotFoundException;
 use SignNet\ResellerApi\Exception\RateLimitedException;
+use SignNet\ResellerApi\Exception\ServerException;
 use SignNet\ResellerApi\Exception\TransportException;
 use SignNet\ResellerApi\Exception\ValidationException;
 use SignNet\Whmcs\Support\ErrorText;
@@ -51,7 +52,12 @@ final class ErrorTextTest extends TestCase
             'Sign.net is rate limiting these requests; try again in 30 seconds.',
         ];
         yield 'invite throttle' => [
-            new RateLimitedException('x', 300, 429, 'too_frequent'),
+            new RateLimitedException('x', 287, 429, 'too_frequent'),
+            'Sign.net sends a person at most one set-password email every five minutes, counting the one sent '
+                . 'when the portal was created. Try again in 287 seconds.',
+        ];
+        yield 'invite throttle with no wait given' => [
+            new RateLimitedException('x', null, 429, 'too_frequent'),
             'Sign.net sends a person at most one set-password email every five minutes, counting the one sent '
                 . 'when the portal was created. Try again later.',
         ];
@@ -87,9 +93,25 @@ final class ErrorTextTest extends TestCase
             'Sign.net refused a portal web address. Check the portal support and website URLs in the addon\'s '
                 . 'settings.',
         ];
-        yield 'the reseller itself' => [
+        yield 'not a live portal' => [
             new ValidationException('x', 400, 'invalid_target'),
-            'Sign.net refused: that is your reseller account itself, not one of its portals.',
+            'Sign.net refused: that is not one of your live portals. It may have been deleted in your Sign.net '
+                . 'console.',
+        ];
+        yield 'add-on quantity' => [
+            new ValidationException('x', 400, 'invalid_quantity'),
+            'Sign.net refused the add-on\'s quantity: it must be at least 1, and the add-on may grant no more '
+                . 'than 10,000,000 of any item in all.',
+        ];
+        yield 'package already held' => [
+            new ConflictException('x', 400, 'already_assigned'),
+            'The portal already holds a package; it may have been given one in your Sign.net console '
+                . 'meanwhile. Run the action again to bring the portal in line with its product.',
+        ];
+        yield 'add-on already attached' => [
+            new ConflictException('x', 400, 'already_attached'),
+            'That add-on is already attached to the portal; it may have been attached in your Sign.net console '
+                . 'meanwhile. Run the action again to bring the portal in line with its product.',
         ];
         yield 'taken address' => [
             new ConflictException('x', 400, 'host_taken'),
@@ -115,6 +137,25 @@ final class ErrorTextTest extends TestCase
         yield 'grants locked' => [
             new ConflictException('x', 400, 'addon_in_use'),
             'This add-on has been attached to a portal, so what it grants can no longer change. Its price still can.',
+        ];
+        yield 'an answer the plugin cannot read' => [
+            new ServerException('x', 200),
+            'Sign.net answered (HTTP 200), but not in a form this plugin can read; it may be newer than this '
+                . 'plugin. Check the result in your Sign.net console before trying again.',
+        ];
+        yield 'a page that is not Sign.net\'s API' => [
+            new ServerException('x', 404),
+            'Something other than Sign.net\'s API answered (HTTP 404). Check that the server\'s Hostname is the '
+                . 'Sign.net API host.',
+        ];
+        yield 'a redirect' => [
+            new ServerException('x', 301),
+            'Sign.net\'s API was asked at an address that redirects elsewhere (HTTP 301). Tick the server\'s Secure '
+                . 'setting, and check that its Hostname is the Sign.net API host itself.',
+        ];
+        yield 'a server error' => [
+            new ServerException('x', 503),
+            'Sign.net could not complete the request (HTTP 503). Try again later.',
         ];
         yield 'unknown validation code' => [
             new ValidationException('x', 400, 'something_new'),

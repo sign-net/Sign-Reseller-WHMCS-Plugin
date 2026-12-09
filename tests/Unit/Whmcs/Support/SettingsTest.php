@@ -36,6 +36,18 @@ final class SettingsTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function itSendsAUrlAsTheResellerTypedIt(): void
+    {
+        // WHMCS saves the addon's settings HTML-encoded, as it receives them.
+        WhmcsSchema::setAddonSettings(['support_url' => 'https://help.reseller.test/?lang=en&amp;topic=sign']);
+
+        self::assertSame(
+            ['supportUrl' => 'https://help.reseller.test/?lang=en&topic=sign'],
+            Settings::load()->branding(),
+        );
+    }
+
+    #[Test]
     public function itLeavesOutAndNamesSettingsThatAreNotAUrlOrAColour(): void
     {
         WhmcsSchema::setAddonSettings([

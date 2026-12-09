@@ -252,6 +252,24 @@ final class PackagesPageTest extends AdminPageTestCase
     }
 
     #[Test]
+    public function itShowsWhmcsNamesAsTheAdministratorTypedThem(): void
+    {
+        // WHMCS keeps what administrators type HTML-encoded.
+        WhmcsCatalogueSchema::insertGroup('tblproductgroups', 'Web &amp; Mail');
+        WhmcsCatalogueSchema::insertGroup('tblservergroups', 'EU &amp; UK');
+        WhmcsCatalogueSchema::insertProduct('Tom &amp; Jerry');
+        $this->queueToken();
+        $this->transport->queueData(ApiFixtures::package());
+
+        $html = $this->get(['page' => 'packages', 'action' => 'product', 'id' => 'pkg-1']);
+
+        self::assertStringContainsString('>Web &amp; Mail</option>', $html);
+        self::assertStringContainsString('>EU &amp; UK</option>', $html);
+        self::assertStringContainsString('>Tom &amp; Jerry (#1)</option>', $html);
+        self::assertStringNotContainsString('&amp;amp;', $html);
+    }
+
+    #[Test]
     public function itCreatesAWhmcsProductForAPackage(): void
     {
         $groupId = WhmcsCatalogueSchema::insertGroup('tblproductgroups', 'Portals');
@@ -281,6 +299,32 @@ final class PackagesPageTest extends AdminPageTestCase
         );
         self::assertStringContainsString('<a href="configproducts.php?action=edit&amp;id=42">', $html);
         self::assertSame(2, Capsule::table('tblcustomfields')->where('relid', 42)->count());
+    }
+
+    #[Test]
+    public function itDoesNotSellAnArchivedPackage(): void
+    {
+        $groupId = WhmcsCatalogueSchema::insertGroup('tblproductgroups', 'Portals');
+        $this->queueToken();
+        $package = ApiFixtures::package();
+        $package['billingPackage'] = ['isActive' => false] + ApiFixtures::packageSummary();
+        $this->transport->queueData($package);
+
+        $html = $this->post(['page' => 'packages', 'action' => 'product', 'id' => 'pkg-1'], [
+            'group_id' => (string) $groupId,
+            'name' => '',
+            'server_group_id' => '',
+            'over_allowance' => 'hold',
+            'termination' => 'never',
+        ]);
+
+        self::assertStringContainsString(
+            'Package STARTER is archived in Sign.net, so orders for a product selling it would fail. Activate it '
+            . 'to sell it in WHMCS.',
+            $html,
+        );
+        self::assertStringNotContainsString('Create product', $html);
+        self::assertSame([], WhmcsFake::$apiCalls);
     }
 
     #[Test]

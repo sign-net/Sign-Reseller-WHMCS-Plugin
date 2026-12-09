@@ -80,6 +80,23 @@ final class AddonFormValues
     }
 
     /**
+     * These values with the grants $addon holds, for a form whose grant fields were locked and so not sent.
+     */
+    public function withGrantsOf(Addon $addon): self
+    {
+        return new self(
+            $this->code,
+            $this->name,
+            $this->description,
+            $this->currency,
+            $this->billingCycle,
+            $this->price,
+            $this->isActive,
+            self::fromAddon($addon)->grants,
+        );
+    }
+
+    /**
      * @throws \InvalidArgumentException Naming the field, when one cannot be read.
      */
     public function toInput(): AddonInput

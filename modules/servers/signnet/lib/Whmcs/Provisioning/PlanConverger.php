@@ -22,6 +22,9 @@ use SignNet\Whmcs\Support\ErrorText;
  */
 final class PlanConverger
 {
+    /** The confirmations an allocation may send: the first, and one more when its figures went stale. */
+    private const CONFIRMATIONS = 2;
+
     public function __construct(
         private readonly ResellerClient $client,
         private readonly AddonCatalogue $addons,
@@ -65,7 +68,7 @@ final class PlanConverger
             $this->client->removeAddon($tenantId, $attachment->subscriptionAddonId);
         }
 
-        return $this->attachAll($tenantId, $diff->attach, $confirmOverAllowance, $notes);
+        return $this->attachAll($tenantId, $diff->attach, $confirmOverAllowance, $notes, $diff->detach);
     }
 
     /**
@@ -106,17 +109,50 @@ final class PlanConverger
     /**
      * @param array<string, int> $quantities Add-on id => quantity.
      * @param list<string> $notes
+     * @param list<AssignedAddon> $replaced Attachments just removed so that these could replace them.
      */
-    private function attachAll(string $tenantId, array $quantities, bool $confirm, array $notes): ConvergeResult
-    {
+    private function attachAll(
+        string $tenantId,
+        array $quantities,
+        bool $confirm,
+        array $notes,
+        array $replaced = [],
+    ): ConvergeResult {
         foreach ($quantities as $addonId => $quantity) {
             $outcome = $this->attach($tenantId, $addonId, $quantity, $confirm);
             if ($outcome->isConfirmationRequired()) {
-                return ConvergeResult::held($outcome->warnings, $notes);
+                $unreplaced = array_values(array_filter(
+                    $replaced,
+                    static fn (AssignedAddon $addon): bool => array_key_exists($addon->addonId, $quantities),
+                ));
+
+                return ConvergeResult::held($outcome->warnings, [...$notes, ...$this->keep($tenantId, $unreplaced)]);
             }
+            unset($quantities[$addonId]);
         }
 
         return ConvergeResult::done($notes);
+    }
+
+    /**
+     * While a change of quantity waits for approval, the portal keeps the add-ons it held, rather than
+     * going without them: attaches again (confirming, since it held them a moment ago) those whose
+     * replacement is held.
+     *
+     * @param list<AssignedAddon> $addons
+     *
+     * @return list<string> A note for the activity log, when there was anything to keep.
+     */
+    private function keep(string $tenantId, array $addons): array
+    {
+        if ($addons === []) {
+            return [];
+        }
+        $failure = $this->reattach($tenantId, $addons);
+
+        return [$failure === null
+            ? sprintf('The portal keeps %s until the change is approved.', self::listed($addons))
+            : sprintf('The change is held, and %s', $failure)];
     }
 
     /**
@@ -136,19 +172,32 @@ final class PlanConverger
 
     private function assign(string $tenantId, string $packageId, bool $confirm): AllocationOutcome
     {
-        $outcome = $this->client->assignPackage($tenantId, $packageId);
-        if ($outcome->isConfirmationRequired() && $confirm) {
-            $outcome = $this->client->assignPackage($tenantId, $packageId, $outcome->confirmationKey);
-        }
-
-        return $outcome;
+        return self::confirming(
+            fn (?string $key): AllocationOutcome => $this->client->assignPackage($tenantId, $packageId, $key),
+            $confirm,
+        );
     }
 
     private function attach(string $tenantId, string $addonId, int $quantity, bool $confirm): AllocationOutcome
     {
-        $outcome = $this->client->attachAddon($tenantId, $addonId, $quantity);
-        if ($outcome->isConfirmationRequired() && $confirm) {
-            $outcome = $this->client->attachAddon($tenantId, $addonId, $quantity, $outcome->confirmationKey);
+        return self::confirming(
+            fn (?string $key): AllocationOutcome => $this->client->attachAddon($tenantId, $addonId, $quantity, $key),
+            $confirm,
+        );
+    }
+
+    /**
+     * Sends an allocation, and when told to confirm, sends it again with each confirmation key Sign.net
+     * hands back. A key goes stale when the allowance moves before it arrives, and Sign.net then asks
+     * again with fresh figures and a new key, so one more confirmation is allowed for that.
+     *
+     * @param \Closure(?string): AllocationOutcome $send Given the confirmation key, or null for none.
+     */
+    private static function confirming(\Closure $send, bool $confirm): AllocationOutcome
+    {
+        $outcome = $send(null);
+        for ($sent = 0; $confirm && $outcome->isConfirmationRequired() && $sent < self::CONFIRMATIONS; $sent++) {
+            $outcome = $send($outcome->confirmationKey);
         }
 
         return $outcome;
@@ -223,11 +272,20 @@ final class PlanConverger
      */
     private static function stillMissing(array $addons, ?string $reason): string
     {
-        $names = implode(', ', array_map(
+        return sprintf('attaching %s to it again failed', self::listed($addons))
+            . ($reason === null ? '.' : ': ' . $reason);
+    }
+
+    /**
+     * "SEATS5 (x1), DOCS100 (x2)".
+     *
+     * @param list<AssignedAddon> $addons
+     */
+    private static function listed(array $addons): string
+    {
+        return implode(', ', array_map(
             static fn (AssignedAddon $addon): string => sprintf('%s (x%d)', $addon->code, $addon->quantity),
             $addons,
         ));
-
-        return sprintf('attaching %s to it again failed', $names) . ($reason === null ? '.' : ': ' . $reason);
     }
 }

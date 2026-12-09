@@ -79,7 +79,8 @@ Open **Addons → Sign.net Reseller → Packages**.
 
 To set a product up by hand instead, open its **Module Settings** tab, choose *Sign.net Private
 Label*, and add two text custom fields: `Portal address` (required, shown on the order form) and
-`Portal name` (optional).
+`Portal name` (optional). To show customers other wording, keep the name before a `|`, as in
+`Portal address|Your portal's address`.
 
 ### The product's Module Settings
 

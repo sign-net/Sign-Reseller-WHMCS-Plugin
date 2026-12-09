@@ -9,7 +9,8 @@ use SignNet\Whmcs\Version;
 use WHMCS\Database\Capsule;
 
 /**
- * The Sign.net Reseller addon's settings, as saved on WHMCS's addon configuration page.
+ * The Sign.net Reseller addon's settings, as saved on WHMCS's addon configuration page. WHMCS saves
+ * them HTML-encoded, as it receives them, so they are decoded to what the reseller typed.
  */
 final class Settings
 {
@@ -66,7 +67,7 @@ final class Settings
     {
         $values = [];
         foreach (Rows::all(Capsule::table('tbladdonmodules')->where('module', Version::ADDON)) as $row) {
-            $values[(string) $row['setting']] = (string) $row['value'];
+            $values[(string) $row['setting']] = htmlspecialchars_decode((string) $row['value'], ENT_QUOTES);
         }
 
         return new self($values);
