@@ -110,6 +110,9 @@ final class PlanConverger
      * @param array<string, int> $quantities Add-on id => quantity.
      * @param list<string> $notes
      * @param list<AssignedAddon> $replaced Attachments just removed so that these could replace them.
+     *
+     * @throws PlanException When Sign.net refused a replacement (the message says what the portal kept).
+     * @throws ApiException
      */
     private function attachAll(
         string $tenantId,
@@ -119,12 +122,13 @@ final class PlanConverger
         array $replaced = [],
     ): ConvergeResult {
         foreach ($quantities as $addonId => $quantity) {
-            $outcome = $this->attach($tenantId, $addonId, $quantity, $confirm);
+            try {
+                $outcome = $this->attach($tenantId, $addonId, $quantity, $confirm);
+            } catch (ApiException $exception) {
+                $this->keepAfterRefusal($tenantId, self::unreplaced($replaced, $quantities), $exception);
+            }
             if ($outcome->isConfirmationRequired()) {
-                $unreplaced = array_values(array_filter(
-                    $replaced,
-                    static fn (AssignedAddon $addon): bool => array_key_exists($addon->addonId, $quantities),
-                ));
+                $unreplaced = self::unreplaced($replaced, $quantities);
 
                 return ConvergeResult::held($outcome->warnings, [...$notes, ...$this->keep($tenantId, $unreplaced)]);
             }
@@ -132,6 +136,43 @@ final class PlanConverger
         }
 
         return ConvergeResult::done($notes);
+    }
+
+    /**
+     * @param list<AssignedAddon> $replaced
+     * @param array<string, int> $notAttached Add-on id => quantity, of those not attached yet.
+     *
+     * @return list<AssignedAddon>
+     */
+    private static function unreplaced(array $replaced, array $notAttached): array
+    {
+        return array_values(array_filter(
+            $replaced,
+            static fn (AssignedAddon $addon): bool => array_key_exists($addon->addonId, $notAttached),
+        ));
+    }
+
+    /**
+     * When Sign.net refuses an add-on's new quantity, the portal keeps the add-ons it held rather than
+     * going without them until the next run: attaches again (confirming, since it held them a moment
+     * ago) those not yet replaced.
+     *
+     * @param list<AssignedAddon> $addons
+     *
+     * @throws PlanException Saying what was refused and what the portal kept.
+     * @throws ApiException When there was nothing to keep.
+     */
+    private function keepAfterRefusal(string $tenantId, array $addons, ApiException $refusal): never
+    {
+        if ($addons === []) {
+            throw $refusal;
+        }
+        $failure = $this->reattach($tenantId, $addons);
+        $kept = $failure === null
+            ? sprintf('The portal keeps %s as it was.', self::listed($addons))
+            : sprintf('The portal\'s add-ons were removed to change them, and %s', $failure);
+
+        throw new PlanException(ErrorText::describe($refusal) . ' ' . $kept, 0, $refusal);
     }
 
     /**

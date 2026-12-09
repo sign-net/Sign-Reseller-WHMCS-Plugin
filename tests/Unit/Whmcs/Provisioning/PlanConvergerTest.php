@@ -12,6 +12,7 @@ use SignNet\Whmcs\ClientFactory;
 use SignNet\Whmcs\Provisioning\AddonCatalogue;
 use SignNet\Whmcs\Provisioning\DesiredPlan;
 use SignNet\Whmcs\Provisioning\PlanConverger;
+use SignNet\Whmcs\Provisioning\PlanException;
 
 final class PlanConvergerTest extends ModuleTestCase
 {
@@ -94,6 +95,30 @@ final class PlanConvergerTest extends ModuleTestCase
         self::assertFalse($result->isDone);
         self::assertCount(2, $this->requestsTo(self::ATTACH_CALL));
         self::assertSame(['Add-on SEATS5 goes from 2 to 3 by replacing its attachment.'], $result->notes);
+    }
+
+    #[Test]
+    public function itKeepsAnAddonWhoseNewQuantityIsRefused(): void
+    {
+        $this->queueToken();
+        $this->transport->queueData(R::addonList('add-1', 'SEATS5'));
+        $this->transport->queueData(R::assignment('pkg-1', [
+            ['addonId' => 'add-1', 'code' => 'SEATS5', 'quantity' => 2, 'subscriptionAddonId' => 'sa-1'],
+        ]));
+        $this->transport->queueData(['outcome' => 'Removed']);
+        $this->transport->queueError(400, 'invalid_request');
+        $this->transport->queueData(R::attached('sa-2'));
+
+        try {
+            $this->converger()->converge(R::TENANT_ID, new DesiredPlan('pkg-1', ['SEATS5' => 3]), false);
+            self::fail('The refusal should have been reported.');
+        } catch (PlanException $exception) {
+            self::assertStringEndsWith('The portal keeps SEATS5 (x2) as it was.', $exception->getMessage());
+        }
+
+        $attachments = $this->requestsTo(self::ATTACH_CALL);
+        self::assertCount(2, $attachments);
+        self::assertSame(['addonId' => 'add-1', 'quantity' => 2], self::bodyOf($attachments[1]));
     }
 
     private function converger(): PlanConverger
