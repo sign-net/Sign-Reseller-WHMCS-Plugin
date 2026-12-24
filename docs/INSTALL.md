@@ -31,7 +31,9 @@ Nothing else is needed. The plugin loads its own classes and uses no Composer at
 
 1. **System Settings → Addon Modules → Sign.net Reseller → Activate.** This creates the plugin's
    tables and the "Sign.net Portal Welcome" email template. If you have limited WHMCS's database user, as WHMCS
-   suggests for daily use, give it back the `ALTER`, `CREATE` and `INDEX` privileges first.
+   suggests for daily use, give it back the `ALTER`, `CREATE` and `INDEX` privileges first. If the first
+   activation answers that a command was denied, give them back, delete the table `mod_signnet_services`, which is
+   still empty, and activate again. Without that, the table stays as it was made, without its keys.
 2. **Configure**: give your admin roles access, then set:
    - **Sign.net server**: the server the addon's pages use. Leave it on the first Sign.net server
      unless you have several.
