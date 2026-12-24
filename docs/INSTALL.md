@@ -228,6 +228,9 @@ Otherwise change the service's portal address first.
   the call made there rather than make a second, and it keeps the new address waiting while the call
   may still be running (ten minutes after it was sent), or while a portal created on the old address
   since the call might be the call's. The message then says how to go on.
+- **"Another command on this service is still running…"**: the plugin runs the commands on one service
+  one after the other. This one waited five seconds for the one before it, then gave up, and has
+  changed nothing. Run it again in a minute.
 - **"…was made for a WHMCS service since deleted…"**: WHMCS gave this service the id of a deleted
   service whose portal is still live. MySQL 5.7 and MariaDB before 10.2.4 can reuse the newest id
   after a restart, and an import can too. The plugin knows each service by the WHMCS order it came

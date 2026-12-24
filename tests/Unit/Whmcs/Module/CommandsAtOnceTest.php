@@ -8,14 +8,16 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use SignNet\Tests\Support\MeanwhileTransport;
 use SignNet\Tests\Support\ModuleTestCase;
+use SignNet\Tests\Support\MysqlLocks;
 use SignNet\Tests\Support\SignNetResponses as R;
+use SignNet\Tests\Support\WhmcsFake;
 use SignNet\Tests\Unit\ResellerApi\ApiFixtures;
 use SignNet\Whmcs\ClientFactory;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
 
 /**
- * Two of WHMCS's requests on one service at the same time: neither undoes what the other saved.
+ * Two of WHMCS's requests on one service at the same time: neither undoes what the other did.
  */
 final class CommandsAtOnceTest extends ModuleTestCase
 {
@@ -100,6 +102,74 @@ final class CommandsAtOnceTest extends ModuleTestCase
         $command($this->params());
 
         self::assertSame(ServiceLink::STATE_TERMINATED, $this->link()->state);
+    }
+
+    /**
+     * @return iterable<string, array{string}> The module function of each command that changes the service or its
+     *     portal.
+     */
+    public static function commandsThatRunAlone(): iterable
+    {
+        yield 'Create' => ['signnet_CreateAccount'];
+        yield 'Change Package' => ['signnet_ChangePackage'];
+        yield 'Suspend' => ['signnet_SuspendAccount'];
+        yield 'Unsuspend' => ['signnet_UnsuspendAccount'];
+        yield 'Terminate' => ['signnet_TerminateAccount'];
+        yield 'Apply plan' => ['signnet_applyPlan'];
+        yield 'Approve over-allowance & retry' => ['signnet_approveOverAllowance'];
+        yield 'Link existing portal' => ['signnet_linkPortal'];
+        yield 'Unlink (keeps the portal)' => ['signnet_unlinkPortal'];
+    }
+
+    /**
+     * @param callable-string $command
+     */
+    #[Test]
+    #[DataProvider('commandsThatRunAlone')]
+    public function aCommandDoesNothingWhileAnotherIsStillRunning(string $command): void
+    {
+        $link = $this->link();
+        $locks = new MysqlLocks();
+        $locks->areHeldElsewhere = true;
+
+        self::assertSame(
+            'Another command on this service is still running. Try again in a minute.',
+            $command($this->params()),
+        );
+        self::assertEquals($link, $this->link());
+        self::assertSame([], $this->calls());
+        self::assertSame([], WhmcsFake::$apiCalls);
+        self::assertSame('', WhmcsFake::moduleLogText(), 'It is not logged as a fault of the plugin.');
+    }
+
+    #[Test]
+    public function aCommandThatWaitedForAnotherWorksFromWhatThatOneDid(): void
+    {
+        $this->transport->queueData(['status' => 'deprovisioned']);
+        $locks = new MysqlLocks();
+        $locks->whileWaiting = function (): void {
+            self::assertSame('success', signnet_TerminateAccount($this->params(['configoption3' => 'always'])));
+        };
+
+        self::assertSame('success', signnet_SuspendAccount($this->params()));
+
+        self::assertSame(ServiceLink::STATE_TERMINATED, $this->link()->state);
+        self::assertSame([...self::FIRST_CALLS, 'DELETE ' . R::LABEL], $this->calls(), 'Nothing is left to suspend.');
+    }
+
+    #[Test]
+    public function anApprovalIsDoneWithTheServiceBeforeCreateRuns(): void
+    {
+        $locks = new MysqlLocks();
+        (new ServiceRepository())->save($this->link()->with(['tenantId' => null, 'state' => 'pending']));
+        WhmcsFake::$apiHandlers['ModuleCreate'] = static function () use ($locks): array {
+            self::assertFalse($locks->isAnyHeld(), 'Create waits for the command before it, so for this one too.');
+
+            return ['result' => 'success'];
+        };
+
+        self::assertSame('success', signnet_approveOverAllowance($this->params()));
+        self::assertNotNull($this->link()->approvedAt);
     }
 
     /**

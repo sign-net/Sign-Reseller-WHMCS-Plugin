@@ -23,6 +23,8 @@ use SignNet\Whmcs\Provisioning\PlanException;
 use SignNet\Whmcs\Provisioning\PortalDeletion;
 use SignNet\Whmcs\Provisioning\ProductSettings;
 use SignNet\Whmcs\Provisioning\ProvisionService;
+use SignNet\Whmcs\Provisioning\ServiceBusyException;
+use SignNet\Whmcs\Provisioning\ServiceLock;
 use SignNet\Whmcs\Provisioning\TerminationGuard;
 use SignNet\Whmcs\Support\ErrorText;
 use SignNet\Whmcs\Support\Html;
@@ -180,7 +182,11 @@ final class ServerModule
      */
     public static function suspendAccount(array $params): string
     {
-        return self::run($params, 'SuspendAccount', static fn (): string => self::lifecycle($params)->suspend($params));
+        return self::runAlone(
+            $params,
+            'SuspendAccount',
+            static fn (): string => self::lifecycle($params)->suspend($params),
+        );
     }
 
     /**
@@ -188,7 +194,7 @@ final class ServerModule
      */
     public static function unsuspendAccount(array $params): string
     {
-        return self::run(
+        return self::runAlone(
             $params,
             'UnsuspendAccount',
             static fn (): string => self::lifecycle($params)->unsuspend($params, RequestOrigin::isAdministrator()),
@@ -200,7 +206,7 @@ final class ServerModule
      */
     public static function terminateAccount(array $params): string
     {
-        return self::run(
+        return self::runAlone(
             $params,
             'TerminateAccount',
             static fn (): string => self::lifecycle($params)->terminate($params, TerminationGuard::forThisRequest()),
@@ -230,6 +236,7 @@ final class ServerModule
     {
         return self::run($params, $action, static function () use ($params, $action): string {
             $actions = new CustomActions(ClientFactory::fromParams($params), new ServiceRepository());
+            $serviceId = (int) $params['serviceid'];
 
             return match ($action) {
                 'applyPlan' => self::provisioning($params)->applyPlan($params),
@@ -237,8 +244,8 @@ final class ServerModule
                 'refresh' => $actions->refresh($params),
                 'retryDomainAttach' => $actions->retryDomainAttach($params),
                 'resendOwnerInvite' => $actions->resendOwnerInvite($params),
-                'linkPortal' => $actions->linkPortal($params),
-                'unlinkPortal' => $actions->unlinkPortal($params),
+                'linkPortal' => ServiceLock::run($serviceId, static fn () => $actions->linkPortal($params)),
+                'unlinkPortal' => ServiceLock::run($serviceId, static fn () => $actions->unlinkPortal($params)),
                 default => throw new \InvalidArgumentException('Unknown Sign.net action ' . $action . '.'),
             };
         });
@@ -344,6 +351,21 @@ final class ServerModule
     }
 
     /**
+     * Runs a command that changes the service or its portal, once any other on that service is done.
+     *
+     * @param array<string, mixed> $params
+     * @param \Closure(): string $work
+     */
+    private static function runAlone(array $params, string $action, \Closure $work): string
+    {
+        return self::run(
+            $params,
+            $action,
+            static fn (): string => ServiceLock::run((int) $params['serviceid'], $work),
+        );
+    }
+
+    /**
      * @param array<string, mixed> $params
      * @param \Closure(): string $work
      */
@@ -353,7 +375,11 @@ final class ServerModule
             Schema::ensure();
             $result = $work();
         } catch (
-            PlanException | InvalidOrderException | PortalUnavailableException | OrphanedLinkException $exception
+            PlanException
+            | InvalidOrderException
+            | PortalUnavailableException
+            | OrphanedLinkException
+            | ServiceBusyException $exception
         ) {
             $result = $exception->getMessage();
         } catch (PrivateLabelGoneException $exception) {

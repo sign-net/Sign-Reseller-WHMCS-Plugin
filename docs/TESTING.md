@@ -650,6 +650,18 @@ WHMCS's suspension reason instead. This case clears that record, which looks the
 - [ ] In step 5, the Dashboard lists “Suspended outside WHMCS”: the console's reason is not WHMCS's.
 - [ ] Step 6 succeeds, and “Portal status” reads “Active”.
 
+**D10 · normal · Two commands at once**
+
+WHMCS can hold back a second request of the same browser session until the first is done, so this case needs two.
+
+1. Sign in to the admin area in a second browser too, and open the p01 service in both.
+2. In the first, run Module Commands → “Suspend”, and straight after it “Unsuspend” in the second.
+
+- [ ] Unsuspend waits for Suspend: both succeed, the activity log has “Sign.net: portal p01.qa1-dns.example.com
+  suspended for service #<id>.”, then “… unsuspended for service #<id>.”, and “Portal status” reads “Active”.
+- [ ] If Sign.net takes more than five seconds over Suspend, Unsuspend answers “Another command on this service is
+  still running. Try again in a minute.” and changes nothing. Run it again.
+
 ### E. Plan changes
 
 Also on the p01 service.

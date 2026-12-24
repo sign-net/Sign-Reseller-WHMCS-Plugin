@@ -18,7 +18,6 @@ use SignNet\ResellerApi\Model\ProvisionRequest;
 use SignNet\ResellerApi\Model\Warning;
 use SignNet\ResellerApi\ResellerClient;
 use SignNet\ResellerApi\Support\Sleeper;
-use SignNet\Whmcs\Db\NamedLock;
 use SignNet\Whmcs\Db\OrphanedLinkException;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
@@ -42,8 +41,6 @@ final class ProvisionService
 
     /** Starts the message of an order held over the allowance, so it stands out in the module queue. */
     public const HELD_PREFIX = '[signnet:held] ';
-
-    private const LOCK_WAIT_SECONDS = 5;
 
     private const APPROVAL_LASTS_SECONDS = 300;
 
@@ -123,15 +120,18 @@ final class ProvisionService
      *
      * @throws PlanException
      * @throws OrphanedLinkException
+     * @throws ServiceBusyException
      */
     public function approveOverAllowance(int $serviceId): ServiceLink
     {
-        $link = $this->links->forService($serviceId);
-        if ($link === null) {
-            throw new PlanException('This service has not been provisioned yet, so there is nothing to approve.');
-        }
+        return ServiceLock::run($serviceId, function () use ($serviceId): ServiceLink {
+            $link = $this->links->forService($serviceId);
+            if ($link === null) {
+                throw new PlanException('This service has not been provisioned yet, so there is nothing to approve.');
+            }
 
-        return $this->links->save($link->with(['approvedAt' => time()]));
+            return $this->links->save($link->with(['approvedAt' => time()]));
+        });
     }
 
     /**
@@ -140,18 +140,13 @@ final class ProvisionService
      */
     private function locked(array $params, \Closure $work): string
     {
-        $run = static function () use ($work): string {
-            try {
-                return $work();
-            } catch (InvalidOrderException | PlanException | OrphanedLinkException $exception) {
-                return $exception->getMessage();
-            } catch (ApiException $exception) {
-                return ErrorText::describe($exception);
-            }
-        };
-
-        return NamedLock::run('provision:' . (int) $params['serviceid'], self::LOCK_WAIT_SECONDS, $run)
-            ?? 'Another provisioning run for this service is still going. Try again in a minute.';
+        try {
+            return ServiceLock::run((int) $params['serviceid'], $work);
+        } catch (InvalidOrderException | PlanException | OrphanedLinkException | ServiceBusyException $exception) {
+            return $exception->getMessage();
+        } catch (ApiException $exception) {
+            return ErrorText::describe($exception);
+        }
     }
 
     /**
