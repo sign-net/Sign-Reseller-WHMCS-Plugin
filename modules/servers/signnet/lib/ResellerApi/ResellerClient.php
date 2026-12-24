@@ -15,6 +15,7 @@ use SignNet\ResellerApi\Internal\ConsoleSender;
 use SignNet\ResellerApi\Internal\ConsoleSlug;
 use SignNet\ResellerApi\Internal\ErrorMapper;
 use SignNet\ResellerApi\Internal\Exchange;
+use SignNet\ResellerApi\Internal\MultipartForm;
 use SignNet\ResellerApi\Internal\Payload;
 use SignNet\ResellerApi\Internal\RequestFactory;
 use SignNet\ResellerApi\Internal\RequestSender;
@@ -26,19 +27,23 @@ use SignNet\ResellerApi\Model\AddonSummary;
 use SignNet\ResellerApi\Model\AddonUpdate;
 use SignNet\ResellerApi\Model\AllocationOutcome;
 use SignNet\ResellerApi\Model\Assignment;
+use SignNet\ResellerApi\Model\Branding;
 use SignNet\ResellerApi\Model\DomainSetup;
+use SignNet\ResellerApi\Model\LogoImage;
 use SignNet\ResellerApi\Model\NewPerson;
 use SignNet\ResellerApi\Model\Package;
 use SignNet\ResellerApi\Model\PackageInput;
 use SignNet\ResellerApi\Model\PackageSummary;
 use SignNet\ResellerApi\Model\PackageUpdate;
 use SignNet\ResellerApi\Model\Points;
+use SignNet\ResellerApi\Model\PortalColor;
 use SignNet\ResellerApi\Model\PortalUser;
 use SignNet\ResellerApi\Model\PrivateLabel;
 use SignNet\ResellerApi\Model\PrivateLabelSummary;
 use SignNet\ResellerApi\Model\ProvisionRequest;
 use SignNet\ResellerApi\Model\ProvisionResult;
 use SignNet\ResellerApi\Model\Quota;
+use SignNet\ResellerApi\Model\SupportContact;
 use SignNet\ResellerApi\Model\SuspensionState;
 use SignNet\ResellerApi\Model\Usage;
 use SignNet\ResellerApi\Model\Utilisation;
@@ -270,6 +275,104 @@ final class ResellerClient
     public function resendInvite(string $tenantId, string $userId): void
     {
         $this->call('POST', self::path('/private-labels/%s/users/%s/invite', $tenantId, $userId), [])->requireOk();
+    }
+
+    /**
+     * @throws ApiException
+     * @throws \InvalidArgumentException When the hostname is blank or unusable in a URL.
+     */
+    public function getBranding(string $hostname): Branding
+    {
+        return $this->authorized
+            ->send('GET', self::path('/tenant/%s/config.json', $hostname), null, $this->config->timeout)
+            ->decode([Branding::class, 'fromArray']);
+    }
+
+    /**
+     * Changes a portal's colours, which it may take up to five minutes to show.
+     *
+     * @param array<string, string|null> $colors A PortalColor name => hex; a colour left out stays as it is. Null,
+     *     for the footer alone, gives it back the colour of the portal's own design.
+     *
+     * @throws ApiException
+     * @throws \InvalidArgumentException When the hostname is blank, or a name is not a colour's.
+     */
+    public function updateColors(string $hostname, array $colors): void
+    {
+        Assert::notBlank('hostname', $hostname);
+        if (array_diff(array_keys($colors), PortalColor::ALL) !== []) {
+            throw new \InvalidArgumentException('A portal colour has an unknown name.');
+        }
+
+        $this->authorized->send(
+            'POST',
+            '/console/tenant/update-colors',
+            ['domain' => $hostname] + $colors,
+            $this->config->timeout,
+        )->requireOk();
+    }
+
+    /**
+     * Replaces a portal's logos; one that is null stays as it is.
+     *
+     * @param LogoImage|null $header For the top bar and the footer. Sign.net fits it in 270 × 90 pixels.
+     * @param LogoImage|null $signIn For the sign-in page. Sign.net fits it in 500 × 500 pixels.
+     *
+     * @throws ApiException
+     * @throws \InvalidArgumentException When the hostname is blank, or there is no logo.
+     */
+    public function uploadLogos(string $hostname, ?LogoImage $header, ?LogoImage $signIn): void
+    {
+        Assert::notBlank('hostname', $hostname);
+        $logos = array_filter(['logo' => $header, 'bannerLogo' => $signIn]);
+        if ($logos === []) {
+            throw new \InvalidArgumentException('Give at least one logo.');
+        }
+        $form = new MultipartForm();
+        $form->addField('data', json_encode(['domain' => $hostname], JSON_THROW_ON_ERROR));
+        foreach ($logos as $name => $logo) {
+            $form->addFile($name, $logo->contents, $logo->mimeType);
+        }
+
+        $this->authorized->upload('/console/tenant/upload-logos', $form, $this->config->timeout)->requireOk();
+    }
+
+    /**
+     * Gives a portal the logos of another, in place of its own.
+     *
+     * @throws ApiException
+     * @throws \InvalidArgumentException When a hostname is blank.
+     */
+    public function copyLogos(string $fromHostname, string $toHostname): void
+    {
+        Assert::notBlank('hostname', $fromHostname);
+        Assert::notBlank('hostname', $toHostname);
+
+        $this->authorized->send(
+            'POST',
+            '/console/tenant/copy-logos',
+            ['from' => $fromHostname, 'to' => $toHostname],
+            $this->config->timeout,
+        )->requireOk();
+    }
+
+    /**
+     * @throws ApiException
+     */
+    public function getSupportContact(): SupportContact
+    {
+        return $this->authorized->send('GET', '/console/dashboard', null, $this->config->timeout)
+            ->data([SupportContact::class, 'fromArray']);
+    }
+
+    /**
+     * @return SupportContact As Sign.net now has it.
+     *
+     * @throws ApiException
+     */
+    public function updateSupportContact(SupportContact $contact): SupportContact
+    {
+        return $this->call('POST', '/support-contact', $contact->toArray())->data([SupportContact::class, 'fromArray']);
     }
 
     /**

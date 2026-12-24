@@ -27,26 +27,39 @@ final class RequestFactory
         int $timeoutSeconds,
         bool $isReadOnly = false,
     ): Request {
-        $headers = [
-            'User-Agent' => $this->config->userAgent,
-            'Accept' => 'application/json',
-            'X-Request-Id' => self::newRequestId(),
-        ];
-        $body = null;
-        if ($payload !== null) {
-            $body = self::encode($payload);
-            $headers['Content-Type'] = 'application/json';
-        }
-
         return new Request(
             $method,
             $this->config->baseUrl . $path,
-            $headers,
-            $body,
+            $payload === null ? $this->headers() : $this->headers() + ['Content-Type' => 'application/json'],
+            $payload === null ? null : self::encode($payload),
             $timeoutSeconds,
             $this->config->connectTimeout,
             $isReadOnly,
         );
+    }
+
+    public function upload(string $path, MultipartForm $form, int $timeoutSeconds): Request
+    {
+        return new Request(
+            'POST',
+            $this->config->uploadBaseUrl . $path,
+            $this->headers() + ['Content-Type' => $form->contentType()],
+            $form->body(),
+            $timeoutSeconds,
+            $this->config->connectTimeout,
+        );
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function headers(): array
+    {
+        return [
+            'User-Agent' => $this->config->userAgent,
+            'Accept' => 'application/json',
+            'X-Request-Id' => self::newRequestId(),
+        ];
     }
 
     /**

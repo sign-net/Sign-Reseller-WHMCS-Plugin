@@ -13,7 +13,7 @@ use SignNet\Whmcs\Version;
 
 /**
  * Writes every call to Sign.net to WHMCS's module log (Utilities > Logs > Module Log), with the
- * API key, access tokens and confirmation keys masked.
+ * API key, access tokens and confirmation keys masked. Of uploaded files, only the size is kept.
  */
 final class LoggingTransport implements Transport
 {
@@ -47,6 +47,15 @@ final class LoggingTransport implements Transport
         return preg_replace(self::SECRET_FIELDS, '$1"' . self::MASK . '"', $json) ?? self::MASK;
     }
 
+    private static function body(Request $request): string
+    {
+        $body = $request->body ?? '';
+
+        return str_starts_with($request->header('Content-Type') ?? '', 'multipart/')
+            ? sprintf('(files, %s bytes in all)', number_format(strlen($body)))
+            : self::mask($body);
+    }
+
     private function log(Request $request, string $response): void
     {
         $secrets = [$this->apiKey->reveal()];
@@ -59,7 +68,7 @@ final class LoggingTransport implements Transport
         logModuleCall(
             Version::MODULE,
             $request->method . ' ' . $request->target() . ($requestId === null ? '' : ' [' . $requestId . ']'),
-            self::mask($request->body ?? ''),
+            self::body($request),
             $response,
             '',
             $secrets,

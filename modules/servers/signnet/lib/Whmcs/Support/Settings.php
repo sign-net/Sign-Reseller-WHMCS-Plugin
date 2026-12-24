@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SignNet\Whmcs\Support;
 
+use SignNet\ResellerApi\Model\PortalColor;
 use SignNet\Whmcs\Db\Rows;
 use SignNet\Whmcs\Version;
 use WHMCS\Database\Capsule;
@@ -24,21 +25,18 @@ final class Settings
     ];
 
     public const COLOUR_SETTINGS = [
-        'color_primary' => 'colorPrimary',
-        'color_primary_foreground' => 'colorPrimaryForeground',
-        'color_accent' => 'colorAccent',
-        'color_accent_foreground' => 'colorAccentForeground',
-        'color_app_bar_background' => 'colorAppBarBackground',
-        'color_footer_background' => 'colorFooterBackground',
+        'color_primary' => PortalColor::PRIMARY,
+        'color_primary_foreground' => PortalColor::PRIMARY_TEXT,
+        'color_accent' => PortalColor::ACCENT,
+        'color_accent_foreground' => PortalColor::ACCENT_TEXT,
+        'color_app_bar_background' => PortalColor::TOP_BAR,
+        'color_footer_background' => PortalColor::FOOTER,
     ];
 
     private const DEFAULT_LOW_ALLOWANCE_PERCENT = 10;
 
     /** Sign.net's limit on a portal's support and website URLs, in characters. */
     private const MAX_URL_LENGTH = 500;
-
-    /** The backend stores colours as #rgb or #rrggbb. */
-    private const COLOUR_PATTERN = '/^#([0-9a-f]{3}|[0-9a-f]{6})$/iD';
 
     /**
      * @param array<string, string> $values
@@ -103,7 +101,7 @@ final class Settings
         }
         foreach (self::COLOUR_SETTINGS as $setting => $key) {
             $colour = $this->value($setting);
-            if (preg_match(self::COLOUR_PATTERN, $colour) === 1) {
+            if (PortalColor::isHex($colour)) {
                 $branding[$key] = strtolower($colour);
             }
         }
@@ -127,7 +125,7 @@ final class Settings
         }
         foreach (array_keys(self::COLOUR_SETTINGS) as $setting) {
             $colour = $this->value($setting);
-            if ($colour !== '' && preg_match(self::COLOUR_PATTERN, $colour) !== 1) {
+            if ($colour !== '' && !PortalColor::isHex($colour)) {
                 $invalid[] = $setting;
             }
         }

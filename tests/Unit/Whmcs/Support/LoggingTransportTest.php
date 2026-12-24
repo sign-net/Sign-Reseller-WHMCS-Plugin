@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SignNet\Tests\Unit\Whmcs\Support;
 
 use PHPUnit\Framework\Attributes\Test;
+use SignNet\ResellerApi\Model\LogoImage;
 use SignNet\Tests\Support\ModuleTestCase;
 use SignNet\Tests\Support\SignNetResponses as R;
 use SignNet\Tests\Support\WhmcsFake;
@@ -30,6 +31,20 @@ final class LoggingTransportTest extends ModuleTestCase
         self::assertStringContainsString('HTTP 200', WhmcsFake::$moduleCalls[2]['response']);
         self::assertStringContainsString('Reseller Pro', WhmcsFake::$moduleCalls[2]['response']);
         self::assertNoSecretsLogged();
+    }
+
+    #[Test]
+    public function itLogsTheSizeOfUploadedFilesNotTheFiles(): void
+    {
+        $this->queueToken();
+        $this->transport->queueData(['message' => 'Logos updated successfully.']);
+
+        ClientFactory::fromParams($this->params())
+            ->uploadLogos('sign.acme.test', LogoImage::of('<svg>' . str_repeat('x', 2_000) . '</svg>'), null);
+
+        $upload = array_slice(WhmcsFake::$moduleCalls, -1);
+        self::assertStringStartsWith('POST /console/tenant/upload-logos', $upload[0]['action'] ?? '');
+        self::assertMatchesRegularExpression('/^\(files, 2,[0-9]{3} bytes in all\)$/D', $upload[0]['request'] ?? '');
     }
 
     #[Test]
