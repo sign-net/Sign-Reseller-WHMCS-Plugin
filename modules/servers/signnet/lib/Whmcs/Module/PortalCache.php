@@ -27,8 +27,9 @@ use SignNet\Whmcs\Support\ErrorText;
  * Some failed reads are remembered too, so a page opened again and again does not spend the rate
  * limits every order shares: Sign.net rate limiting, failing, out of reach, or saying the portal is
  * not this reseller's, for a minute or as long as Sign.net asks. Other refusals, such as a key that
- * lacks a scope, are for an administrator to fix and are asked about again on the next view. Reading
- * fresh, as "Refresh from Sign.net" does, asks Sign.net anyway.
+ * lacks a scope, are for an administrator to fix and are asked about again on the next view.
+ *
+ * A command asks Sign.net whatever a page was told, and the next page shows what it read.
  */
 final class PortalCache
 {
@@ -49,19 +50,30 @@ final class PortalCache
     }
 
     /**
+     * The portal for a page.
+     *
      * @param ResellerClient $client With the server's API key.
      *
      * @throws PrivateLabelGoneException When the portal was deleted.
      * @throws PortalUnavailableException When a recent read failed, until it is tried again.
      * @throws ApiException
      */
-    public function get(ResellerClient $client, string $tenantId, bool $fresh = false): PrivateLabel
+    public function get(ResellerClient $client, string $tenantId): PrivateLabel
+    {
+        return self::remembered(Cache::get($this->key($tenantId))) ?? $this->read($client, $tenantId);
+    }
+
+    /**
+     * The portal for a command: read from Sign.net now.
+     *
+     * @param ResellerClient $client With the server's API key.
+     *
+     * @throws PrivateLabelGoneException When the portal was deleted.
+     * @throws ApiException
+     */
+    public function read(ResellerClient $client, string $tenantId): PrivateLabel
     {
         $key = $this->key($tenantId);
-        $cached = $fresh ? null : self::remembered(Cache::get($key));
-        if ($cached !== null) {
-            return $cached;
-        }
         try {
             $label = $client->getPrivateLabel($tenantId);
         } catch (ApiException $exception) {

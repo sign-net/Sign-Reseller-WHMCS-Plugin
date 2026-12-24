@@ -372,9 +372,7 @@ final class ServerModule
         try {
             Schema::ensure();
             $result = $work();
-        } catch (
-            PlanException | InvalidOrderException | PortalUnavailableException | OrphanedLinkException $exception
-        ) {
+        } catch (PlanException | InvalidOrderException | OrphanedLinkException $exception) {
             $result = $exception->getMessage();
         } catch (PrivateLabelGoneException $exception) {
             $result = self::portalGone($params, $exception);

@@ -232,27 +232,13 @@ final class PortalCacheTest extends ModuleTestCase
         $this->clientArea();
 
         $status = signnet_AdminServicesTabFields($this->params())['Portal status'];
-        $invite = signnet_resendOwnerInvite($this->params());
 
-        $rateLimited = 'Sign.net is rate limiting these requests; try again in 120 seconds. (request ';
         self::assertStringContainsString('Unavailable', $status);
-        self::assertStringContainsString($rateLimited, $status);
-        self::assertStringStartsWith($rateLimited, $invite);
+        self::assertStringContainsString(
+            'Sign.net is rate limiting these requests; try again in 120 seconds. (request ',
+            $status,
+        );
         self::assertSame([...self::FIRST_CALLS, self::READ], $this->calls());
-    }
-
-    #[Test]
-    public function refreshFromSignNetAsksAtOnceAndForgetsTheFailure(): void
-    {
-        $this->queueToken();
-        $this->transport->queueError(429, 'too_many_requests', ['Retry-After' => '600']);
-        $this->clientArea();
-        $this->transport->queueData(R::label());
-
-        self::assertSame('success', signnet_refresh($this->params()));
-
-        self::assertFalse($this->clientArea()['loadFailed']);
-        self::assertSame([...self::FIRST_CALLS, self::READ, self::READ], $this->calls());
     }
 
     /**
@@ -284,6 +270,26 @@ final class PortalCacheTest extends ModuleTestCase
 
         self::assertFalse($this->clientArea()['loadFailed']);
         self::assertSame([...self::FIRST_CALLS, ...$calls], $this->calls());
+    }
+
+    /**
+     * @param callable-string $command
+     * @param list<string> $calls
+     */
+    #[Test]
+    #[DataProvider('commandsThatReadThePortal')]
+    public function aCommandAsksSignNetWhateverAPageWasTold(string $command, array $calls): void
+    {
+        $this->queueToken();
+        $this->transport->queueError(429, 'too_many_requests', ['Retry-After' => '600']);
+        $this->clientArea();
+        $this->transport->queueData(R::label());
+        $this->transport->queueData(['status' => 'sent']);
+
+        self::assertSame('success', $command($this->params()));
+
+        self::assertFalse($this->clientArea()['loadFailed'], 'The failure is forgotten.');
+        self::assertSame([...self::FIRST_CALLS, self::READ, ...$calls], $this->calls());
     }
 
     /**
@@ -349,18 +355,6 @@ final class PortalCacheTest extends ModuleTestCase
             $this->calls(),
             'Linking reads the portal to name its owner, and the next view shows what it read.',
         );
-    }
-
-    #[Test]
-    public function checkAgainAsksSignNetWhateverIsRemembered(): void
-    {
-        $this->queueToken();
-        $this->transport->queueError(429, 'too_many_requests', ['Retry-After' => '600']);
-        $this->clientArea();
-        $this->transport->queueData(R::label());
-
-        self::assertSame('success', signnet_checkDomain($this->params()));
-        self::assertSame([...self::FIRST_CALLS, self::READ, self::READ], $this->calls());
     }
 
     /**

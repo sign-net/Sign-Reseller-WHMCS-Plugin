@@ -52,7 +52,7 @@ final class CustomActions
     public function refresh(array $params): string
     {
         $link = $this->linked($params);
-        $label = $this->portals->get($this->client, (string) $link->tenantId, true);
+        $label = $this->portals->read($this->client, (string) $link->tenantId);
         $this->links->save(WhmcsSuspension::observe($link, PortalSuspension::of($label))->with([
             'domainSetup' => DomainState::toArray($label->domainSetup),
         ]));
@@ -98,7 +98,7 @@ final class CustomActions
     public function resendOwnerInvite(array $params): string
     {
         $link = $this->linked($params);
-        $owner = $this->portals->get($this->client, (string) $link->tenantId)->owner;
+        $owner = $this->portals->read($this->client, (string) $link->tenantId)->owner;
         if ($owner === null) {
             return 'The portal has no owner account to invite.';
         }
@@ -137,7 +137,7 @@ final class CustomActions
         if ($holder !== null && $holder->serviceId !== $serviceId) {
             return sprintf('That portal is linked to service #%d.', $holder->serviceId);
         }
-        $portal = $this->portals->get($this->client, $label->tenantId, true);
+        $portal = $this->portals->read($this->client, $label->tenantId);
         $link = WhmcsSuspension::observe($link, PortalSuspension::of($portal))->with([
             'tenantId' => $label->tenantId,
             'hostname' => $label->primaryHost,
@@ -181,7 +181,6 @@ final class CustomActions
             'suspendAttemptAt' => null,
             'whmcsSuspendedAt' => null,
         ]));
-        $this->portals->forget((string) $link->tenantId);
         logActivity(sprintf(
             'Sign.net: service #%d unlinked from the portal %s (tenant %s); the portal itself was not changed.',
             $link->serviceId,
@@ -209,7 +208,7 @@ final class CustomActions
             return self::CHECK_LATER;
         }
         $link = $this->linked($params);
-        $setup = $this->portals->get($this->client, (string) $link->tenantId, true)->domainSetup;
+        $setup = $this->portals->read($this->client, (string) $link->tenantId)->domainSetup;
         if (!$setup->attached) {
             $setup = $this->client->attachDomain((string) $link->tenantId);
             $this->portals->forget((string) $link->tenantId);
