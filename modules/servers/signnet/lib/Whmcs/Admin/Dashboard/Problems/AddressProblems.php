@@ -7,7 +7,7 @@ namespace SignNet\Whmcs\Admin\Dashboard\Problems;
 use SignNet\Whmcs\Admin\Dashboard\AttentionItem;
 
 /**
- * Portals that do not open on their address.
+ * Portals that do not open on their address. That no longer matters once WHMCS has ended the service.
  */
 final class AddressProblems
 {
@@ -16,7 +16,8 @@ final class AddressProblems
      */
     public static function of(ServiceCase $case): array
     {
-        if (!$case->link->isLive() || ($case->link->domainSetup['attached'] ?? null) !== false) {
+        $isNotAttached = ($case->link->domainSetup['attached'] ?? null) === false;
+        if (!$case->link->isLive() || !$isNotAttached || $case->hasEnded()) {
             return [];
         }
 

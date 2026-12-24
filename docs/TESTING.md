@@ -1057,6 +1057,14 @@ On the p06 service, click “Allow deletion”, then run “Terminate”.
   made.
 - [ ] Step 4 succeeds, and the service is Active.
 
+**H9 · normal · A held order that is cancelled leaves the dashboard**
+
+1. As the test client, order QA Huge on `p15.qa1.example.com` and pay. It is held, as in H1.
+2. On its service page, set Status to “Cancelled” and save.
+3. Open Addons → Sign.net Reseller → Dashboard.
+
+- [ ] After step 1, the Dashboard lists the service as in H1. After step 3 it no longer does.
+
 ### I. Logs and safety
 
 **I1 · high · No secrets in the module log**

@@ -152,7 +152,10 @@ final class AttentionListTest extends DatabaseTestCase
     #[Test]
     public function itListsLivePortalsWhoseServiceWhmcsHasEnded(): void
     {
-        $this->service(112, 'Cancelled', self::live('t-112'));
+        $this->service(112, 'Cancelled', self::live('t-112', [
+            'packageState' => ServiceLink::PACKAGE_HELD,
+            'domainSetup' => ['attached' => false, 'records' => []],
+        ]));
         $this->service(113, 'Terminated', self::live('t-113', ['state' => ServiceLink::STATE_SUSPENDED]));
         $this->service(114, 'Fraud', self::live('t-114'));
 

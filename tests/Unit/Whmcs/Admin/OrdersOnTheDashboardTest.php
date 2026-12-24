@@ -1,0 +1,103 @@
+<?php
+
+declare(strict_types=1);
+
+namespace SignNet\Tests\Unit\Whmcs\Admin;
+
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use SignNet\Tests\Support\ModuleTestCase;
+use SignNet\Tests\Support\SignNetResponses as R;
+use SignNet\Whmcs\Admin\Dashboard\AttentionItem;
+use SignNet\Whmcs\Admin\Dashboard\AttentionList;
+use SignNet\Whmcs\Db\ServiceLink;
+use SignNet\Whmcs\Db\ServiceRepository;
+use WHMCS\Database\Capsule;
+
+/**
+ * What the dashboard says of an order after WHMCS ran the module's commands for it.
+ */
+final class OrdersOnTheDashboardTest extends ModuleTestCase
+{
+    private const HELD = 'Order held: it would go over your Sign.net allowance';
+
+    public static function setUpBeforeClass(): void
+    {
+        require_once __DIR__ . '/../../../../modules/servers/signnet/signnet.php';
+    }
+
+    #[Test]
+    public function anOrderHeldForAReturningCustomerIsListed(): void
+    {
+        $this->insertService(self::SERVICE_ID, 'Active');
+        $this->linkPortal(ServiceLink::STATE_TERMINATED);
+
+        $this->holdTheOrder();
+
+        self::assertSame([self::HELD], $this->problems());
+    }
+
+    #[Test]
+    #[DataProvider('endedStatuses')]
+    public function aHeldOrderLeavesTheListOnceWhmcsEndsItsService(string $whmcsStatus): void
+    {
+        $this->insertService(self::SERVICE_ID, 'Pending');
+        $this->holdTheOrder();
+        self::assertSame([self::HELD], $this->problems());
+
+        $this->setStatus($whmcsStatus);
+
+        self::assertSame([], $this->problems());
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function endedStatuses(): iterable
+    {
+        yield 'cancelled' => ['Cancelled'];
+        yield 'terminated' => ['Terminated'];
+        yield 'fraud' => ['Fraud'];
+    }
+
+    #[Test]
+    public function anOrderSignNetRefusedLeavesTheListOnceWhmcsEndsItsService(): void
+    {
+        $this->insertService(self::SERVICE_ID, 'Pending');
+        $this->queueToken();
+        $this->transport->queueData(R::quota());
+        $this->transport->queueData(R::package());
+        $this->transport->queueError(400, 'host_taken');
+        signnet_CreateAccount($this->params());
+        self::assertSame(['Provisioning failed'], $this->problems());
+
+        $this->setStatus('Cancelled');
+
+        self::assertSame([], $this->problems());
+    }
+
+    private function holdTheOrder(): void
+    {
+        $this->queueToken();
+        $this->transport->queueData(R::quota(['seats' => 4]));
+        $this->transport->queueData(R::package('pkg-1', ['seats' => 10]));
+
+        self::assertStringStartsWith('[signnet:held] ', signnet_CreateAccount($this->params()));
+    }
+
+    private function setStatus(string $whmcsStatus): void
+    {
+        Capsule::table('tblhosting')->where('id', self::SERVICE_ID)->update(['domainstatus' => $whmcsStatus]);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function problems(): array
+    {
+        return array_map(
+            static fn (AttentionItem $item): string => $item->problem,
+            (new AttentionList())->build([], []),
+        );
+    }
+}
