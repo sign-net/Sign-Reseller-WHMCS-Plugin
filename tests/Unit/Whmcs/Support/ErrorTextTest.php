@@ -75,15 +75,25 @@ final class ErrorTextTest extends TestCase
             new RateLimitedException('x', 30),
             'Sign.net is rate limiting these requests; try again in 30 seconds.',
         ];
-        yield 'invite throttle' => [
+        yield 'an invite too soon, for minutes yet' => [
             new RateLimitedException('x', 287, 429, 'too_frequent'),
-            'Sign.net sends a person at most one set-password email every five minutes, counting the one sent '
-                . 'when the portal was created. Try again in 287 seconds.',
+            'Sign.net limits how often a person is sent the set-password email. Try again in 5 minutes.',
         ];
-        yield 'invite throttle with no wait given' => [
+        yield 'an invite too soon, for an hour yet' => [
+            new RateLimitedException('x', 3600, 429, 'too_frequent'),
+            'Sign.net limits how often a person is sent the set-password email. Try again in 60 minutes.',
+        ];
+        yield 'an invite too soon, for two minutes yet' => [
+            new RateLimitedException('x', 120, 429, 'too_frequent'),
+            'Sign.net limits how often a person is sent the set-password email. Try again in 2 minutes.',
+        ];
+        yield 'an invite too soon, for less than two minutes' => [
+            new RateLimitedException('x', 119, 429, 'too_frequent'),
+            'Sign.net limits how often a person is sent the set-password email. Try again in 119 seconds.',
+        ];
+        yield 'an invite too soon, with no wait given' => [
             new RateLimitedException('x', null, 429, 'too_frequent'),
-            'Sign.net sends a person at most one set-password email every five minutes, counting the one sent '
-                . 'when the portal was created. Try again later.',
+            'Sign.net limits how often a person is sent the set-password email. Try again later.',
         ];
         yield 'invalid request, said neutrally' => [
             new ValidationException('x', 400, 'invalid_request'),

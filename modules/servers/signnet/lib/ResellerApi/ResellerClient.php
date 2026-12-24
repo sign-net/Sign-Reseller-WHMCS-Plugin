@@ -220,9 +220,10 @@ final class ResellerClient
     }
 
     /**
-     * Sends the user a new set-password email; allowed once per user every five minutes.
+     * Sends the user a new set-password email. Sign.net limits how often a person is sent one, and refuses one
+     * too many with how long to wait.
      *
-     * @throws ApiException
+     * @throws ApiException A RateLimitedException when it is too soon.
      * @throws \InvalidArgumentException When an argument is blank or unusable in a URL.
      */
     public function resendInvite(string $tenantId, string $userId): void

@@ -141,15 +141,22 @@ final class ErrorText
             return $error->getMessage();
         }
         if ($error->errorCode === ErrorCode::TOO_FREQUENT) {
-            return 'Sign.net sends a person at most one set-password email every five minutes, counting the one '
-                . 'sent when the portal was created. ' . ($error->retryAfterSeconds === null
-                    ? 'Try again later.'
-                    : sprintf('Try again in %d seconds.', $error->retryAfterSeconds));
+            return 'Sign.net limits how often a person is sent the set-password email. '
+                . self::tryAgain($error->retryAfterSeconds);
         }
 
         return $error->retryAfterSeconds === null
             ? 'Sign.net is rate limiting these requests; try again shortly.'
             : sprintf('Sign.net is rate limiting these requests; try again in %d seconds.', $error->retryAfterSeconds);
+    }
+
+    private static function tryAgain(?int $waitSeconds): string
+    {
+        return match (true) {
+            $waitSeconds === null => 'Try again later.',
+            $waitSeconds < 120 => sprintf('Try again in %d seconds.', $waitSeconds),
+            default => sprintf('Try again in %d minutes.', (int) ceil($waitSeconds / 60)),
+        };
     }
 
     private static function validation(ValidationException $error): string

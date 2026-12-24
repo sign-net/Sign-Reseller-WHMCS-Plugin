@@ -420,14 +420,16 @@ Open the service in the admin area.
 
 **C4 · high · Resending the owner's invite**
 
-1. Within five minutes of C2, click “Resend owner invite”.
-2. After five minutes, click it again.
+Sign.net limits how often it sends a person this email, and may count the one from C2.
 
-- [ ] Step 1 is refused: “Sign.net sends a person at most one set-password email every five minutes, counting
-  the one sent when the portal was created. Try again in <n> seconds. (request <id>)”, where <n> is what is left
-  of the five minutes.
-- [ ] Step 2 succeeds, and the client's mailbox gets another set-password email.
-- [ ] The activity log has “Sign.net: set-password email resent to the owner of p01.qa1-dns.example.com.”
+1. Click “Resend owner invite” until it is refused. The sixth click at the latest is.
+2. Wait as long as the refusal says, then click it once more. Go on with the next cases meanwhile.
+
+- [ ] The refusal reads “Sign.net limits how often a person is sent the set-password email. Try again in <n>
+  minutes. (request <id>)”, or “in <n> seconds” when less than two minutes are left.
+- [ ] Step 2 succeeds. Each click that does sends the client's mailbox another set-password email.
+- [ ] For each of those, the activity log has “Sign.net: set-password email resent to the owner of
+  p01.qa1-dns.example.com.”
 
 **C5 · critical · The emails**
 
@@ -474,7 +476,7 @@ As the test client, open the service.
 
 **C9 · critical · The owner signs in**
 
-1. Open the set-password link from Sign.net's email and set a password.
+1. Open the set-password link from Sign.net's newest email and set a password.
 2. Sign in at https://p01.qa1-dns.example.com.
 
 - [ ] The portal opens, using the primary colour from A5.

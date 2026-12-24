@@ -83,7 +83,7 @@ final class CustomActions
     }
 
     /**
-     * Sends the portal's owner a new set-password email; Sign.net allows one every five minutes.
+     * Sends the portal's owner a new set-password email, which Sign.net allows only so often.
      *
      * @param array<string, mixed> $params
      *
