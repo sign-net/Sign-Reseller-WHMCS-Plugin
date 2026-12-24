@@ -138,6 +138,7 @@ final class OrdersOnTheDashboardTest extends ModuleTestCase
         $this->transport->queueData(R::provisioned(R::assigned()));
         self::assertSame('success', signnet_CreateAccount($this->params()));
         self::assertNotContains('Provisioning failed', $this->problems());
+        self::assertSame($this->serverId, (new ServiceRepository())->find(self::SERVICE_ID)?->serverId);
     }
 
     /**
@@ -152,6 +153,14 @@ final class OrdersOnTheDashboardTest extends ModuleTestCase
         yield 'its client has no last name' => [
             ['clientsdetails' => ['firstname' => 'Ada', 'lastname' => '', 'email' => 'ada@acme.test']],
             'The client has no last name, which the portal owner needs.',
+        ];
+        yield 'it has no server' => [
+            ['serverid' => 0, 'serverhostname' => '', 'serverpassword' => ''],
+            'The Sign.net server has no hostname.',
+        ];
+        yield 'its server has no key' => [
+            ['serverpassword' => ''],
+            'The Sign.net server has no API key: enter the snk_ key in its Password field.',
         ];
     }
 
@@ -173,6 +182,7 @@ final class OrdersOnTheDashboardTest extends ModuleTestCase
         $this->linkPortal();
 
         signnet_CreateAccount($this->params(['configoption1' => '']));
+        signnet_CreateAccount($this->params(['serverpassword' => '']));
 
         self::assertTrue((new ServiceRepository())->find(self::SERVICE_ID)?->isLive());
     }

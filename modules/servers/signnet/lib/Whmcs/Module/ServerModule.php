@@ -155,11 +155,17 @@ final class ServerModule
      */
     public static function createAccount(array $params): string
     {
-        return self::run(
-            $params,
-            'CreateAccount',
-            static fn (): string => self::provisioning($params)->create($params),
-        );
+        return self::run($params, 'CreateAccount', static function () use ($params): string {
+            try {
+                $provisioning = self::provisioning($params);
+            } catch (\InvalidArgumentException $exception) {
+                self::recordUnsentOrder($params, $exception->getMessage());
+
+                throw $exception;
+            }
+
+            return $provisioning->create($params);
+        });
     }
 
     /**
@@ -379,6 +385,23 @@ final class ServerModule
         }
 
         return $result;
+    }
+
+    /**
+     * Keeps why an order never reached Sign.net when its server's record cannot be used, so the dashboard lists it.
+     *
+     * @param array<string, mixed> $params
+     *
+     * @throws OrphanedLinkException
+     */
+    private static function recordUnsentOrder(array $params, string $reason): void
+    {
+        $links = new ServiceRepository();
+        $serviceId = (int) $params['serviceid'];
+        $link = $links->forService($serviceId) ?? new ServiceLink($serviceId, (int) ($params['serverid'] ?? 0));
+        if (!$link->isLive()) {
+            $links->save($link->forNewPortal()->with(['approvedAt' => null, 'lastError' => $reason]));
+        }
     }
 
     /**

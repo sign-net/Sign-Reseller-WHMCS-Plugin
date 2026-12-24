@@ -819,18 +819,21 @@ On the p01 service, click “Retry domain attach”.
 
 **F6 · normal · Unlinking needs no working server**
 
-You type the API key in again in step 4, so have it at hand.
+You type the API key in again in step 5, so have it at hand.
 
 1. Edit the server, clear its Password, and save.
 2. On the F2 service, click “Unlink (keeps the portal)”.
 3. Run “Terminate” on it. Then set its status back to Active, and save.
-4. Enter the API key in the server's Password again, and save.
-5. On the F2 service, click “Link existing portal”.
+4. Run “Create” on it. Open Addons → Sign.net Reseller → Dashboard.
+5. Enter the API key in the server's Password again, and save.
+6. On the F2 service, click “Link existing portal”. Open the Dashboard again.
 
 - [ ] Step 2 succeeds, and “Sign.net portal” reads “Unlinked: this service no longer manages a portal. Portal
   address: p02.qa1.example.com”.
 - [ ] Step 3 succeeds too: with no portal left to delete, WHMCS marks the service Terminated.
-- [ ] Step 5 links the portal again.
+- [ ] Step 4 is refused with “The Sign.net server has no API key: enter the snk_ key in its Password field.”, and the
+  Dashboard lists “Provisioning failed” against the service, with the same message.
+- [ ] Step 6 links the portal again, and the Dashboard no longer lists the service.
 
 ### G. Deleting portals
 

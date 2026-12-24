@@ -71,9 +71,11 @@ final class ProvisionService
     public function create(array $params): string
     {
         return $this->locked($params, function () use ($params): string {
+            $serverId = (int) ($params['serverid'] ?? 0);
             $link = $this->links->forService((int) $params['serviceid'])
-                ?? new ServiceLink((int) $params['serviceid'], (int) ($params['serverid'] ?? 0));
-            $link = $link->isLive() ? $link : $link->forNewPortal();
+                ?? new ServiceLink((int) $params['serviceid'], $serverId);
+            // The service may have moved to another server since the link was made.
+            $link = $link->isLive() ? $link : $link->forNewPortal()->with(['serverId' => $serverId]);
             $product = ProductSettings::fromParams($params);
             if ($product->packageId === null) {
                 return $this->fail($link, self::NO_PACKAGE);
