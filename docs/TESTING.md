@@ -428,15 +428,20 @@ On QA1-SEATS, click “Configurable option”, set “Maximum quantity” to 0, 
 - [ ] In step 4, the add-ons page says “One order can take any number of add-on QA1-SEATS: its maximum is 0, which
   WHMCS reads as no limit. Enter a maximum and save.” After saving, it no longer does.
 
-**B16 · high · A product keeps its archived package**
+**B16 · high · A product whose package is archived**
 
 1. On the addon's Packages page, click “Archive” on QA1-PRO, and on QA1-YEAR, which no product sells.
-2. Open the QA Pro product's Module Settings, change nothing, and save.
-3. Click “Activate” on QA1-PRO.
+2. Click “Open the product” in the warning. On Module Settings, change nothing, and save.
+3. On the product's Details tab, tick “Retired” and save. Reload the Packages page.
+4. Untick “Retired” and save. On the Packages page, click “Activate” on QA1-PRO.
 
+- [ ] Step 1 says “QA Pro (#<id>) sells package QA1-PRO, which is archived in Sign.net, so orders for it fail.
+  Retire the product on its Details tab, choose another package on its Module Settings tab, or activate the
+  package.” Nothing is said about QA1-YEAR.
 - [ ] In step 2, “Sign.net package” has “QA Pro (QA1-PRO) (archived)” selected, the last in its list, before and
   after you save. QA1-YEAR is not in the list.
-- [ ] After step 3, the setting reads “QA Pro (QA1-PRO)”.
+- [ ] After step 3, the Packages page no longer warns about QA Pro.
+- [ ] After step 4, the setting reads “QA Pro (QA1-PRO)”.
 
 ### C. The first order
 
@@ -1141,6 +1146,7 @@ fails, the assumption is probably what broke.
 | The columns of `tblcustomfields`, `tblemailtemplates`, `tblproductconfig*` and `tblpricing` | A1 (the template), B6 and B7 (fields and pricing), B9 (the option group) |
 | `-1.00` marks a billing cycle a product does not offer | B6: only Monthly is offered |
 | WHMCS keeps a product's payment type in `tblproducts.paytype`: `recurring`, `onetime` or `free` | B14 step 3: each add-on offers the right products |
+| WHMCS keeps whether a product is retired in `tblproducts.retired`, 1 or 0 | B16: the warning goes when QA Pro is retired |
 | A module call is an administrator's when WHMCS defines `ADMINAREA` outside the command line, so the cron and a client's payment are not | G7 (the cron's Terminate is refused), D6 (the Unsuspend after the client's payment is refused, an administrator's is not) |
 | WHMCS keeps the reason it suspended a service for in `tblhosting.suspendreason`, as it passed it to the module | D9 step 3: the Dashboard does not list the service |
 | Moving a service to another client keeps its `tblhosting.orderid` | G9 step 2: the refresh succeeds |

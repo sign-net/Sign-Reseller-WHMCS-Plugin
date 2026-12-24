@@ -55,6 +55,16 @@ final class WhmcsCatalogue
     }
 
     /**
+     * Those customers can still order it with: WHMCS stops selling a retired product.
+     *
+     * @return array<int, string>
+     */
+    public static function signNetProductsOnSale(string $packageId): array
+    {
+        return self::names(self::ofThisModule()->where('configoption1', $packageId)->where('retired', 0));
+    }
+
+    /**
      * @return array<int, string>
      */
     public static function productGroups(): array

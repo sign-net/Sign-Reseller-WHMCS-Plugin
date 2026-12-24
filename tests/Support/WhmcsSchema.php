@@ -59,6 +59,7 @@ final class WhmcsSchema
             $table->string('name')->default('');
             $table->string('servertype')->default('');
             $table->string('paytype')->default('recurring');
+            $table->unsignedTinyInteger('retired')->default(0);
             $table->text('configoption1');
             $table->text('configoption2');
             $table->text('configoption3');

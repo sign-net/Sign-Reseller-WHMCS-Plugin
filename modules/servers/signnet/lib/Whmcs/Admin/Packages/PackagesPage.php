@@ -46,7 +46,7 @@ final class PackagesPage implements Page
             return $notice . AdminHtml::alert('danger', ErrorText::describe($error));
         }
 
-        return $notice . PackageTable::render($request, $packages);
+        return $notice . ArchivedPackageWarnings::render($packages) . PackageTable::render($request, $packages);
     }
 
     private function createForm(AdminRequest $request, string $failure = ''): string

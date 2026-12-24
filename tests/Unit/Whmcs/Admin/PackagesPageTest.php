@@ -410,6 +410,32 @@ final class PackagesPageTest extends AdminPageTestCase
     }
 
     #[Test]
+    public function itNamesTheProductsThatStillSellAnArchivedPackage(): void
+    {
+        WhmcsCatalogueSchema::insertProduct('Tom &amp; Jerry', 'signnet', ['configoption1' => 'pkg-1']);
+        WhmcsCatalogueSchema::insertProduct('Old plan', 'signnet', ['configoption1' => 'pkg-1', 'retired' => 1]);
+        WhmcsCatalogueSchema::insertProduct('Web hosting', 'cpanel', ['configoption1' => 'pkg-1']);
+        WhmcsCatalogueSchema::insertProduct('Pro portal', 'signnet', ['configoption1' => 'pkg-2']);
+        $this->queueToken();
+        $this->transport->queueData(['message' => 'Success']);
+        $this->transport->queueData(R::packageList([
+            ['id' => 'pkg-1', 'code' => 'STARTER', 'isActive' => false] + ApiFixtures::packageSummary(),
+            ['id' => 'pkg-2', 'code' => 'PRO', 'isActive' => true] + ApiFixtures::packageSummary(),
+        ]));
+
+        $html = $this->post(['page' => 'packages', 'action' => 'archive', 'id' => 'pkg-1'], []);
+
+        self::assertStringContainsString(
+            'its code stays taken.</div><div class="alert alert-warning">Tom &amp; Jerry (#1) sells package STARTER, '
+            . 'which is archived in Sign.net, so orders for it fail. Retire the product on its Details tab, choose '
+            . 'another package on its Module Settings tab, or activate the package. '
+            . '<a href="configproducts.php?action=edit&amp;id=1">Open the product</a></div>',
+            $html,
+        );
+        self::assertSame(1, substr_count($html, 'alert-warning'));
+    }
+
+    #[Test]
     public function itRefusesAFormWithoutAValidToken(): void
     {
         WhmcsFake::$tokenValid = false;
