@@ -15,14 +15,24 @@ final class AttentionView
      */
     public static function render(array $items, bool $isComplete): string
     {
-        if ($items === []) {
-            return $isComplete
-                ? AdminHtml::alert('success', 'Nothing needs your attention.')
-                : AdminHtml::alert('info', 'Only what WHMCS knows was checked, and none of it needs your attention.');
-        }
+        return match (true) {
+            $items !== [] => self::table('What needs attention', $items),
+            $isComplete => AdminHtml::alert('success', 'Nothing needs your attention.'),
+            default => AdminHtml::alert(
+                'info',
+                'Only what WHMCS knows was checked, and none of it needs your attention.',
+            ),
+        };
+    }
 
+    /**
+     * @param string $heading What each item says of its service.
+     * @param list<AttentionItem> $items
+     */
+    public static function table(string $heading, array $items): string
+    {
         return Html::table(
-            ['Service', 'Portal', 'What needs attention'],
+            ['Service', 'Portal', $heading],
             array_map([self::class, 'row'], $items),
             'table table-striped',
         );

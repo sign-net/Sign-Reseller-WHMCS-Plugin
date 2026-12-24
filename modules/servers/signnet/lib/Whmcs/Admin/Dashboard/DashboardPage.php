@@ -28,6 +28,7 @@ final class DashboardPage implements Page
     {
         $account = '<h2>Plan and allowance</h2>' . $this->allowance()
             . '<h2>Points and credit</h2>' . $this->points()
+            . '<h2>Portals that may need more</h2>' . $this->upsell()
             . '<h2>API key</h2>' . $this->apiKey();
 
         return '<h2>Needs attention</h2>' . $this->attention() . $account;
@@ -53,6 +54,17 @@ final class DashboardPage implements Page
         }
 
         return PointsView::render($points->reseller) . LapsingCreditView::render($points, time());
+    }
+
+    private function upsell(): string
+    {
+        try {
+            $list = new UpsellList();
+
+            return UpsellView::render($list->build(), $list->notRead());
+        } catch (\Exception $error) {
+            return AdminHtml::alert('danger', ErrorText::describe($error));
+        }
     }
 
     private function apiKey(): string

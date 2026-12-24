@@ -178,6 +178,7 @@ final class DashboardPageTest extends AdminPageTestCase
 
         self::assertStringContainsString('Your points pool opens when Sign.net puts you on a plan.', $html);
         self::assertStringNotContainsString('lapses within 7 days', $html);
+        self::assertStringContainsString('No portal is running low on what its package gives.', $html);
     }
 
     #[Test]
