@@ -23,6 +23,7 @@ final class DashboardPageTest extends AdminPageTestCase
             self::quotaItem('seats', included: 50, allocated: 60, remaining: -10, overAllocated: 10),
             self::quotaItem('notarizations', included: 200, allocated: 20, remaining: 180),
         ]] + ApiFixtures::quotaWithPlan());
+        $this->transport->queueData(ApiFixtures::points([]));
         $this->transport->queueData(SignNetResponses::labels());
 
         $html = $this->get(['page' => 'dashboard']);
@@ -38,7 +39,12 @@ final class DashboardPageTest extends AdminPageTestCase
         self::assertStringContainsString('Used counts documents and notarisations since the cycle began.', $html);
         self::assertStringContainsString('Nothing needs your attention.', $html);
         self::assertSame(
-            [...self::FIRST_CALLS, SignNetResponses::QUOTA_CALL, 'GET ' . SignNetResponses::LABELS],
+            [
+                ...self::FIRST_CALLS,
+                SignNetResponses::QUOTA_CALL,
+                SignNetResponses::POINTS_CALL,
+                'GET ' . SignNetResponses::LABELS,
+            ],
             $this->calls(),
         );
     }
@@ -123,10 +129,64 @@ final class DashboardPageTest extends AdminPageTestCase
     }
 
     #[Test]
+    public function itShowsTheResellersPointsAndWhatLapsesSoon(): void
+    {
+        $inTwoDays = (time() + 2 * 86_400) * 1_000;
+        $inAMonth = (time() + 30 * 86_400) * 1_000;
+        $this->queueToken();
+        $this->transport->queueData(ApiFixtures::quotaWithPlan());
+        $this->transport->queueData(ApiFixtures::points([
+            ApiFixtures::pointsBucket('documents', 190, ['Grant' => 1000], 40, ['units' => 25, 'at' => $inAMonth]),
+            ApiFixtures::pointsBucket('seats', 0, ['Grant' => 10]),
+            ApiFixtures::pointsBucket('templates', -3, ['Grant' => 5]),
+            ApiFixtures::pointsBucket('notarizations', 0),
+        ], [
+            ApiFixtures::pointsBucket('documents', 60, ['Transfer' => 50], 10, ['units' => 7, 'at' => $inTwoDays]),
+        ]));
+        $this->transport->queueData(SignNetResponses::labels());
+
+        $html = $this->get([]);
+
+        self::assertStringContainsString(sprintf(
+            '<tr><td>Documents</td><td>190</td><td>1900</td><td>10</td><td>40, of which 25 lapse on %s</td>'
+                . '<td><span class="label label-warning">Running low</span></td></tr>',
+            gmdate('Y-m-d', intdiv($inAMonth, 1_000)),
+        ), $html);
+        self::assertStringContainsString('<td><span class="label label-danger">Overdrawn by 3</span></td>', $html);
+        self::assertStringContainsString(
+            '<tr><td>Notarisations</td><td>0</td><td>0</td><td>10</td><td>—</td>'
+                . '<td><span class="label label-danger">Nothing left</span></td></tr>',
+            $html,
+        );
+        self::assertStringContainsString(sprintf(
+            'This lapses within 7 days:</p><table class="table table-striped"><thead><tr><th>Held by</th>'
+                . '<th>Item</th><th>Units</th><th>Lapses on (UTC)</th></tr></thead><tbody><tr><td>sign.acme.test</td>'
+                . '<td>Documents</td><td>7</td><td>%s</td></tr></tbody></table>',
+            gmdate('Y-m-d', intdiv($inTwoDays, 1_000)),
+        ), $html);
+    }
+
+    #[Test]
+    public function itSaysWhenThePointsPoolIsNotOpenYet(): void
+    {
+        $this->queueToken();
+        $this->transport->queueData(ApiFixtures::quotaWithoutPlan());
+        $this->transport->queueData(ApiFixtures::points([]));
+        $this->transport->queueData(SignNetResponses::labels());
+
+        $html = $this->get([]);
+
+        self::assertStringContainsString('Your points pool opens when Sign.net puts you on a plan.', $html);
+        self::assertStringNotContainsString('lapses within 7 days', $html);
+        self::assertStringContainsString('No portal is running low on what its package gives.', $html);
+    }
+
+    #[Test]
     public function itShowsTheKeysEnvironmentAndScopesButNeverTheKey(): void
     {
         $this->queueToken();
         $this->transport->queueData(ApiFixtures::quotaWithPlan());
+        $this->transport->queueData(ApiFixtures::points([]));
         $this->transport->queueData(SignNetResponses::labels());
 
         $html = $this->get([]);
@@ -148,6 +208,7 @@ final class DashboardPageTest extends AdminPageTestCase
         ]);
         $this->transport->queueData(SignNetResponses::dashboard());
         $this->transport->queueData(ApiFixtures::quotaWithPlan());
+        $this->transport->queueData(ApiFixtures::points([]));
         $this->transport->queueData(SignNetResponses::labels());
 
         $html = $this->get([]);
@@ -161,6 +222,7 @@ final class DashboardPageTest extends AdminPageTestCase
     {
         $this->queueToken();
         $this->transport->queueData(ApiFixtures::quotaWithoutPlan());
+        $this->transport->queueData(ApiFixtures::points([]));
         $this->transport->queueData(SignNetResponses::labels());
 
         $html = $this->get([]);
@@ -184,6 +246,7 @@ final class DashboardPageTest extends AdminPageTestCase
         ));
         $this->queueToken();
         $this->transport->queueData(ApiFixtures::quotaWithPlan());
+        $this->transport->queueData(ApiFixtures::points([]));
         $this->transport->queueData(SignNetResponses::labels(
             [SignNetResponses::TENANT_ID => SignNetResponses::HOST],
             TenantStatus::SUSPENDED,

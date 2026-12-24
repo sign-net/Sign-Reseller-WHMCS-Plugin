@@ -234,6 +234,10 @@ Open Addons → Sign.net Reseller → Dashboard.
 - [ ] Below the table, three notes start “Remaining is what you can still promise to portals now.”, “Used
   outside packages is what your own team used” and “Used counts documents and notarisations since the cycle
   began.”
+- [ ] “Points and credit” lists the same four items, each with its “Units left”, “Points left” and “Points for
+  one”. Documents and Notarisations also have a figure under “Carried from earlier cycles”; the other two have a
+  dash. The figures match your own pool on the console's Points page.
+- [ ] “Portals that may need more” says “No portal is running low on what its package gives.”
 - [ ] “API key” shows “Environment: Test”, since a staging key starts `snk_test_`, and all three scopes read
   “Granted”.
 - [ ] “Needs attention” says “Nothing needs your attention.”
@@ -1682,6 +1686,8 @@ secret).
 - [ ] After step 5, “Usage” reads “1 past the package” for Documents and for Seats, and “Metric Statistics” shows 1
   for Extra documents and for Extra seats, and 0 for the other two.
 - [ ] The client's page shows “Documents: 3 of 2 used” and “Seats: 3 of 2 used”, each with “1 over”.
+- [ ] The Dashboard's “Portals that may need more” lists the portal under “Running low”, with “Documents: 1 past the 2
+  it can use” and “Seats: 1 past the 2 it can use”.
 - [ ] The invoice step 6 makes has one Extra seats at 2.00 beside the product's price. Extra documents is not on it
   yet: WHMCS invoices a month once it is over. Until then its “Unbilled Usage” holds the charge.
 

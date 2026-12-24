@@ -30,6 +30,7 @@ use SignNet\ResellerApi\Model\Package;
 use SignNet\ResellerApi\Model\PackageInput;
 use SignNet\ResellerApi\Model\PackageSummary;
 use SignNet\ResellerApi\Model\PackageUpdate;
+use SignNet\ResellerApi\Model\Points;
 use SignNet\ResellerApi\Model\PortalUser;
 use SignNet\ResellerApi\Model\PrivateLabel;
 use SignNet\ResellerApi\Model\PrivateLabelSummary;
@@ -438,6 +439,14 @@ final class ResellerClient
         }
 
         return $utilisation;
+    }
+
+    /**
+     * @throws ApiException
+     */
+    public function getPoints(): Points
+    {
+        return $this->call('GET', '/billing/points')->data([Points::class, 'fromArray']);
     }
 
     /**

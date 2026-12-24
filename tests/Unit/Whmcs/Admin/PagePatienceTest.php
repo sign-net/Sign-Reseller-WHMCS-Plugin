@@ -25,7 +25,7 @@ final class PagePatienceTest extends AdminPageTestCase
         $package = ['page' => 'packages', 'id' => 'pkg-1'];
         $addon = ['page' => 'addons', 'id' => 'add-1'];
 
-        yield 'Dashboard' => [['page' => 'dashboard'], [R::QUOTA_CALL, self::LABELS_CALL]];
+        yield 'Dashboard' => [['page' => 'dashboard'], [R::QUOTA_CALL, R::POINTS_CALL, self::LABELS_CALL]];
         yield 'Packages' => [['page' => 'packages'], [R::PACKAGES_CALL]];
         yield 'a package\'s form, then the list' => [
             $package + ['action' => 'edit'],
@@ -99,7 +99,7 @@ final class PagePatienceTest extends AdminPageTestCase
         $html = $this->get(['page' => 'dashboard']);
 
         self::assertSame([R::TOKEN_CALL], $this->calls());
-        self::assertSame(3, substr_count($html, 'Operation timed out'), 'Each part of the page says why it is empty.');
+        self::assertSame(4, substr_count($html, 'Operation timed out'), 'Each part of the page says why it is empty.');
     }
 
     #[Test]

@@ -147,6 +147,10 @@ final class RequestSerializationTest extends ClientTestCase
             static fn (ResellerClient $client) => $client->getUtilisation(),
             'GET', '/billing/utilisation?page=1&pageSize=100', null, ApiFixtures::utilisation(),
         ];
+        yield 'points' => [
+            static fn (ResellerClient $client) => $client->getPoints(),
+            'GET', '/billing/points', null, ApiFixtures::points([]),
+        ];
         yield 'usage for the current month' => [
             static fn (ResellerClient $client) => $client->getUsage(),
             'GET', '/usage', null, ApiFixtures::usage(),

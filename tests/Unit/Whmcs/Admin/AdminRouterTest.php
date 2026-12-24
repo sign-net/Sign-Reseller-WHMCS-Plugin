@@ -59,6 +59,25 @@ final class AdminRouterTest extends AdminPageTestCase
     }
 
     #[Test]
+    public function itSaysWhichOfSeveralServersThePagesShow(): void
+    {
+        $this->queueToken();
+        $this->transport->queueData(SignNetResponses::packageList());
+        $this->transport->queueData(SignNetResponses::packageList());
+        self::assertStringNotContainsString('These pages show', $this->get(['page' => 'packages']));
+
+        $otherId = WhmcsSchema::insertServer(self::API_KEY);
+        Capsule::table('tblservers')->where('id', $otherId)->update(['name' => 'EU & UK']);
+        WhmcsSchema::setAddonSettings(['default_server' => (string) $otherId]);
+
+        self::assertStringContainsString(
+            'These pages show the Sign.net account of the server &quot;EU &amp; UK&quot;, chosen under System Settings '
+                . '&gt; Addon Modules. Only the lists of portals cover all your servers.',
+            $this->get(['page' => 'packages']),
+        );
+    }
+
+    #[Test]
     public function itFallsBackToTheFirstServerWhenTheDefaultIsDisabled(): void
     {
         $otherId = WhmcsSchema::insertServer(self::API_KEY, 'api.other.test');
