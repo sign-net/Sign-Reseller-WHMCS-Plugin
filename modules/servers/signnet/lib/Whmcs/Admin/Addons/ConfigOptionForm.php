@@ -40,12 +40,14 @@ final class ConfigOptionForm
                 'min' => (string) ConfigOptionActions::LEAST_MAX_QUANTITY,
             ]),
             'The most units one order can take: 1 or more, because WHMCS reads a maximum of 0 as no limit. '
-            . 'Customers can always choose 0. To stop selling the add-on, untick every product under "Offer it on".',
+            . 'Customers can always choose 0. To stop selling the add-on, untick every product under "Offer it on" '
+            . 'or, if customers already have it, hide the option in its option group.',
         ) . self::productChoices($request, $addon, $option);
 
         return '<h2>' . Html::escape(sprintf('Sell %s (%s) in WHMCS', $addon->name, $addon->code)) . '</h2>'
             . ($addon->isActive ? '' : AdminHtml::alert('warning', 'This add-on is archived in Sign.net, so orders '
-                . 'for it fail. Untick every product to stop selling it, or activate the add-on.'))
+                . 'for it fail. Activate it, untick every product or, if customers already have it, hide the option in '
+                . 'its option group.'))
             . self::missingPrices($addon, $option)
             . '<p>' . Html::escape(self::intro($addon, $option)) . '</p>'
             . AdminHtml::form(

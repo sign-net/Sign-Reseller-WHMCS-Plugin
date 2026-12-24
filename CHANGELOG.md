@@ -75,7 +75,8 @@ Notable changes to the plugin, newest first. The format follows
 - **Link product** offers only products with no module or already on the Sign.net module, and refuses any other.
   It used to replace another module and its settings at once.
 - A configurable option's maximum quantity must now be 1 or more, because WHMCS reads 0 as no limit. To stop
-  selling an add-on, untick every product it is offered on.
+  selling an add-on, untick every product it is offered on or, if customers already have it, hide the option in its
+  option group, which keeps it for them.
 - An add-on whose code holds anything but the letters A to Z, digits, hyphens and underscores can no longer be
   made into a configurable option, and the page says why. Options that already exist keep working.
 - The package and add-on forms refuse what Sign.net would not keep: more than 10,000,000 of an item, a name over

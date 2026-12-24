@@ -274,7 +274,7 @@ final class AddonsPageTest extends AdminPageTestCase
         self::assertStringContainsString(
             'The most units one order can take: 1 or more, because WHMCS reads a maximum of 0 as no limit. '
             . 'Customers can always choose 0. To stop selling the add-on, untick every product under '
-            . '&quot;Offer it on&quot;.',
+            . '&quot;Offer it on&quot; or, if customers already have it, hide the option in its option group.',
             $html,
         );
         self::assertStringContainsString('Starter portal (#1)', $html);
@@ -368,7 +368,8 @@ final class AddonsPageTest extends AdminPageTestCase
 
         self::assertStringContainsString('offered on 0 product(s).', $html);
         self::assertStringContainsString(
-            'This add-on is archived in Sign.net, so orders for it fail. Untick every product to stop selling it',
+            'This add-on is archived in Sign.net, so orders for it fail. Activate it, untick every product or, if '
+            . 'customers already have it, hide the option in its option group.',
             $html,
         );
         self::assertSame([], (new ConfigOptionFactory())->find('SEATS5')?->linkedProductIds);
@@ -526,9 +527,10 @@ final class AddonsPageTest extends AdminPageTestCase
 
         self::assertStringContainsString(
             'its code stays taken.</div><div class="alert alert-warning">Add-on SEATS5 is archived in Sign.net, but '
-            . 'WHMCS still offers it on Pro &amp; more (#2), Starter portal (#1), and orders for it fail. Untick '
-            . 'every product, or activate the add-on. <a href="addonmodules.php?module=signnet_reseller&amp;'
-            . 'page=addons&amp;action=option&amp;id=add-1">Open its configurable option</a></div>',
+            . 'WHMCS still offers it on Pro &amp; more (#2), Starter portal (#1), and orders for it fail. Activate '
+            . 'it, untick every product or, if customers already have it, hide the option in its option group. '
+            . '<a href="addonmodules.php?module=signnet_reseller&amp;page=addons&amp;action=option&amp;id=add-1">'
+            . 'Open its configurable option</a></div>',
             $html,
         );
         self::assertSame(1, substr_count($html, 'alert-warning'), 'Its other problems end when it is unticked.');

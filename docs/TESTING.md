@@ -357,7 +357,7 @@ On QA1-PRO, click “Archive”, then “WHMCS product”. Go back to packages a
 
 - [ ] Under “Maximum quantity”, the form says “The most units one order can take: 1 or more, because WHMCS reads
   a maximum of 0 as no limit. Customers can always choose 0. To stop selling the add-on, untick every product
-  under "Offer it on".”
+  under "Offer it on" or, if customers already have it, hide the option in its option group.”
 - [ ] Before you save, the page says “Creates the option group "Sign.net add-on: 5 extra seats" with a Quantity
   option named "addon_QA1-SEATS|5 extra seats", priced at 5.00 <currency> per unit, monthly, and the same per
   month on products billed on other cycles.”
@@ -457,10 +457,11 @@ On QA1-SEATS, click “Configurable option”, set “Maximum quantity” to 0, 
 - [ ] In step 1, “Configurable option” offers no form, and says “Add-on QA1-ONCE is archived in Sign.net, so
   orders for it would fail. Activate it to sell it in WHMCS.”
 - [ ] In step 2, archiving also says “Add-on QA1-SEATS is archived in Sign.net, but WHMCS still offers it on QA
-  Pro (#<id>), QA Starter (#<id>), and orders for it fail. Untick every product, or activate the add-on.” Step 3
-  takes this away.
+  Pro (#<id>), QA Starter (#<id>), and orders for it fail. Activate it, untick every product or, if customers
+  already have it, hide the option in its option group.” Step 3 takes this away.
 - [ ] In step 2, the form is there, since the option exists already. It says “This add-on is archived in
-  Sign.net, so orders for it fail. Untick every product to stop selling it, or activate the add-on.”
+  Sign.net, so orders for it fail. Activate it, untick every product or, if customers already have it, hide the
+  option in its option group.”
 - [ ] In step 4, the add-ons page says “One order can take any number of add-on QA1-SEATS: its maximum is 0, which
   WHMCS reads as no limit. Enter a maximum and save.” After saving, it no longer does.
 
