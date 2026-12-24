@@ -48,7 +48,13 @@ final class HooksFileTest extends DatabaseTestCase
     public function itRegistersEveryHook(): void
     {
         self::assertSame(
-            ['ShoppingCartValidateCheckout', 'EmailPreSend', 'ClientAreaPageProductDetails', 'ServiceDelete'],
+            [
+                'ShoppingCartValidateCheckout',
+                'EmailPreSend',
+                'ClientAreaPageProductDetails',
+                'AfterCronJob',
+                'ServiceDelete',
+            ],
             array_keys(self::$hooks),
         );
     }

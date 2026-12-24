@@ -206,6 +206,10 @@ asks, up to an hour. **Refresh from Sign.net** reads them now. Neither page wait
 the client area gives up after ten seconds, and this page after 25. They then show what WHMCS knows of
 the portal.
 
+While a new portal waits for its DNS records, WHMCS's cron asks Sign.net about it too, at most once an hour, so
+one whose client has added them is noticed without anyone opening its service. Each run asks about up to five
+portals, the newest first.
+
 *Live before; Sign.net cannot confirm its DNS right now* beside the domain means that the portal has been
 live and Sign.net no longer says so. Its DNS may have changed, or Sign.net may only be unable to read its
 hosting for a moment. If the portal does not open, check that the DNS records shown there are still in

@@ -1,0 +1,150 @@
+<?php
+
+declare(strict_types=1);
+
+namespace SignNet\Tests\Unit\Whmcs\Hooks;
+
+use PHPUnit\Framework\Attributes\Test;
+use SignNet\Tests\Support\ModuleTestCase;
+use SignNet\Tests\Support\SignNetResponses as R;
+use SignNet\Whmcs\Db\Cache;
+use SignNet\Whmcs\Db\Schema;
+use SignNet\Whmcs\Db\ServiceLink;
+use SignNet\Whmcs\Db\ServiceRepository;
+use SignNet\Whmcs\Hooks\AddressCheck;
+use SignNet\Whmcs\Provisioning\DomainState;
+use WHMCS\Database\Capsule;
+
+final class AddressCheckTest extends ModuleTestCase
+{
+    private const PENDING = ['attached' => true, 'verified' => false, 'records' => [], 'note' => null];
+    private const LIVE = ['attached' => true, 'verified' => true, 'records' => [], 'note' => null];
+
+    #[Test]
+    public function itNoticesThatAClientHasConnectedTheirPortal(): void
+    {
+        $this->portal(1);
+        $this->queueToken();
+        $this->transport->queueData(R::label(['domainSetup' => self::LIVE]));
+
+        (new AddressCheck())->run();
+
+        self::assertTrue(self::isReady(1));
+        self::assertSame([...self::FIRST_CALLS, self::read(1)], $this->calls());
+    }
+
+    #[Test]
+    public function itAsksAboutAPortalOnceAnHour(): void
+    {
+        $this->portal(1);
+        $this->queueToken();
+        $this->transport->queueData(R::label(['domainSetup' => self::PENDING]));
+        $this->transport->queueData(R::label(['domainSetup' => self::LIVE]));
+
+        (new AddressCheck())->run();
+        (new AddressCheck())->run();
+        self::assertCount(3, $this->calls(), 'The second run leaves it be.');
+        Capsule::table(Schema::CACHE)->update(['expires_at' => time() - 1]);
+        (new AddressCheck())->run();
+
+        self::assertCount(4, $this->calls());
+        self::assertTrue(self::isReady(1));
+    }
+
+    #[Test]
+    public function itAsksOnlyAboutPortalsThatWaitForTheirDns(): void
+    {
+        $this->portal(1, ['domainSetup' => self::LIVE]);
+        $this->portal(2, ['state' => ServiceLink::STATE_SUSPENDED]);
+        $this->portal(3, ['state' => ServiceLink::STATE_TERMINATED]);
+        $this->portal(4, ['state' => ServiceLink::STATE_PENDING, 'tenantId' => null]);
+
+        (new AddressCheck())->run();
+
+        self::assertSame([], $this->calls());
+    }
+
+    #[Test]
+    public function eachRunAsksAboutFivePortalsTheNewestFirst(): void
+    {
+        foreach (range(1, 7) as $serviceId) {
+            $this->portal($serviceId);
+        }
+        $this->queueToken();
+        foreach (range(1, 7) as $ignored) {
+            $this->transport->queueData(R::label(['domainSetup' => self::PENDING]));
+        }
+
+        (new AddressCheck())->run();
+        $first = array_slice($this->calls(), 2);
+        (new AddressCheck())->run();
+
+        self::assertSame(array_map(self::read(...), [7, 6, 5, 4, 3]), $first);
+        self::assertSame(array_map(self::read(...), [2, 1]), array_slice($this->calls(), 7));
+    }
+
+    #[Test]
+    public function itGoesOnPastAPortalThatIsGoneOrWhoseServerIs(): void
+    {
+        $this->portal(1);
+        $this->portal(2);
+        $this->portal(3, ['serverId' => 99]);
+        $this->queueToken();
+        $this->transport->queueError(404, 'account_gone');
+        $this->transport->queueData(R::label(['domainSetup' => self::LIVE]));
+
+        (new AddressCheck())->run();
+
+        self::assertSame([...self::FIRST_CALLS, self::read(2), self::read(1)], $this->calls());
+        self::assertTrue(self::isReady(1));
+    }
+
+    #[Test]
+    public function itStopsWhenSignNetCannotAnswer(): void
+    {
+        $this->portal(1);
+        $this->portal(2);
+        $this->queueToken();
+        $this->transport->queueError(403, 'insufficient_scope');
+
+        (new AddressCheck())->run();
+
+        self::assertSame([...self::FIRST_CALLS, self::read(2)], $this->calls());
+    }
+
+    #[Test]
+    public function itWaitsWhileAPageRemembersThatSignNetCouldNotAnswer(): void
+    {
+        $this->portal(1);
+        Cache::put('portal:' . $this->serverId . ':t-1', ['unavailable' => 'Sign.net is rate limiting.'], 60);
+
+        (new AddressCheck())->run();
+
+        self::assertSame([], $this->calls());
+    }
+
+    /**
+     * @param array<string, mixed> $overrides
+     */
+    private function portal(int $serviceId, array $overrides = []): void
+    {
+        (new ServiceRepository())->save((new ServiceLink(
+            serviceId: $serviceId,
+            serverId: $this->serverId,
+            tenantId: 't-' . $serviceId,
+            hostname: 'sign-' . $serviceId . '.acme.test',
+            state: ServiceLink::STATE_ACTIVE,
+            domainSetup: self::PENDING,
+        ))->with($overrides));
+    }
+
+    private static function isReady(int $serviceId): bool
+    {
+        return DomainState::isReady((new ServiceRepository())->find($serviceId)?->domainSetup);
+    }
+
+    private static function read(int $serviceId): string
+    {
+        return 'GET /console/' . R::SLUG . '/reseller/private-labels/t-' . $serviceId;
+    }
+}

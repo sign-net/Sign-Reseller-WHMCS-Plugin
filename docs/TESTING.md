@@ -1082,7 +1082,7 @@ You type the API key in again in step 5, so have it at hand.
 Sign.net can attach a portal's address some time after it makes the portal. It attaches this run's addresses
 straight away, so this case writes the earlier state by hand.
 
-1. In WHMCS's database, run this for the p01 service:
+1. Between two runs of WHMCS's cron, run this in WHMCS's database for the p01 service:
 
    ```sql
    UPDATE mod_signnet_services
@@ -1091,10 +1091,13 @@ straight away, so this case writes the earlier state by hand.
 
 2. Open the addon's Dashboard.
 3. Open the service in the admin area, then the Dashboard again.
+4. Run the statement of step 1 again. Run the cron, then open the Dashboard without opening the service.
 
 - [ ] In step 2, the Dashboard lists “Portal address not attached yet”, with “Sign.net has not attached
   p01.qa1-dns.example.com to its hosting yet, so the portal does not open.”
 - [ ] In step 3, the Dashboard no longer lists it: opening the service page stored what Sign.net says now.
+- [ ] In step 4, the Dashboard does not list it either: the cron asked Sign.net. If it does, wait an hour and run
+  the cron again: it asks about one portal at most once an hour, and about five portals a run.
 
 **F8 · normal · Linking a portal nobody is on**
 
@@ -1610,6 +1613,7 @@ fails, the assumption is probably what broke.
 | WHMCS keeps whether a product is retired in `tblproducts.retired`, 1 or 0 | B16: the warning goes when QA Pro is retired |
 | WHMCS keeps the reason it suspended a service for in `tblhosting.suspendreason`, as it passed it to the module | D9 step 3: the Dashboard does not list the service |
 | Moving a service to another client keeps its `tblhosting.orderid` | G9 step 2: the refresh succeeds |
+| WHMCS runs the hook `AfterCronJob` each time its cron runs | F7 step 4: the Dashboard follows without the service being opened |
 | What the hook `ClientAreaPageProductDetails` answers replaces the page's own variables | C7: no Username or Server Name |
 | WHMCS passes the add-on's id, as `addonId`, when it runs the module for a product add-on | E10 step 3: each command is refused |
 | A module command is given the service's Username and Domain as the database holds them, also once the plugin has changed them | F4: after step 1 empties Username, steps 2, 3 and 5 find each portal by its address in Domain |
