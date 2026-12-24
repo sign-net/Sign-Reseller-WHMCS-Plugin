@@ -738,15 +738,16 @@ Click “Apply plan”.
 p01 holds QA Pro, as its product sells.
 
 1. On the console's Accounts list, click p01 to open it, then “Remove package”, and confirm.
-2. Open Addons → Sign.net Reseller → Dashboard.
-3. On the service, click “Apply plan”, then “Refresh from Sign.net”. Open the Dashboard again.
+2. Open Addons → Sign.net Reseller → Dashboard. On the service, click “Refresh from Sign.net”.
+3. Click “Apply plan”. Open the Dashboard again.
 4. In the console, click “Remove package” on p01 again, then “Assign package”, and give it QA Starter. Open the
    Dashboard again.
 5. On the service, click “Apply plan”. Open the Dashboard again.
 
 - [ ] In step 2, “Needs attention” lists “Portal holds no package” against the service, with “Its people cannot
   make templates until it has one, and what else they use comes straight from your allowance. Run Apply plan on
-  the service.”
+  the service.” The service's “Package” reads “None” in red, then “The portal holds no package.” and the same
+  sentence about what its people can do.
 - [ ] After step 3, “Package” reads “QA Pro (QA1-PRO)”, with “Add-ons: QA1-SEATS × 1”, and the Dashboard no longer
   lists the service.
 - [ ] In step 4, the Dashboard lists “Portal holds another package than its product sells”, with “Sign.net lists it

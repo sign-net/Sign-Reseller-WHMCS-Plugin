@@ -254,6 +254,23 @@ final class ServerModuleTest extends ModuleTestCase
     }
 
     #[Test]
+    public function theAdminTabSaysWhatAPortalWithoutAPackageCannotDo(): void
+    {
+        $this->insertService(self::SERVICE_ID, 'Active');
+        $this->linkPortal();
+        $this->queueToken();
+        $this->transport->queueData(R::label(['assignment' => null]));
+
+        $fields = signnet_AdminServicesTabFields($this->params());
+
+        self::assertSame(
+            '<span class="label label-danger">None</span> The portal holds no package. Its people cannot make '
+                . 'templates until it has one, and what else they use comes straight from your allowance.',
+            $fields['Package'],
+        );
+    }
+
+    #[Test]
     public function theAdminTabSaysWhenWhmcsHasEndedAServiceWhosePortalIsLive(): void
     {
         $this->insertService(self::SERVICE_ID, 'Fraud');

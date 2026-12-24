@@ -116,8 +116,8 @@ final class AdminTab
     {
         $assignment = $label->package;
         if ($assignment === null) {
-            return '<span class="label label-danger">None</span> The portal holds no package, so it spends '
-                . 'straight from your allowance.';
+            return '<span class="label label-danger">None</span> The portal holds no package. Its people cannot '
+                . 'make templates until it has one, and what else they use comes straight from your allowance.';
         }
         $parts = [Html::escape(sprintf('%s (%s)', $assignment->name, $assignment->code))];
         if ($assignment->addons !== []) {
