@@ -90,7 +90,7 @@ Notable changes to the plugin, newest first. The format follows
 - The service page names what a portal is allocated in words. It says that the people of a portal without a
   package cannot make templates, and that what else they use comes straight from your allowance.
 - The *Sign.net Portal Welcome* email no longer names Sign.net, which your customers may not know. It says when
-  the owner's link opens, that it works for 24 hours, and that "Forgot password?" on the portal gets a new one.
+  the owner's link opens, that it works for 24 hours, and that "Forgot your password?" on the portal gets a new one.
   An email already installed is not changed, because you may have edited it: INSTALL's Upgrading section gives
   the new wording.
 - A customer's service page no longer shows the portal's tenant id as a username, or the name of Sign.net's API

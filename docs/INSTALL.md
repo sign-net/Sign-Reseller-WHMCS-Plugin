@@ -168,7 +168,7 @@ like: upgrading never changes it.
 Sign.net emails the portal's owner a link to set a password, in an email of its own from the portal's
 name. The link opens on the portal, so it works only once the DNS record is in place, and for 24 hours after
 it was sent. If it has expired, or stops working, the owner can open the portal and choose **Forgot
-password?**, or you can click **Resend owner invite** on the service.
+your password?**, or you can click **Resend owner invite** on the service.
 
 ## What your customer sees
 
@@ -454,7 +454,7 @@ and replace two paragraphs:
 
   > {$signnet_owner_email}, the portal's owner, is sent a separate email with a link to set a password: look for one
   > from {$signnet_portal_name}. The link opens once the DNS records are in place, and works for 24 hours after it
-  > was sent. If it has expired, or stops working, open the portal and choose "Forgot password?", or contact us.
+  > was sent. If it has expired, or stops working, open the portal and choose "Forgot your password?", or contact us.
 
 ## Removing the plugin
 

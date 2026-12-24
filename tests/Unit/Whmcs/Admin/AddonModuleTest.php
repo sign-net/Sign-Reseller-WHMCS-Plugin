@@ -143,7 +143,7 @@ final class AddonModuleTest extends DatabaseTestCase
 
         self::assertStringContainsString(
             'works for 24 hours after it was sent. If it has expired, or stops working, open the portal and choose '
-                . '"Forgot password?", or contact us.',
+                . '"Forgot your password?", or contact us.',
             $message,
         );
         self::assertStringNotContainsString('resent from this service', $message, 'Only an administrator can resend.');
