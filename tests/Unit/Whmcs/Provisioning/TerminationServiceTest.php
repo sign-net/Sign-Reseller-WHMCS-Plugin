@@ -320,6 +320,7 @@ final class TerminationServiceTest extends ModuleTestCase
         $this->saveUnansweredCall($firstCallAt, $lastCallAt);
         $this->queueToken();
         $this->transport->queueData(R::labels());
+        $this->transport->queueData(R::labels());
 
         $result = $this->service()->terminate($this->params());
 
@@ -330,7 +331,7 @@ final class TerminationServiceTest extends ModuleTestCase
             $result,
         );
         self::assertSame(ServiceLink::ATTEMPT_UNKNOWN, $this->link()->attemptState);
-        self::assertSame($lastCallAt, $this->link()->updatedAt, 'Asking again does not start the wait again.');
+        self::assertSame($result, $this->service()->terminate($this->params()), 'The wait does not start again.');
     }
 
     /**
@@ -384,8 +385,8 @@ final class TerminationServiceTest extends ModuleTestCase
             attemptState: ServiceLink::ATTEMPT_UNKNOWN,
             attemptAt: $firstCallAt,
             lastError: 'Sign.net did not confirm that the portal was created.',
+            lastAttemptAt: $lastCallAt ?? $firstCallAt,
         ));
-        Capsule::table(Schema::SERVICES)->update(['updated_at' => $lastCallAt ?? $firstCallAt]);
     }
 
     private function registerServiceAndAskToCancelIt(string $registeredOn, string $askedAt): void

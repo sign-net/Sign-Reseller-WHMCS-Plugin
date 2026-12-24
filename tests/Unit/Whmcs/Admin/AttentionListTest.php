@@ -781,7 +781,6 @@ final class AttentionListTest extends DatabaseTestCase
             'attemptAt' => $sentAt,
             'lastError' => 'Sign.net did not answer. Run Create again.',
         ]);
-        Capsule::table(Schema::SERVICES)->where('service_id', $serviceId)->update(['updated_at' => $sentAt]);
     }
 
     /**

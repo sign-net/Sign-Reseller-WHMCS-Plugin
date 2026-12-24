@@ -37,6 +37,8 @@ final class ServiceLink
     public const ORDER_OF_DELETED_SERVICE = -1;
 
     /**
+     * @param int|null                    $attemptAt When the first of the service's provisioning calls whose answer
+     *     never arrived was sent, or the call being sent; null once none is in doubt.
      * @param list<string>                $heldWarnings
      * @param array<string, mixed>|null   $domainSetup The furthest the portal's address has got, as
      *     Provisioning\DomainState keeps it.
@@ -60,6 +62,8 @@ final class ServiceLink
      *     owner the set-password email; null once it has sent one.
      * @param string|null                 $registeredOn The registration date (YYYY-MM-DD) the service had when the
      *     plugin last read its link; null when it had none, or it is not recorded yet.
+     * @param int|null                    $lastAttemptAt When the service's latest provisioning call was sent; null
+     *     before the first, and for calls an earlier version sent.
      */
     public function __construct(
         public readonly int $serviceId,
@@ -86,6 +90,7 @@ final class ServiceLink
         public readonly ?int $deletionAllowedAt = null,
         public readonly ?int $ownerNotEmailedAt = null,
         public readonly ?string $registeredOn = null,
+        public readonly ?int $lastAttemptAt = null,
     ) {
     }
 
@@ -268,6 +273,7 @@ final class ServiceLink
             'deletion_allowed_at' => $this->deletionAllowedAt,
             'owner_not_emailed_at' => $this->ownerNotEmailedAt,
             'registered_on' => $this->registeredOn,
+            'last_attempt_at' => $this->lastAttemptAt,
         ];
     }
 
@@ -302,6 +308,7 @@ final class ServiceLink
             deletionAllowedAt: self::nullableInt($row['deletion_allowed_at'] ?? null),
             ownerNotEmailedAt: self::nullableInt($row['owner_not_emailed_at'] ?? null),
             registeredOn: self::nullableString($row['registered_on'] ?? null),
+            lastAttemptAt: self::nullableInt($row['last_attempt_at'] ?? null),
         );
 
         return $link->isLinked() && $link->awaitsNewPortal() ? $link->forNewPortal() : $link;

@@ -86,7 +86,6 @@ final class HostnameClaimsTest extends DatabaseTestCase
     {
         $sentAt = time() - UnansweredCall::RUNNING_SECONDS;
         $this->save(['attemptState' => ServiceLink::ATTEMPT_UNKNOWN, 'attemptAt' => $sentAt], null);
-        Capsule::table(Schema::SERVICES)->update(['updated_at' => $sentAt]);
         $claims = new HostnameClaims(new ServiceRepository());
 
         self::assertNull($claims->holder(self::HOST, 1, 101));

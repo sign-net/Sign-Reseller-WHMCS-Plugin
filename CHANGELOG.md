@@ -107,7 +107,7 @@ Notable changes to the plugin, newest first. The format follows
   Sign.net's own sentence, which for an invalid request names the field at fault.
 - The module writes a portal's tenant id and address to its WHMCS service only when they are in the form
   Sign.net issues them. Otherwise the command says so and leaves the service's Username and Domain as they were.
-- Upgrading adds eight columns to the plugin's service table and one to its token table, and records the WHMCS
+- Upgrading adds nine columns to the plugin's service table and one to its token table, and records the WHMCS
   order of each existing link's service.
 
 ### Fixed

@@ -63,10 +63,10 @@ final class OrphanProblems
             $case->portals === null => 'Sign.net never answered the call that was to make its portal, so there may be '
                 . 'one which no service manages. Look for its address in the Sign.net console: if it is there, '
                 . 'terminate it, or link it to another service.',
-            $portal === null => UnansweredCall::lastMayStillBeRunning($case->link) ? sprintf(
+            $portal === null => UnansweredCall::mayStillBeRunning($case->link) ? sprintf(
                 'Sign.net has not answered the call that was to make its portal, and may still make it. Open this '
                 . 'page again after %s UTC.',
-                gmdate('Y-m-d H:i', UnansweredCall::lastSentAt($case->link) + UnansweredCall::RUNNING_SECONDS),
+                gmdate('Y-m-d H:i', UnansweredCall::mayRunUntil($case->link)),
             ) : null,
             $case->portals->isLinked($portal), UnansweredCall::isOlder($case->link, $portal->createdAt) => null,
             default => sprintf(

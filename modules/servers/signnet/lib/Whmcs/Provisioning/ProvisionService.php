@@ -271,7 +271,7 @@ final class ProvisionService
                 'it was sent less than ten minutes ago, so it may still make a portal on %s. Run Create again '
                 . 'after %s UTC to look once more.',
                 $link->hostname,
-                gmdate('Y-m-d H:i', (int) $link->attemptAt + UnansweredCall::RUNNING_SECONDS),
+                gmdate('Y-m-d H:i', UnansweredCall::mayRunUntil($link)),
             ),
             default => null,
         };
@@ -339,6 +339,7 @@ final class ProvisionService
             'state' => ServiceLink::STATE_PENDING,
             'attemptState' => ServiceLink::ATTEMPT_UNKNOWN,
             'attemptAt' => $inDoubt ? ($link->attemptAt ?? time()) : time(),
+            'lastAttemptAt' => time(),
             'lastError' => null,
         ]));
         try {

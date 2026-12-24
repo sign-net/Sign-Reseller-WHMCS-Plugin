@@ -1308,7 +1308,7 @@ so this case changes what the plugin recorded for a service, which looks the sam
 
    ```sql
    UPDATE mod_signnet_services SET tenant_id = NULL, state = 'pending', attempt_state = 'unknown',
-     attempt_at = 1, updated_at = 1 WHERE service_id = <id>;
+     attempt_at = 1, last_attempt_at = 1 WHERE service_id = <id>;
    ```
 
 5. On the service, run “Terminate”.

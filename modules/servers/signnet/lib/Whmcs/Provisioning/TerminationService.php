@@ -137,11 +137,11 @@ final class TerminationService
                 . '%1$s as in use, and Terminate after that.',
                 $link->hostname,
             ),
-            $found === UnansweredCall::NONE && UnansweredCall::lastMayStillBeRunning($link) => sprintf(
+            $found === UnansweredCall::NONE && UnansweredCall::mayStillBeRunning($link) => sprintf(
                 'An earlier provisioning call for this service was never answered, and it may still make a portal on '
                 . '%s. Run Terminate again after %s UTC: it looks for that portal first.',
                 $link->hostname,
-                gmdate('Y-m-d H:i', UnansweredCall::lastSentAt($link) + UnansweredCall::RUNNING_SECONDS),
+                gmdate('Y-m-d H:i', UnansweredCall::mayRunUntil($link)),
             ),
             default => null,
         };

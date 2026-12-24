@@ -64,7 +64,7 @@ final class HostnameClaims
     private static function isInDoubt(ServiceLink $link): bool
     {
         return $link->attemptState === ServiceLink::ATTEMPT_UNKNOWN
-            && (!self::wasDeleted($link) || UnansweredCall::lastMayStillBeRunning($link));
+            && (!self::wasDeleted($link) || UnansweredCall::mayStillBeRunning($link));
     }
 
     /**

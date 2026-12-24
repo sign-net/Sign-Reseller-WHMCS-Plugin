@@ -61,6 +61,7 @@ final class Schema
                 $table->unsignedInteger('deletion_allowed_at')->nullable();
                 $table->unsignedInteger('owner_not_emailed_at')->nullable();
                 $table->string('registered_on', 10)->nullable();
+                $table->unsignedInteger('last_attempt_at')->nullable();
                 $table->index(['server_id', 'hostname']);
             });
         }
@@ -94,6 +95,10 @@ final class Schema
         // The registration date of the service each link was made for, which tells services without an order apart.
         self::addColumn(self::SERVICES, 'registered_on', static function (Blueprint $table): void {
             $table->string('registered_on', 10)->nullable();
+        });
+        // When the latest provisioning call was sent; attempt_at keeps the first of those never answered.
+        self::addColumn(self::SERVICES, 'last_attempt_at', static function (Blueprint $table): void {
+            $table->unsignedInteger('last_attempt_at')->nullable();
         });
 
         if (!$schema->hasTable(self::TOKENS)) {

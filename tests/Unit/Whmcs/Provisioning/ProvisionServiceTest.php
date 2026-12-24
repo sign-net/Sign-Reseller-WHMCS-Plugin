@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SignNet\Tests\Unit\Whmcs\Provisioning;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use SignNet\ResellerApi\Exception\TransportException;
 use SignNet\ResellerApi\Http\Request;
@@ -762,14 +763,20 @@ final class ProvisionServiceTest extends ModuleTestCase
         self::assertCount(1, $this->requestsTo(R::PROVISION_CALL));
     }
 
+    /**
+     * @param int $firstSentAt When the first of the service's unanswered calls was sent.
+     * @param int $sentAt When the latest one was.
+     */
     #[Test]
-    public function aNewAddressAfterALostAnswerWaitsWhileTheCallMayStillMakeItsPortal(): void
+    #[DataProvider('callsThatMayStillBeRunning')]
+    public function aNewAddressAfterALostAnswerWaitsWhileItsCallMayBeRunning(int $firstSentAt, int $sentAt): void
     {
-        $sentAt = time() - 60;
-        $this->saveUnansweredAttempt($sentAt, 'old.acme.test');
+        $this->saveUnansweredAttempt($firstSentAt, 'old.acme.test', $sentAt);
         $this->queueToken();
         $this->transport->queueData(R::labels());
+        $this->transport->queueData(R::labels());
 
+        $this->service()->create($this->params());
         $result = $this->service()->create($this->params());
 
         self::assertSame(
@@ -781,6 +788,15 @@ final class ProvisionServiceTest extends ModuleTestCase
         $link = $this->link();
         self::assertSame(['old.acme.test', ServiceLink::ATTEMPT_UNKNOWN], [$link->hostname, $link->attemptState]);
         self::assertSame([], $this->requestsTo(R::PROVISION_CALL));
+    }
+
+    /**
+     * @return iterable<string, array{int, int}>
+     */
+    public static function callsThatMayStillBeRunning(): iterable
+    {
+        yield 'one call' => [time() - 60, time() - 60];
+        yield 'a second, long after the first' => [time() - 3600, time() - 60];
     }
 
     #[Test]
@@ -897,6 +913,24 @@ final class ProvisionServiceTest extends ModuleTestCase
         self::assertSame('success', $this->service()->create($this->params()));
         self::assertSame(R::TENANT_ID, $this->link()->tenantId);
         self::assertCount(1, $this->requestsTo(R::PROVISION_CALL), 'No second portal.');
+    }
+
+    #[Test]
+    public function aSecondLostAnswerKeepsTheTimeOfBothCalls(): void
+    {
+        $firstSentAt = time() - 3600;
+        $this->saveUnansweredAttempt($firstSentAt);
+        $this->queueToken();
+        $this->transport->queueData(R::labels());
+        $this->transport->queueData(R::quota());
+        $this->transport->queueData(R::package());
+        $this->transport->queue(new TransportException('Operation timed out', true, timedOut: true));
+        $this->transport->queueData(R::labels());
+
+        $this->service()->create($this->params());
+
+        self::assertSame($firstSentAt, $this->link()->attemptAt, 'Either call may have made the portal.');
+        self::assertGreaterThan(time() - 60, $this->link()->lastAttemptAt);
     }
 
     #[Test]
@@ -1468,11 +1502,14 @@ final class ProvisionServiceTest extends ModuleTestCase
     }
 
     /**
-     * Service 101's earlier provisioning call for $hostname, sent at $attemptAt (Unix seconds), whose
-     * answer never arrived.
+     * Service 101's earlier provisioning call for $hostname, sent at $attemptAt (Unix seconds) and perhaps once
+     * more at $lastAttemptAt, whose answer never arrived.
      */
-    private function saveUnansweredAttempt(int $attemptAt, string $hostname = 'sign.acme.test'): void
-    {
+    private function saveUnansweredAttempt(
+        int $attemptAt,
+        string $hostname = 'sign.acme.test',
+        ?int $lastAttemptAt = null,
+    ): void {
         $this->links->save(new ServiceLink(
             self::SERVICE_ID,
             $this->serverId,
@@ -1480,6 +1517,7 @@ final class ProvisionServiceTest extends ModuleTestCase
             ownerEmail: 'ada@acme.test',
             attemptState: ServiceLink::ATTEMPT_UNKNOWN,
             attemptAt: $attemptAt,
+            lastAttemptAt: $lastAttemptAt ?? $attemptAt,
         ));
     }
 

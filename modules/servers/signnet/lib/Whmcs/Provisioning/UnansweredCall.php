@@ -95,29 +95,20 @@ final class UnansweredCall
     }
 
     /**
-     * Whether the call was sent too recently to be sure it has finished: one whose answer was lost may
+     * Whether the latest of the service's unanswered calls was sent too recently to be sure it has finished: it may
      * still be making its portal.
      */
     public static function mayStillBeRunning(ServiceLink $link): bool
     {
-        return $link->attemptAt !== null && time() - $link->attemptAt < self::RUNNING_SECONDS;
+        return time() < self::mayRunUntil($link);
     }
 
     /**
-     * Whether the latest of the service's unanswered calls was sent too recently to be sure it has finished.
+     * When the latest of the service's unanswered calls has surely finished.
      */
-    public static function lastMayStillBeRunning(ServiceLink $link): bool
+    public static function mayRunUntil(ServiceLink $link): int
     {
-        return time() - self::lastSentAt($link) < self::RUNNING_SECONDS;
-    }
-
-    /**
-     * When the latest of the service's unanswered calls was sent, or some time after: attemptAt is the first's, and
-     * the link is saved as each is sent.
-     */
-    public static function lastSentAt(ServiceLink $link): int
-    {
-        return max((int) $link->attemptAt, $link->updatedAt);
+        return ($link->lastAttemptAt ?? (int) $link->attemptAt) + self::RUNNING_SECONDS;
     }
 
     /**
