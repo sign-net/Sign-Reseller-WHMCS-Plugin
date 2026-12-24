@@ -110,7 +110,7 @@ final class AddonModuleTest extends DatabaseTestCase
         $template = Rows::first(Capsule::table('tblemailtemplates')->where('id', EmailTemplateInstaller::findId()));
         self::assertNotNull($template);
         self::assertSame(
-            ['product', 'Sign.net Portal Welcome', 'Your Sign.net portal is ready'],
+            ['product', 'Sign.net Portal Welcome', 'Your portal has been set up'],
             [$template['type'], $template['name'], $template['subject']],
         );
         foreach (['{$client_name}', '{$signnet_portal_url}', '{$signnet_dns_records}', '24 hours'] as $expected) {
@@ -120,6 +120,18 @@ final class AddonModuleTest extends DatabaseTestCase
             '/{if \$signnet_domain_ready eq "no"}\s+<p>The portal does not open yet\./',
             (string) $template['message'],
         );
+    }
+
+    #[Test]
+    public function theWelcomeEmailDoesNotNameSignNetToTheResellersCustomer(): void
+    {
+        signnet_reseller_activate();
+
+        $template = Rows::first(Capsule::table('tblemailtemplates')->where('id', EmailTemplateInstaller::findId()));
+        self::assertNotNull($template);
+        $text = (string) preg_replace('/{[^}]*}/', '', $template['subject'] . "\n" . $template['message']);
+
+        self::assertDoesNotMatchRegularExpression('/sign\.?net/i', $text);
     }
 
     #[Test]

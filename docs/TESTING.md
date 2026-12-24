@@ -111,7 +111,7 @@ Use these values, so the messages you see match this guide.
   Servers, module Sign.net Private Label, the API host as Hostname and your snk_ key as Password), then open
   Addons > Sign.net Reseller.”
 - [ ] System Settings → Email Templates lists “Sign.net Portal Welcome” among the product emails, with the
-  subject “Your Sign.net portal is ready”.
+  subject “Your portal has been set up”.
 - [ ] The addon shows the tabs “Dashboard”, “Packages” and “Add-ons”. Because no server exists yet, it says
   “Add a Sign.net server first (System Settings > Servers), with the API host as Hostname and the snk_ key as
   Password.”
@@ -580,13 +580,15 @@ Sign.net limits how often it sends a person this email, and may count the one fr
 
 Check the test client's mailbox, or the client's Emails tab in WHMCS.
 
-- [ ] WHMCS's “Your Sign.net portal is ready” names the portal `Tom & Jerry's "QA" <1> &amp;` exactly. The
+- [ ] WHMCS's “Your portal has been set up” names the portal `Tom & Jerry's "QA" <1> &amp;` exactly. The
   first `&` is a plain ampersand, and the typed `&amp;` is still `&amp;`, not `&`. It also gives:
   - the address https://p01.qa1-dns.example.com;
   - that the portal does not open yet, and opens once its DNS records are in place;
   - the DNS record to create, the same as the service page lists (C3);
-  - that Sign.net emails the owner a link to set a password, which opens once the DNS records are in place and
-    works for 24 hours, and what to do once it has expired: open the portal and choose “Forgot password?”.
+  - that the owner is sent a separate email with a link to set a password, which opens once the DNS records are in
+    place and works for 24 hours, and what to do once it has expired: open the portal and choose “Forgot
+    password?”.
+- [ ] It does not name Sign.net.
 - [ ] Sign.net's own email with the set-password link has arrived too, from the portal's name.
 
 **C6 · high · What Sign.net shows**
@@ -1381,7 +1383,7 @@ request, which looks the same to it.
 On the held service, click “Approve over-allowance & retry”.
 
 - [ ] It succeeds. The service is Active, and the console lists p06 with QA Huge.
-- [ ] WHMCS's welcome email “Your Sign.net portal is ready” arrives.
+- [ ] WHMCS's welcome email “Your portal has been set up” arrives.
 - [ ] Documents on the Dashboard shows “Over-allocated by 100”.
 
 **H3 · high · Deleting frees the allowance**

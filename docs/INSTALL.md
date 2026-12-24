@@ -162,6 +162,9 @@ use these merge fields:
 | `{$signnet_dns_records}` | The DNS records the customer still has to create, one per line. Empty once the DNS is verified |
 | `{$signnet_domain_ready}` | `yes` once the portal opens at its address: Sign.net has attached the address and verified its DNS. Until then `no` |
 
+The text the plugin installs does not name Sign.net, because your customers may not know that name. Edit it as you
+like: upgrading never changes it.
+
 Sign.net emails the portal's owner a link to set a password, in an email of its own from the portal's
 name. The link opens on the portal, so it works only once the DNS record is in place, and for 24 hours after
 it was sent. If it has expired, or stops working, the owner can open the portal and choose **Forgot
@@ -413,14 +416,22 @@ outside WHMCS, and WHMCS would not lift it when the client pays.
 A service you unlinked with an earlier version still has that portal's tenant id in its *Username*. Empty it
 before you link the service to another portal.
 
-The upgrade never changes the *Sign.net Portal Welcome* email, because you may have edited it. The one
-earlier versions installed tells customers that an expired link "can be resent from this service", which only
-you can do. To take the new wording, open **System Settings → Email Templates → Sign.net Portal Welcome** and
-replace the paragraph that starts "Sign.net has emailed" with this one:
+The upgrade never changes the *Sign.net Portal Welcome* email, because you may have edited it. The one earlier
+versions installed names Sign.net, which your customers may not know, and says that an expired link "can be resent
+from this service", which only you can do. To take the new wording, open **System Settings → Email Templates →
+Sign.net Portal Welcome**, set its subject to "Your portal has been set up", take "Sign.net" out of its first line,
+and replace two paragraphs:
 
-> Sign.net emails {$signnet_owner_email}, the portal's owner, a link to set a password: look for an email from
-> {$signnet_portal_name}. The link opens once the DNS records are in place, and works for 24 hours after it
-> was sent. If it has expired, or stops working, open the portal and choose "Forgot password?", or contact us.
+- the one that starts "We are still connecting", with:
+
+  > The portal does not open yet. It opens once the DNS records for {$signnet_portal_host} are in place and have
+  > been confirmed.
+
+- the one that starts "Sign.net has emailed", with:
+
+  > {$signnet_owner_email}, the portal's owner, is sent a separate email with a link to set a password: look for one
+  > from {$signnet_portal_name}. The link opens once the DNS records are in place, and works for 24 hours after it
+  > was sent. If it has expired, or stops working, open the portal and choose "Forgot password?", or contact us.
 
 ## Removing the plugin
 
