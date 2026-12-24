@@ -15,6 +15,7 @@ use SignNet\Whmcs\Provisioning\DomainState;
 use SignNet\Whmcs\Provisioning\MissingOwner;
 use SignNet\Whmcs\Provisioning\TerminationGuard;
 use SignNet\Whmcs\Support\Html;
+use SignNet\Whmcs\Usage\UsageReading;
 
 /**
  * The Sign.net fields on a service's admin page (AdminServicesTabFields): what the portal is,
@@ -24,6 +25,8 @@ final class AdminTab
 {
     /**
      * @param PrivateLabel|null $label Null when the service has no portal, or Sign.net could not be read.
+     * @param UsageReading|null $usage Null when what the portal used has not been read yet.
+     * @param bool $chargesExtraUse Whether the product counts what goes past the package for charging.
      * @param string|null $error Why Sign.net could not be read.
      * @param string|null $whmcsStatus WHMCS's status for the service.
      * @param string $clientEmail The email address of the service's client.
@@ -33,6 +36,8 @@ final class AdminTab
     public static function fields(
         ?ServiceLink $link,
         ?PrivateLabel $label,
+        ?UsageReading $usage,
+        bool $chargesExtraUse,
         ?string $error,
         ?string $whmcsStatus,
         string $clientEmail,
@@ -58,6 +63,10 @@ final class AdminTab
             'Portal status' => self::status($label),
             'Owner' => self::owner($label, $clientEmail),
             'Package' => self::package($label),
+            'Usage' => UsageField::html(
+                $usage,
+                $chargesExtraUse && $link->packageState !== ServiceLink::PACKAGE_ASSIGNED,
+            ),
             'Portal users' => Html::escape($label->memberCount),
             'Domain' => self::domain($link, $label),
         ] + self::attention($link, $label, $whmcsStatus);

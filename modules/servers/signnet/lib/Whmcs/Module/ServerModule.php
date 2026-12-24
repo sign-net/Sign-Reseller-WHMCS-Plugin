@@ -33,6 +33,8 @@ use SignNet\Whmcs\Support\Html;
 use SignNet\Whmcs\Support\RequestOrigin;
 use SignNet\Whmcs\Support\Settings;
 use SignNet\Whmcs\Usage\UsageReader;
+use SignNet\Whmcs\Usage\UsageReading;
+use SignNet\Whmcs\Usage\UsageRepository;
 use SignNet\Whmcs\Version;
 use WHMCS\Service\Addon;
 
@@ -315,6 +317,8 @@ final class ServerModule
             return AdminTab::fields(
                 $link,
                 $label,
+                self::usage($label),
+                ProductSettings::fromParams($params)->chargesExtraUse(),
                 $error,
                 WhmcsServices::status((int) $params['serviceid']),
                 (string) ($params['clientsdetails']['email'] ?? ''),
@@ -343,7 +347,10 @@ final class ServerModule
         try {
             Schema::ensure();
             [$link, $label, $error] = self::portal($params, Patience::Page);
-            $variables = ClientAreaView::variables(
+            $usage = ProductSettings::fromParams($params)->showsUsage() ? self::usage($label) : null;
+            $variables = [
+                'usage' => $usage === null ? null : ClientUsage::variables($usage),
+            ] + ClientAreaView::variables(
                 $serviceId,
                 $link,
                 $label,
@@ -581,6 +588,15 @@ final class ServerModule
         } catch (ApiException | \InvalidArgumentException $exception) {
             return [$link, null, ErrorText::describe($exception)];
         }
+    }
+
+    /**
+     * What the portal used of the package it holds now; null when that has not been read yet.
+     */
+    private static function usage(?PrivateLabel $label): ?UsageReading
+    {
+        return $label === null ? null : (new UsageRepository())->find($label->tenantId)
+            ?->reading->withPackage($label->package);
     }
 
     /**

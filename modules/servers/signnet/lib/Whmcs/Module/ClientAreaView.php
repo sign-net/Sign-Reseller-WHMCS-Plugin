@@ -41,7 +41,7 @@ final class ClientAreaView
      * @param bool $loadFailed Sign.net could not be read.
      * @param string|null $whmcsStatus WHMCS's status for the service.
      *
-     * @return array<string, mixed> The template's variables.
+     * @return array<string, mixed> The template's variables, with none of what a product may add to them.
      */
     public static function variables(
         int $serviceId,
@@ -70,6 +70,8 @@ final class ClientAreaView
             'packageName' => $label?->package?->name,
             'addons' => self::addons($label),
             'allocated' => self::allocated($label),
+            'usage' => null,
+            'upgradeUrl' => 'upgrade.php?type=package&id=' . $serviceId,
             'loadFailed' => $loadFailed,
             'checkAgainUrl' => sprintf(
                 'clientarea.php?action=productdetails&id=%d&modop=custom&a=checkDomain',
