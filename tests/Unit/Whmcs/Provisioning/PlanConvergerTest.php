@@ -384,7 +384,7 @@ final class PlanConvergerTest extends ModuleTestCase
 
         self::assertStringStartsWith(
             'Sign.net stopped answering while the portal\'s plan was being changed, so the portal may be without '
-                . 'part of it. Once Sign.net answers again, click Apply plan.',
+                . 'part of it. Once Sign.net answers again, run the command again.',
             $this->failure($portal, new DesiredPlan('LARGE')),
         );
     }

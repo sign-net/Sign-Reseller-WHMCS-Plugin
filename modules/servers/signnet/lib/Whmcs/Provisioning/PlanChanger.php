@@ -60,7 +60,7 @@ final class PlanChanger
         } catch (TransportException | ServerException) {
             throw new PlanException(
                 'Sign.net stopped answering while the portal\'s plan was being changed, so the portal may be '
-                . 'without part of it. Once Sign.net answers again, click Apply plan. Details: '
+                . 'without part of it. Once Sign.net answers again, run the command again. Details: '
                 . ErrorText::describe($lostAnswer),
                 0,
                 $lostAnswer,
