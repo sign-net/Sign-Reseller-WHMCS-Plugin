@@ -69,20 +69,25 @@ final class ProvisionService
     public function create(array $params): string
     {
         return $this->locked($params, function () use ($params): string {
-            $product = ProductSettings::fromParams($params);
-            if ($product->packageId === null) {
-                return 'Choose a Sign.net package in the product\'s Module Settings.';
-            }
-            $order = OrderDetails::fromParams($params);
             $link = $this->links->forService((int) $params['serviceid'])
                 ?? new ServiceLink((int) $params['serviceid'], (int) ($params['serverid'] ?? 0));
+            $link = $link->isLive() ? $link : $link->forNewPortal();
+            $product = ProductSettings::fromParams($params);
+            if ($product->packageId === null) {
+                return $this->fail($link, 'Choose a Sign.net package in the product\'s Module Settings.');
+            }
+            try {
+                $order = OrderDetails::fromParams($params);
+            } catch (InvalidOrderException $exception) {
+                return $this->fail($link, $exception->getMessage());
+            }
             if ($link->isLive()) {
                 WhmcsServices::showPortal($link);
 
                 return $this->finish($link, $this->plan($product, $params), $product, $params);
             }
 
-            return $this->provision($link->forNewPortal(), $order, $product, $params);
+            return $this->provision($link, $order, $product, $params);
         });
     }
 
@@ -140,7 +145,7 @@ final class ProvisionService
         $run = static function () use ($work): string {
             try {
                 return $work();
-            } catch (InvalidOrderException | PlanException | OrphanedLinkException $exception) {
+            } catch (PlanException | OrphanedLinkException $exception) {
                 return $exception->getMessage();
             } catch (ApiException $exception) {
                 return ErrorText::describe($exception);

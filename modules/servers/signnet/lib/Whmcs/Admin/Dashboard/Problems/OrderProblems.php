@@ -35,9 +35,19 @@ final class OrderProblems
         ]);
     }
 
+    /**
+     * An order Sign.net refused, or one the plugin refused before asking Sign.net, as for a product without a
+     * package.
+     */
     private static function failed(ServiceCase $case): ?AttentionItem
     {
-        return $case->link->attemptState === ServiceLink::ATTEMPT_FAILED
+        $link = $case->link;
+        $wasNeverSent = !$link->isLive()
+            && $link->attemptState === ServiceLink::ATTEMPT_NONE
+            && $link->packageState !== ServiceLink::PACKAGE_HELD
+            && $link->lastError !== null;
+
+        return $link->attemptState === ServiceLink::ATTEMPT_FAILED || $wasNeverSent
             ? $case->item('Provisioning failed', self::lastError($case))
             : null;
     }

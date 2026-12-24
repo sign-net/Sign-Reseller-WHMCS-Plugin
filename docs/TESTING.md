@@ -485,6 +485,19 @@ As the test client, order QA Starter again with Portal address `p01.qa1-dns.exam
 
 - [ ] Checkout refuses it: “p01.qa1-dns.example.com is already in use. Choose another portal address.”
 
+**C12 · normal · An order refused before Sign.net is asked**
+
+1. In the admin area, create a QA Starter order (Orders → Add New Order) with its “Portal address” left blank,
+   and leave it unpaid.
+2. On its service, check that Domain is blank, and run “Create”.
+3. Open Addons → Sign.net Reseller → Dashboard.
+4. On the service, set Status to “Cancelled” and save. Open the Dashboard again.
+
+- [ ] Step 2 answers “Enter the portal address, for example sign.example.com.” The service's “Needs attention”
+  repeats it, and the module log has no new call.
+- [ ] In step 3 the Dashboard lists “Provisioning failed” against the service, with the same message. In step 4 it
+  no longer does.
+
 ### D. Suspension
 
 All on the p01 service, with the owner signed in to the portal from C9.

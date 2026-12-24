@@ -76,6 +76,66 @@ final class OrdersOnTheDashboardTest extends ModuleTestCase
         self::assertSame([], $this->problems());
     }
 
+    /**
+     * @param array<string, mixed> $params What is wrong with the order.
+     */
+    #[Test]
+    #[DataProvider('ordersNeverSent')]
+    public function anOrderRefusedBeforeAnyCallIsListedUntilItGoesThrough(array $params, string $reason): void
+    {
+        $this->insertService(self::SERVICE_ID, 'Pending');
+
+        self::assertSame($reason, signnet_CreateAccount($this->params($params)));
+
+        self::assertSame([], $this->calls());
+        $items = (new AttentionList())->build([], []);
+        self::assertSame(['Provisioning failed'], $this->problems());
+        self::assertSame([$reason], $items[0]->details);
+        $this->queueToken();
+        $this->transport->queueData(R::quota());
+        $this->transport->queueData(R::package());
+        $this->transport->queueData(R::provisioned(R::assigned()));
+        self::assertSame('success', signnet_CreateAccount($this->params()));
+        self::assertNotContains('Provisioning failed', $this->problems());
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, string}>
+     */
+    public static function ordersNeverSent(): iterable
+    {
+        yield 'its product sells no package' => [
+            ['configoption1' => ''],
+            'Choose a Sign.net package in the product\'s Module Settings.',
+        ];
+        yield 'its client has no last name' => [
+            ['clientsdetails' => ['firstname' => 'Ada', 'lastname' => '', 'email' => 'ada@acme.test']],
+            'The client has no last name, which the portal owner needs.',
+        ];
+    }
+
+    #[Test]
+    public function aReturningCustomersOrderRefusedBeforeAnyCallIsListedToo(): void
+    {
+        $this->insertService(self::SERVICE_ID, 'Active');
+        $this->linkPortal(ServiceLink::STATE_TERMINATED);
+
+        signnet_CreateAccount($this->params(['configoption1' => '']));
+
+        self::assertSame(['Provisioning failed'], $this->problems());
+    }
+
+    #[Test]
+    public function aPortalWhoseOrderIsRunAgainWithAMistakeStaysLinked(): void
+    {
+        $this->insertService(self::SERVICE_ID, 'Active');
+        $this->linkPortal();
+
+        signnet_CreateAccount($this->params(['configoption1' => '']));
+
+        self::assertTrue((new ServiceRepository())->find(self::SERVICE_ID)?->isLive());
+    }
+
     private function holdTheOrder(): void
     {
         $this->queueToken();
