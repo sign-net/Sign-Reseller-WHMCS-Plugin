@@ -227,19 +227,15 @@ final class ServerModule
      */
     public static function customAction(array $params, string $action): string
     {
-        return self::run($params, $action, static function () use ($params, $action): string {
-            $actions = new CustomActions(ClientFactory::fromParams($params), new ServiceRepository());
-
-            return match ($action) {
-                'applyPlan' => self::provisioning($params)->applyPlan($params),
-                'approveOverAllowance' => self::approveOverAllowance($params),
-                'refresh' => $actions->refresh($params),
-                'retryDomainAttach' => $actions->retryDomainAttach($params),
-                'resendOwnerInvite' => $actions->resendOwnerInvite($params),
-                'linkPortal' => $actions->linkPortal($params),
-                'unlinkPortal' => $actions->unlinkPortal($params),
-                default => throw new \InvalidArgumentException('Unknown Sign.net action ' . $action . '.'),
-            };
+        return self::run($params, $action, static fn (): string => match ($action) {
+            'applyPlan' => self::provisioning($params)->applyPlan($params),
+            'approveOverAllowance' => self::approveOverAllowance($params),
+            'refresh' => self::portalActions($params)->refresh($params),
+            'retryDomainAttach' => self::portalActions($params)->retryDomainAttach($params),
+            'resendOwnerInvite' => self::portalActions($params)->resendOwnerInvite($params),
+            'linkPortal' => self::portalActions($params)->linkPortal($params),
+            'unlinkPortal' => (new LinkActions(new ServiceRepository()))->unlinkPortal($params),
+            default => throw new \InvalidArgumentException('Unknown Sign.net action ' . $action . '.'),
         });
     }
 
@@ -305,10 +301,11 @@ final class ServerModule
      */
     public static function checkDomain(array $params): string
     {
-        $result = self::run($params, 'checkDomain', static fn (): string => (new CustomActions(
-            ClientFactory::fromParams($params),
-            new ServiceRepository(),
-        ))->checkDomain($params));
+        $result = self::run(
+            $params,
+            'checkDomain',
+            static fn (): string => self::portalActions($params)->checkDomain($params),
+        );
         if (in_array($result, [ProvisionService::SUCCESS, CustomActions::CHECK_LATER], true)) {
             return $result;
         }
@@ -442,6 +439,14 @@ final class ServerModule
             Settings::load(),
             ClientFactory::sleeper(),
         );
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     */
+    private static function portalActions(array $params): CustomActions
+    {
+        return new CustomActions(ClientFactory::fromParams($params), new ServiceRepository());
     }
 
     /**

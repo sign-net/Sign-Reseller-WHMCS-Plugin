@@ -752,6 +752,19 @@ On the p01 service, click “Retry domain attach”.
 - [ ] It succeeds and changes nothing, because p01 is already attached. It is the fix for a “Domain” that
   reads “Not attached”.
 
+**F6 · normal · Unlinking needs no working server**
+
+You type the API key in again in step 3, so have it at hand.
+
+1. Edit the server, clear its Password, and save.
+2. On the F2 service, click “Unlink (keeps the portal)”.
+3. Enter the API key in the server's Password again, and save.
+4. On the F2 service, click “Link existing portal”.
+
+- [ ] Step 2 succeeds, and “Sign.net portal” reads “Unlinked: this service no longer manages a portal. Portal
+  address: p02.qa1.example.com”.
+- [ ] Step 4 links it again.
+
 ### G. Deleting portals
 
 **G1 · critical · Terminate**

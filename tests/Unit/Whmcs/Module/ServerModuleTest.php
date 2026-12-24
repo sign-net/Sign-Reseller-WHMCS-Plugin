@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SignNet\Tests\Unit\Whmcs\Module;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use SignNet\Tests\Support\ModuleTestCase;
 use SignNet\Tests\Support\SignNetResponses as R;
@@ -693,6 +694,31 @@ final class ServerModuleTest extends ModuleTestCase
         self::assertNull($link?->tenantId);
         self::assertSame(ServiceLink::STATE_UNLINKED, $link?->state);
         self::assertSame([], $this->calls());
+    }
+
+    /**
+     * @param array<string, mixed> $server
+     */
+    #[Test]
+    #[DataProvider('unusableServers')]
+    public function unlinkNeedsNoUsableServer(array $server): void
+    {
+        $this->insertService(self::SERVICE_ID, 'Active');
+        $this->linkPortal();
+
+        self::assertSame('success', signnet_unlinkPortal($this->params($server)));
+
+        self::assertSame(ServiceLink::STATE_UNLINKED, $this->links->find(self::SERVICE_ID)?->state);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function unusableServers(): iterable
+    {
+        yield 'its key was cleared' => [['serverpassword' => '']];
+        yield 'its record was deleted' => [['serverid' => 0, 'serverhostname' => '', 'serverpassword' => '']];
+        yield 'its connection is not secure' => [['serversecure' => false]];
     }
 
     #[Test]

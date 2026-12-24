@@ -15,13 +15,12 @@ use SignNet\Whmcs\Db\WhmcsServices;
 use SignNet\Whmcs\Provisioning\DomainState;
 use SignNet\Whmcs\Provisioning\HostnameNormalizer;
 use SignNet\Whmcs\Provisioning\PlanException;
-use SignNet\Whmcs\Provisioning\PortalDeletion;
 use SignNet\Whmcs\Provisioning\PortalSuspension;
 use SignNet\Whmcs\Provisioning\ProvisionService;
 use SignNet\Whmcs\Provisioning\WhmcsSuspension;
 
 /**
- * The service page's Sign.net buttons, and the client area's "Check again".
+ * The service page's buttons that call Sign.net, and the client area's "Check again".
  */
 final class CustomActions
 {
@@ -154,41 +153,6 @@ final class CustomActions
     }
 
     /**
-     * Stops the service managing its portal, leaving the portal itself as it is. It also unlinks the
-     * portal a deleted service left on the id WHMCS has given this one, so that this service can have
-     * its own.
-     *
-     * @param array<string, mixed> $params
-     *
-     * @throws PlanException
-     */
-    public function unlinkPortal(array $params): string
-    {
-        $link = self::managing($this->links->find((int) $params['serviceid']));
-        $this->links->save($link->with([
-            'tenantId' => null,
-            'state' => ServiceLink::STATE_UNLINKED,
-            'attemptState' => ServiceLink::ATTEMPT_NONE,
-            'packageState' => ServiceLink::PACKAGE_NONE,
-            'heldWarnings' => [],
-            'heldExcess' => null,
-            'approvedAt' => null,
-            'lastError' => null,
-            'suspendAttemptAt' => null,
-            'whmcsSuspendedAt' => null,
-        ]));
-        PortalCache::forget((string) $link->tenantId);
-        logActivity(sprintf(
-            'Sign.net: service #%d unlinked from the portal %s (tenant %s); the portal itself was not changed.',
-            $link->serviceId,
-            $link->hostname,
-            (string) $link->tenantId,
-        ), (int) ($params['userid'] ?? 0));
-
-        return ProvisionService::SUCCESS;
-    }
-
-    /**
      * The customer's "Check again": reads the portal's domain setup now, and asks for the hostname
      * to be attached if it is not yet. Once a minute per service, whatever the outcome, so a check
      * that fails cannot be repeated any faster.
@@ -223,22 +187,7 @@ final class CustomActions
      */
     private function linked(array $params): ServiceLink
     {
-        return self::managing($this->links->forService((int) $params['serviceid']));
-    }
-
-    /**
-     * @throws PlanException When the link manages no portal.
-     */
-    private static function managing(?ServiceLink $link): ServiceLink
-    {
-        if ($link === null || !$link->isLinked()) {
-            throw new PlanException('This service has no Sign.net portal.');
-        }
-        if (!$link->isLive()) {
-            throw new PlanException(PortalDeletion::MESSAGE);
-        }
-
-        return $link;
+        return ManagedPortal::link($this->links->forService((int) $params['serviceid']));
     }
 
     /**
