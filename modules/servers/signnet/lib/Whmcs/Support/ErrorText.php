@@ -16,6 +16,7 @@ use SignNet\ResellerApi\Exception\PrivateLabelGoneException;
 use SignNet\ResellerApi\Exception\RateLimitedException;
 use SignNet\ResellerApi\Exception\ServerException;
 use SignNet\ResellerApi\Exception\TransportException;
+use SignNet\ResellerApi\Exception\UploadRefusedException;
 use SignNet\ResellerApi\Exception\ValidationException;
 use SignNet\Whmcs\Support\Refusals\BrandingRefusals;
 use SignNet\Whmcs\Support\Refusals\PackageRefusals;
@@ -45,6 +46,11 @@ final class ErrorText
             $error instanceof EndpointNotAvailableException => 'This Sign.net server does not offer that '
                 . 'endpoint yet; it may be older than this plugin.',
             $error instanceof TransportException => 'Could not reach Sign.net: ' . $error->getMessage(),
+            $error instanceof UploadRefusedException => sprintf(
+                'The file was refused before it reached Sign.net\'s API (HTTP %d), so nothing was changed. Ask '
+                . 'Sign.net for a logo upload address and enter it in the addon\'s settings, or check the one there.',
+                $error->httpStatus ?? 0,
+            ),
             $error instanceof ServerException => self::server($error),
             // The database's own words, without the statement: it holds what was read or written, such
             // as a client's email address.

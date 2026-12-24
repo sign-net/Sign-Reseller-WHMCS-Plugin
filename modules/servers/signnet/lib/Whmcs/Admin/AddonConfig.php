@@ -34,6 +34,14 @@ final class AddonConfig
         'color_footer_background' => 'Footer background',
     ];
 
+    private const LOGO_FIELDS = [
+        Settings::LOGO_UPLOAD_URL => [
+            'label' => 'Logo upload address',
+            'help' => 'Where logos are sent, if Sign.net gives you an address for that (https://…). It counts for '
+                . 'every Sign.net server; blank = the server\'s own address.',
+        ],
+    ];
+
     /**
      * @return array{
      *     name: string,
@@ -54,6 +62,7 @@ final class AddonConfig
             'fields' => [Settings::DEFAULT_SERVER => self::serverField()]
                 + self::urlFields()
                 + self::colourFields()
+                + self::logoFields()
                 + [Settings::LOW_ALLOWANCE_PERCENT => self::lowAllowanceField()],
         ];
     }
@@ -63,7 +72,10 @@ final class AddonConfig
      */
     public static function label(string $setting): string
     {
-        return self::URL_FIELDS[$setting]['label'] ?? self::COLOUR_LABELS[$setting] ?? $setting;
+        return self::URL_FIELDS[$setting]['label']
+            ?? self::COLOUR_LABELS[$setting]
+            ?? self::LOGO_FIELDS[$setting]['label']
+            ?? $setting;
     }
 
     /**
@@ -104,6 +116,17 @@ final class AddonConfig
         }
 
         return $fields;
+    }
+
+    /**
+     * @return array<string, array<string, mixed>>
+     */
+    private static function logoFields(): array
+    {
+        return array_map(
+            static fn (array $field): array => self::textField($field['label'], $field['help'], '50'),
+            self::LOGO_FIELDS,
+        );
     }
 
     /**

@@ -17,6 +17,7 @@ final class Settings
 {
     public const DEFAULT_SERVER = 'default_server';
     public const LOW_ALLOWANCE_PERCENT = 'low_allowance_percent';
+    public const LOGO_UPLOAD_URL = 'logo_upload_url';
 
     /** Setting name => the portal config key it fills when a portal is created. */
     public const URL_SETTINGS = [
@@ -84,6 +85,16 @@ final class Settings
     }
 
     /**
+     * Where logos are uploaded; blank for the API's own address.
+     */
+    public function logoUploadUrl(): string
+    {
+        $url = rtrim($this->value(self::LOGO_UPLOAD_URL), '/');
+
+        return self::isWebUrl($url) && preg_match('~^https://[^/?#@]+$~iD', $url) === 1 ? $url : '';
+    }
+
+    /**
      * The portal config a new portal starts with: only what the reseller set, so everything
      * else keeps Sign.net's defaults. Settings that are not a valid URL or colour are left out
      * (invalidSettings() names them) rather than failing every order.
@@ -110,7 +121,7 @@ final class Settings
     }
 
     /**
-     * Setting names whose value branding() ignores because it is not a URL or a colour.
+     * The settings that are ignored, because their value is not an address or a colour.
      *
      * @return list<string>
      */
@@ -128,6 +139,9 @@ final class Settings
             if ($colour !== '' && !PortalColor::isHex($colour)) {
                 $invalid[] = $setting;
             }
+        }
+        if ($this->value(self::LOGO_UPLOAD_URL) !== '' && $this->logoUploadUrl() === '') {
+            $invalid[] = self::LOGO_UPLOAD_URL;
         }
 
         return $invalid;
