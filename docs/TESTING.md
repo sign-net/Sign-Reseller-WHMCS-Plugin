@@ -16,7 +16,7 @@ the plugin supports ([J](#j-whmcs-813)).
   real. A key made in the staging console starts `snk_test_` and works only on staging; production's keys start
   `snk_live_`.
 - **Give every portal a new address.** Deleting a portal frees its address only when the domain was never
-  connected, so each case below uses a new one, except the two that test this (G3 and G4).
+  connected, so each case below uses a new one, except those that test this (G3, G4, G5 and G11).
 - **Package and add-on codes are permanent too**, and a reseller can hold 100 of each, archived ones
   included. Start this run's codes with its run number (`QA1-…`, and `QA2-…` next time). Use a reseller that
   exists only for testing.
@@ -27,7 +27,7 @@ the plugin supports ([J](#j-whmcs-813)).
   not expect it, wait that long. A3 expects the last, and A7 the other two.
 - **Deleting a portal takes two steps.** The test products delete a portal only after a cancellation request. So
   where a case says to terminate a service, click “Allow deletion” on it first, then run “Terminate” within an
-  hour. G1, G6 and G7 test what happens without it.
+  hour. G1, G6, G7, G10, G13 and G15 test what happens without it.
 - **The service page's Sign.net fields can be up to a minute old.** While Sign.net is rate limiting, failing or
   out of reach, they wait a minute before asking again, or longer when Sign.net asks. After changing something
   outside WHMCS, click “Refresh from Sign.net”.
@@ -93,7 +93,9 @@ Use these values, so the messages you see match this guide.
    *Sign.net portals*.
 3. **Activate a payment gateway you can mark paid by hand**, such as Bank Transfer, so you can pay test
    orders from the admin area.
-4. **Turn on module debug logging** (System Logs → Module Log → Enable Debug Logging). I1 reads the log.
+4. **Let clients cancel**, for the cases in G: tick “Show Cancellation Link” (System Settings → General Settings →
+   Other) and “Cancellation Requests” (System Settings → Automation Settings).
+5. **Turn on module debug logging** (System Logs → Module Log → Enable Debug Logging). I1 reads the log.
 
 ## 2. The test run
 
@@ -675,8 +677,8 @@ As the test client, order QA Starter again with Portal address `p01.qa1-dns.exam
 
 **C13 · normal · An address the client never connects**
 
-Needs an active portal made more than three days ago whose DNS record was never added, such as p02 after G4. Skip
-it if your run is shorter.
+Needs an active portal made more than three days ago whose DNS record was never added, such as p02 after F6 and
+before G4. Skip it if your run is shorter.
 
 1. Open Addons → Sign.net Reseller → Dashboard.
 2. Add the DNS record its service page shows. When it resolves, open the service, then the Dashboard again.
@@ -1213,14 +1215,15 @@ p01's domain was connected in C8.
 
 1. Order and pay QA Starter on `p04.qa1.example.com`.
 2. As the client, request its cancellation, choosing Immediate.
-3. Run WHMCS's cron, or wait for its daily run.
+3. Run `php -q <path to>/crons/cron.php do --CancellationRequests`, or wait for the next day: WHMCS's cron looks for
+   cancellation requests once a day.
 
 - [ ] The service is cancelled, and the console no longer lists p04.
 
 **G7 · high · A product that never deletes on its own**
 
 1. Set QA Starter's “Automated termination” to “Never”.
-2. Order and pay it on `p05.qa1.example.com`, request cancellation with Immediate, and run the cron.
+2. Order and pay it on `p05.qa1.example.com`, request cancellation with Immediate, and run the cron as in G6.
 3. In Utilities → Module Queue, click “Retry” on that service's Terminate.
 4. On the service, click “Allow deletion”, then run “Terminate”.
 5. Set the setting back to “Only after a cancellation request”.
@@ -1371,7 +1374,7 @@ counts only a request made on or after the service's registration date, so this 
 request, which looks the same to it.
 
 1. Order and pay QA Starter on `p19.qa1.example.com`. As the client, request its cancellation, choosing Immediate.
-2. Set the service's Registration Date to tomorrow and save. Run WHMCS's cron, or wait for its daily run.
+2. Set the service's Registration Date to tomorrow and save. Run the cron as in G6.
 3. Set the Registration Date back and save. Run “Terminate” from the admin area.
 
 - [ ] After step 2, p19 still exists, and the module's answer to the cron's Terminate, in WHMCS's module queue,
