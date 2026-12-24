@@ -560,9 +560,9 @@ the way it does when a client pays an overdue invoice.
 4. Make sure System Settings → Automation Settings has “Enable Unsuspension” ticked. On the p01 service, set Next
    Due Date to today and save, then generate the client's due invoices from the client's summary page, so the
    service has an unpaid invoice. Add credit of at least that invoice's total to the client, then sign in to the
-   client area as the client, open the invoice and apply the credit. Pay it as the client: a payment you add in
-   the admin area counts as your own action, and lifts the suspension.
-5. In the admin area, run Module Commands → “Unsuspend”.
+   client area as the client, open the invoice and apply the credit.
+5. In Utilities → Module Queue, click “Retry” on that service's Unsuspend.
+6. On the service's page, run Module Commands → “Unsuspend”.
 
 - [ ] Step 2 succeeds, and the activity log has “Sign.net: portal p01.qa1-dns.example.com was already suspended
   outside WHMCS, and stays so for service #<id>. WHMCS does not lift that suspension on its own.”
@@ -572,10 +572,11 @@ the way it does when a client pays an overdue invoice.
 - [ ] After step 4:
   - the invoice is paid, but the service is still Suspended;
   - WHMCS's module queue lists the failed Unsuspend, answered “Not unsuspended: the portal was suspended outside
-    WHMCS, so WHMCS does not lift that suspension on its own. Lift it in the Sign.net console, or unsuspend the
-    service from the WHMCS admin area.”;
+    WHMCS, so WHMCS does not lift that suspension on its own. Lift it in the Sign.net console, or run Unsuspend on
+    the service's page in WHMCS.”;
   - the console still shows p01 “Suspended by you”, with the reason QA console test.
-- [ ] Step 5 succeeds:
+- [ ] Step 5 is refused with the same message, and p01 stays suspended.
+- [ ] Step 6 succeeds:
   - “Portal status” reads “Active”, and the console no longer shows p01 suspended;
   - the Dashboard no longer lists the service;
   - the activity log has “Sign.net: portal p01.qa1-dns.example.com unsuspended for service #<id>, lifting a
@@ -590,13 +591,13 @@ WHMCS lifts on its own only the suspension it made, so not one the console makes
    “Suspend” in its Suspension box, give the reason `QA console test`, and click “Suspend” in the dialog.
 3. Pay an overdue invoice as the client, as D6 step 4 does.
 4. Open the addon's Dashboard.
-5. In the admin area, run Module Commands → “Unsuspend”.
+5. On the service's page, run Module Commands → “Unsuspend”.
 
 - [ ] After step 3:
   - the invoice is paid, but the service is still Suspended;
   - WHMCS's module queue lists the failed Unsuspend, answered “Not unsuspended: the portal was suspended outside
-    WHMCS, so WHMCS does not lift that suspension on its own. Lift it in the Sign.net console, or unsuspend the
-    service from the WHMCS admin area.”;
+    WHMCS, so WHMCS does not lift that suspension on its own. Lift it in the Sign.net console, or run Unsuspend on
+    the service's page in WHMCS.”;
   - the console still shows p01 “Suspended by you”, with the reason QA console test.
 - [ ] In step 4, the Dashboard lists “Suspended outside WHMCS”.
 - [ ] Step 5 succeeds, and “Portal status” reads “Active”.
@@ -1083,7 +1084,7 @@ fails, the assumption is probably what broke.
 | `check_token('WHMCS.admin.default')` refuses a stale token | I2 |
 | The columns of `tblcustomfields`, `tblemailtemplates`, `tblproductconfig*` and `tblpricing` | A1 (the template), B6 and B7 (fields and pricing), B9 (the option group) |
 | `-1.00` marks a billing cycle a product does not offer | B6: only Monthly is offered |
-| A module call is an administrator's when WHMCS defines `ADMINAREA` outside the command line, so the cron and a client's payment are not | D6 (the Unsuspend after the client's payment is refused, an administrator's is not) |
+| The service page runs its module commands through `clientsservices.php` in the admin area, where WHMCS defines `ADMINAREA`, and the module queue, the cron and a payment run them from elsewhere | D6: only step 6, on the service's page, lifts the suspension |
 | WHMCS's module queue lists a Terminate the module refused, and its “Retry” runs the module's Terminate again | G7 step 3: it is refused again |
 | WHMCS keeps the reason it suspended a service for in `tblhosting.suspendreason`, as it passed it to the module | D9 step 3: the Dashboard does not list the service |
 | Moving a service to another client keeps its `tblhosting.orderid` | G9 step 2: the refresh succeeds |

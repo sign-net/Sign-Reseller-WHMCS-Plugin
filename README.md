@@ -58,7 +58,7 @@ What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 | WHMCS | Sign.net |
 |---|---|
 | Order paid (auto-setup) or **Create** | Portal created on the "Portal address" custom field (or the domain), with its owner (the client), the product's package and the add-ons the customer chose. The owner gets Sign.net's set-password email. |
-| **Suspend** / **Unsuspend** | Portal suspended with WHMCS's reason (you and Sign.net see it; the portal's own people never do), or unsuspended. A suspension Sign.net made can only be lifted by Sign.net. One made in your Sign.net console stays until you lift it there or from WHMCS's admin area: WHMCS's automatic unsuspension after a client pays leaves it. |
+| **Suspend** / **Unsuspend** | Portal suspended with WHMCS's reason (you and Sign.net see it; the portal's own people never do), or unsuspended. A suspension Sign.net made can only be lifted by Sign.net. One made in your Sign.net console stays until you lift it there, or run Unsuspend on the service's page: WHMCS's automatic unsuspension after a client pays leaves it. |
 | **Change Package** (upgrade, downgrade, configurable options) | Package swapped and add-on quantities changed to match. |
 | **Terminate** | Portal deleted, when the product lets it: by default only after the client asked to cancel, whoever runs Terminate. **Allow deletion** on the service page lets one Terminate through. Deleting cannot be undone, and a hostname whose domain was connected can never be used again. |
 

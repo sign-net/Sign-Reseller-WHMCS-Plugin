@@ -142,13 +142,13 @@ final class LifecycleService
 
     /**
      * @param array<string, mixed> $params WHMCS module parameters.
-     * @param bool $isAdministratorAction An administrator's Unsuspend lifts any suspension the reseller
-     *     may lift. WHMCS's automation, such as unsuspending once the client pays, first reads the
-     *     portal, and lifts only the suspension WHMCS made.
+     * @param bool $isFromServicePage An Unsuspend an administrator runs from the service's page lifts any
+     *     suspension the reseller may lift. Any other, such as the one WHMCS runs once the client pays, first
+     *     reads the portal, and lifts only the suspension WHMCS made.
      *
      * @throws OrphanedLinkException
      */
-    public function unsuspend(array $params, bool $isAdministratorAction): string
+    public function unsuspend(array $params, bool $isFromServicePage): string
     {
         $link = $this->links->forService((int) $params['serviceid']);
         if ($link === null || !$link->isLinked()) {
@@ -157,7 +157,7 @@ final class LifecycleService
         if (!$link->isLive()) {
             return PortalDeletion::MESSAGE;
         }
-        if ($isAdministratorAction) {
+        if ($isFromServicePage) {
             return $this->lift($link, $params);
         }
         try {
@@ -179,7 +179,7 @@ final class LifecycleService
         return $suspension->isSignNets
             ? self::onlySignNetLifts($suspension->reason)
             : 'Not unsuspended: the portal was suspended outside WHMCS, so WHMCS does not lift that suspension '
-                . 'on its own. Lift it in the Sign.net console, or unsuspend the service from the WHMCS admin area.';
+                . 'on its own. Lift it in the Sign.net console, or run Unsuspend on the service\'s page in WHMCS.';
     }
 
     /**

@@ -684,6 +684,20 @@ final class ServerModuleTest extends ModuleTestCase
     }
 
     #[Test]
+    public function unsuspendLeavesAConsoleSuspensionUnlessItIsRunFromTheServicePage(): void
+    {
+        $this->insertService(self::SERVICE_ID, 'Suspended');
+        $this->linkPortal();
+        $this->queueToken();
+        $this->transport->queueData(R::label(['status' => 'Suspended', 'suspendedBy' => 'Reseller']));
+
+        $result = signnet_UnsuspendAccount($this->params());
+
+        self::assertStringStartsWith('Not unsuspended: the portal was suspended outside WHMCS', $result);
+        self::assertSame([...self::FIRST_CALLS, 'GET ' . R::LABEL], $this->calls());
+    }
+
+    #[Test]
     public function unlinkLeavesThePortalAlone(): void
     {
         $this->insertService(self::SERVICE_ID, 'Active');

@@ -144,7 +144,7 @@ final class LifecycleServiceTest extends ModuleTestCase
         );
         self::assertSame(
             'Not unsuspended: the portal was suspended outside WHMCS, so WHMCS does not lift that suspension on its '
-                . 'own. Lift it in the Sign.net console, or unsuspend the service from the WHMCS admin area.',
+                . 'own. Lift it in the Sign.net console, or run Unsuspend on the service\'s page in WHMCS.',
             $unsuspended,
         );
         self::assertSame([], $this->requestsTo('POST ' . R::LABEL . '/unsuspend'), 'Sign.net is not asked to lift it.');
@@ -611,14 +611,14 @@ final class LifecycleServiceTest extends ModuleTestCase
 
     #[Test]
     #[DataProvider('whoUnsuspends')]
-    public function unsuspendingAPortalDeletedInSignNetSaysTheServiceHasNone(bool $isAdministratorAction): void
+    public function unsuspendingAPortalDeletedInSignNetSaysTheServiceHasNone(bool $isFromServicePage): void
     {
         $this->queueToken();
         $this->transport->queueError(404, 'account_gone');
 
-        $first = $this->service()->unsuspend($this->params(), $isAdministratorAction);
+        $first = $this->service()->unsuspend($this->params(), $isFromServicePage);
         $calls = $this->calls();
-        $second = $this->service()->unsuspend($this->params(), $isAdministratorAction);
+        $second = $this->service()->unsuspend($this->params(), $isFromServicePage);
 
         self::assertSame([PortalDeletion::MESSAGE, PortalDeletion::MESSAGE], [$first, $second]);
         self::assertSame($calls, $this->calls(), 'Sign.net is not asked about it again.');
@@ -630,7 +630,7 @@ final class LifecycleServiceTest extends ModuleTestCase
      */
     public static function whoUnsuspends(): iterable
     {
-        yield 'an administrator' => [true];
+        yield 'an administrator, on the service page' => [true];
         yield 'WHMCS, once the client has paid' => [false];
     }
 

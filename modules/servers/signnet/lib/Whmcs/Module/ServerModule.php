@@ -189,7 +189,10 @@ final class ServerModule
         return self::run(
             $params,
             'UnsuspendAccount',
-            static fn (): string => self::lifecycle($params)->unsuspend($params, RequestOrigin::isAdministrator()),
+            static fn (): string => self::lifecycle($params)->unsuspend(
+                $params,
+                RequestOrigin::ofThisRequest()->isServicePage(),
+            ),
         );
     }
 

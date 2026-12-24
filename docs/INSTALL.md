@@ -181,9 +181,10 @@ is left as it is. A suspension made in your Sign.net console, whether before WHM
 service or since, in place of WHMCS's own, is left in place, and the unsuspension fails with a
 message saying so; so is one Sign.net made, with a message saying that only Sign.net can lift it.
 The dashboard lists a suspended service whose portal holds such a suspension as *Suspended outside
-WHMCS*. To lift one made in your console, lift it there, or click **Unsuspend** on the service page:
-an administrator's Unsuspend lifts it, and so does the unsuspension WHMCS runs after a payment you
-record yourself in the admin area. Only Sign.net can lift one it made.
+WHMCS*. To lift one made in your console, lift it there, or run **Unsuspend** on the service page. Only
+that page's Unsuspend counts as your decision: the one WHMCS runs after a payment, even one you record
+yourself, and one retried from WHMCS's module queue leave the suspension in place. Only Sign.net can
+lift one it made.
 
 ### Terminating
 
