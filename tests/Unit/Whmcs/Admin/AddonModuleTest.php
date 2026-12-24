@@ -54,6 +54,23 @@ final class AddonModuleTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function itSaysWhatABlankUrlMeansForNewPortals(): void
+    {
+        $fields = signnet_reseller_config()['fields'];
+
+        self::assertSame(
+            'Your own help page, which new portals link to (https://…). Left blank, they link to Sign.net\'s help '
+            . 'centre or show no help link.',
+            $fields['support_url']['Description'],
+        );
+        self::assertSame(
+            'Your website, which new portals and their emails link to (https://…). Left blank, the emails link to the '
+            . 'portal\'s own address.',
+            $fields['website_url']['Description'],
+        );
+    }
+
+    #[Test]
     public function itOffersTheActiveSignNetServersAsTheDefaultServer(): void
     {
         $active = WhmcsSchema::insertServer(self::API_KEY);

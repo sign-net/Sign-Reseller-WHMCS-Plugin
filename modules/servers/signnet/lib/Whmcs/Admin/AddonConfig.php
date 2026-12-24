@@ -15,11 +15,13 @@ final class AddonConfig
     private const URL_FIELDS = [
         'support_url' => [
             'label' => 'Portal support URL',
-            'help' => 'Where new portals send their users for help (https://…); blank = Sign.net\'s default.',
+            'help' => 'Your own help page, which new portals link to (https://…). Left blank, they link to '
+                . 'Sign.net\'s help centre or show no help link.',
         ],
         'website_url' => [
             'label' => 'Portal website URL',
-            'help' => 'Your website, linked from new portals (https://…); blank = Sign.net\'s default.',
+            'help' => 'Your website, which new portals and their emails link to (https://…). Left blank, the emails '
+                . 'link to the portal\'s own address.',
         ],
     ];
 

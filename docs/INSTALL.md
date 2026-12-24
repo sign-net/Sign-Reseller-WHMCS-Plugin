@@ -35,8 +35,11 @@ Nothing else is needed. The plugin loads its own classes and uses no Composer at
    - **Sign.net server**: the server the addon's pages use. Leave it on the first Sign.net server
      unless you have several.
    - **Portal defaults**: the support and website URLs and the colours (`#rrggbb`) every new portal
-     starts with. Anything left blank keeps Sign.net's own default. Customers can change their
-     portal's look later from its Organisation page.
+     starts with. Without a support URL, portals link to Sign.net's help centre or show no help link;
+     without a website URL, their emails link to the portal's own address. Set both before you sell:
+     they count only for portals made afterwards, and cannot be changed for a portal later. A colour
+     left blank keeps Sign.net's own. Customers can change their portal's look later from its
+     Organisation page.
    - **Low allowance warning (%)**: below this percentage of an allowance item left, the
      dashboard warns you.
 

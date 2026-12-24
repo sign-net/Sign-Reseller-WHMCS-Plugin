@@ -167,6 +167,8 @@ Use these values, so the messages you see match this guide.
 - [ ] After step 2, the entry is gone.
 - [ ] Configure lists “Sign.net server”, “Portal support URL”, “Portal website URL”, six colours and “Low
   allowance warning (%)”. It has no switches for a portal's features.
+- [ ] “Portal support URL” says “Left blank, they link to Sign.net's help centre or show no help link.”, and
+  “Portal website URL” says “Left blank, the emails link to the portal's own address.”
 
 **A6 · normal · Upgrading from 1.0**
 
