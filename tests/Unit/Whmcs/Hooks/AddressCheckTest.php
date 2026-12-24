@@ -84,6 +84,25 @@ final class AddressCheckTest extends ModuleTestCase
     }
 
     #[Test]
+    public function noPortalIsPassedOverForGood(): void
+    {
+        foreach (range(1, 6) as $serviceId) {
+            $this->portal($serviceId);
+        }
+        $this->queueToken();
+        foreach (range(1, 20) as $hour) {
+            foreach (range(1, 5) as $ignored) {
+                $this->transport->queueData(R::label(['domainSetup' => self::PENDING]));
+            }
+            (new AddressCheck())->run();
+            Capsule::table(Schema::CACHE)->update(['expires_at' => time() - 1]);
+        }
+
+        $asked = array_values(array_unique(array_slice($this->calls(), 2)));
+        self::assertEqualsCanonicalizing(array_map(self::read(...), range(1, 6)), $asked);
+    }
+
+    #[Test]
     public function itGoesOnPastAPortalThatIsGoneOrWhoseServerIs(): void
     {
         $this->portal(1);
