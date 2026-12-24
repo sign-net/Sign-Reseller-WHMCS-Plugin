@@ -66,7 +66,7 @@ final class HostnameClaims
 
         return $status !== null
             && !in_array($status, WhmcsServices::ENDED_STATUSES, true)
-            && $link->isForOrder(WhmcsServices::orderId($link->serviceId));
+            && $link->isFor(WhmcsServices::identity($link->serviceId));
     }
 
     private static function isKeptByItsPortal(ServiceLink $link): bool

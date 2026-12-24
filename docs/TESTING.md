@@ -58,7 +58,7 @@ Use these values, so the messages you see match this guide.
 |---|---|
 | Your own packages | `QA1-START` “QA Starter”: Monthly, base price 19.00, Documents 100, Seats 5, Templates 3.<br>`QA1-PRO` “QA Pro”: Monthly, base price 49.00, Documents 500, Seats 20, Templates 10, Notarisations 20. |
 | Add-ons | `QA1-SEATS` “5 extra seats”: Monthly, 5.00 per unit, grants Seats 5.<br>`QA1-TAGS`, named `<i>QA</i> & "tags" &amp;`: Monthly, 1.00 per unit, grants Seats 1 (B10).<br>`QA1.DOT` “QA dot”: Monthly, 1.00 per unit, grants Seats 1 (B11). |
-| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p15.qa1.example.com`, as each case says. Only p01 needs DNS. |
+| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p16.qa1.example.com`, as each case says. Only p01 needs DNS. |
 
 ### On Sign.net staging
 
@@ -898,6 +898,32 @@ changes the order the plugin recorded for a service, which looks the same to it.
 - [ ] In step 6, both succeed. The service's Sign.net fields show p12 again, and the Dashboard no longer lists it.
 - [ ] Step 7 deletes p12.
 
+**G10 · normal · A deleted service's id, when neither service has an order**
+
+A service that an import or a script added may have no order. The plugin tells such services apart by their
+registration date, so this case takes the order off a service and changes its registration date, which looks the
+same to it.
+
+1. Order and pay QA Starter on `p16.qa1.example.com`, and note the service's id.
+2. In WHMCS's database, run:
+
+   ```sql
+   UPDATE tblhosting SET orderid = 0 WHERE id = <id>;
+   UPDATE mod_signnet_services SET order_id = 0 WHERE service_id = <id>;
+   ```
+
+3. Set the service's Registration Date a week back and save. Click “Refresh from Sign.net”.
+4. Empty the service's Username, set its Registration Date back another week, and save. Click “Refresh from
+   Sign.net” again, and look at the addon's Dashboard.
+5. Put p16's tenant id, which the message of step 4 gives, in the service's Username and save. Click “Refresh from
+   Sign.net”, then terminate p16.
+
+- [ ] In step 3, the refresh succeeds: the service's Username still names its portal.
+- [ ] In step 4, the refresh is refused with G9's message, for p16. It ends “If #<id> is still the same service and
+  only its registration date was changed, put the tenant id in its Username and save it instead.” The Dashboard
+  lists “WHMCS service deleted, portal still live” against “#<id>”, and its text ends the same.
+- [ ] In step 5, both succeed.
+
 ### H. The allowance
 
 **H1 · critical · An order over the allowance is held**
@@ -1076,6 +1102,7 @@ fails, the assumption is probably what broke.
 | A module call is an administrator's when WHMCS defines `ADMINAREA` outside the command line, so the cron and a client's payment are not | G7 (the cron's Terminate is refused), D6 (the Unsuspend after the client's payment is refused, an administrator's is not) |
 | WHMCS keeps the reason it suspended a service for in `tblhosting.suspendreason`, as it passed it to the module | D9 step 3: the Dashboard does not list the service |
 | Moving a service to another client keeps its `tblhosting.orderid` | G9 step 2: the refresh succeeds |
+| WHMCS keeps a service's Registration Date in `tblhosting.regdate` | G10 step 4: the refresh is refused |
 
 It also checks what the plugin assumes of Sign.net's reseller console, which it calls with the API key:
 

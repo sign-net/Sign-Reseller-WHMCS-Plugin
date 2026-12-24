@@ -7,8 +7,10 @@ namespace SignNet\Whmcs\Admin\Dashboard;
 use SignNet\ResellerApi\Model\PrivateLabelSummary;
 use SignNet\ResellerApi\Model\TenantStatus;
 use SignNet\Whmcs\Admin\AddonConfig;
+use SignNet\Whmcs\Db\OrphanedLinkException;
 use SignNet\Whmcs\Db\Rows;
 use SignNet\Whmcs\Db\Schema;
+use SignNet\Whmcs\Db\ServiceIdentity;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\WhmcsServices;
 use SignNet\Whmcs\Support\Settings;
@@ -21,7 +23,7 @@ use WHMCS\Database\Capsule;
  * suspensions made outside WHMCS on services it has suspended, live portals whose WHMCS service is
  * gone (also where WHMCS has given its id to a newer service), and addon settings new portals ignore.
  *
- * @phpstan-type Service array{clientId: int, status: string, orderId: int}
+ * @phpstan-type Service array{clientId: int, status: string, identity: ServiceIdentity}
  * @phpstan-type Statuses array<array-key, string>
  */
 final class AttentionList
@@ -42,7 +44,7 @@ final class AttentionList
             $service = $row['hosting_id'] === null ? null : [
                 'clientId' => (int) $row['hosting_userid'],
                 'status' => (string) $row['hosting_status'],
-                'orderId' => (int) $row['hosting_orderid'],
+                'identity' => ServiceIdentity::fromRow($row, 'hosting_'),
             ];
             array_push($items, ...self::problems(ServiceLink::fromRow($row), $service, $statuses));
         }
@@ -61,7 +63,7 @@ final class AttentionList
      */
     private static function problems(ServiceLink $link, ?array $service, ?array $statuses): array
     {
-        if ($service === null || !$link->isForOrder($service['orderId'])) {
+        if ($service === null || !$link->isFor($service['identity'])) {
             $orphan = self::orphan($link, $service, $statuses);
 
             return $orphan === null ? [] : [$orphan];
@@ -242,9 +244,10 @@ final class AttentionList
                 'WHMCS has given the deleted service\'s id to a newer service, which leaves this portal alone. '
                     . 'Note its tenant id, %2$s, before you click "Unlink (keeps the portal)" on service #%1$d: '
                     . 'after that, WHMCS lists the portal nowhere. Then terminate the portal in Sign.net, or link '
-                    . 'it to another service.',
+                    . 'it to another service.%3$s',
                 $link->serviceId,
                 (string) $link->tenantId,
+                OrphanedLinkException::ifOnlyTheDateChanged($link, $service['identity']),
             )]);
         }
         $detail = $link->lastError ?? sprintf(
@@ -300,7 +303,7 @@ final class AttentionList
     }
 
     /**
-     * Every portal link with its WHMCS service's client, status and order (null columns when the service is
+     * Every portal link with its WHMCS service's client, status and identity (null columns when the service is
      * gone).
      *
      * @return list<array<string, mixed>>
@@ -311,8 +314,9 @@ final class AttentionList
             Capsule::table(Schema::SERVICES . ' as links')
                 ->leftJoin('tblhosting as hosting', 'hosting.id', '=', 'links.service_id')
                 ->select('links.*', 'hosting.id as hosting_id', 'hosting.userid as hosting_userid')
-                ->addSelect('hosting.domainstatus as hosting_status', 'hosting.orderid as hosting_orderid')
-                ->addSelect('hosting.server as hosting_server')
+                ->addSelect('hosting.domainstatus as hosting_status', 'hosting.server as hosting_server')
+                ->addSelect('hosting.orderid as hosting_orderid', 'hosting.regdate as hosting_regdate')
+                ->addSelect('hosting.username as hosting_username')
                 ->orderBy('links.service_id'),
         );
     }

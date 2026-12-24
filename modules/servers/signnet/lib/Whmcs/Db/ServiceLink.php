@@ -53,6 +53,8 @@ final class ServiceLink
      *     an earlier version of the plugin recorded.
      * @param array<string, int>|null     $heldExcess How far past the allowance the held plan goes, by item code:
      *     what an approval covers. Null when nothing is held, and for a plan an earlier version held.
+     * @param string|null                 $registeredOn The registration date (YYYY-MM-DD) the service had when the
+     *     plugin last read its link; null when it had none, or it is not recorded yet.
      */
     public function __construct(
         public readonly int $serviceId,
@@ -76,6 +78,7 @@ final class ServiceLink
         public readonly ?int $suspendAttemptAt = null,
         public readonly ?int $whmcsSuspendedAt = null,
         public readonly ?array $heldExcess = null,
+        public readonly ?string $registeredOn = null,
     ) {
     }
 
@@ -91,14 +94,31 @@ final class ServiceLink
     }
 
     /**
-     * Whether the link was made for the service that now has its service id, which WHMCS made with
-     * order $orderId (null when no service has the id). WHMCS can give a deleted service's id to a
-     * newer service, and a link the deleted service left is not the newer one's. A link whose order
-     * is not recorded yet is taken to be its service's until the upgrade records it.
+     * Whether the link was made for the service that now has its service id (null when no service has
+     * the id). WHMCS can give a deleted service's id to a newer service, and a link the deleted service
+     * left is not the newer one's. A link whose order is not recorded yet is taken to be its service's
+     * until the upgrade records it.
      */
-    public function isForOrder(?int $orderId): bool
+    public function isFor(?ServiceIdentity $service): bool
     {
-        return $orderId === null || $this->orderId === null || $this->orderId === $orderId;
+        if ($service === null || $this->orderId === null) {
+            return true;
+        }
+
+        return $this->orderId === $service->orderId && ($this->orderId !== 0 || $this->fitsDateOf($service));
+    }
+
+    /**
+     * Services made without an order all have order 0, so the day each was registered tells them apart, as
+     * far as both days are known. An administrator can change that day, so a service whose Username still
+     * names the link's portal is the link's own whatever the day.
+     */
+    private function fitsDateOf(ServiceIdentity $service): bool
+    {
+        return $this->registeredOn === null
+            || $service->registeredOn === null
+            || $this->registeredOn === $service->registeredOn
+            || $this->tenantId === $service->username;
     }
 
     /** The link once Sign.net reports its portal not suspended. */
@@ -197,6 +217,7 @@ final class ServiceLink
             'suspend_attempt_at' => $this->suspendAttemptAt,
             'whmcs_suspended_at' => $this->whmcsSuspendedAt,
             'held_excess' => $this->heldExcess === null ? null : json_encode($this->heldExcess),
+            'registered_on' => $this->registeredOn,
         ];
     }
 
@@ -228,6 +249,7 @@ final class ServiceLink
             suspendAttemptAt: self::nullableInt($row['suspend_attempt_at'] ?? null),
             whmcsSuspendedAt: self::nullableInt($row['whmcs_suspended_at'] ?? null),
             heldExcess: self::intMap($row['held_excess'] ?? null),
+            registeredOn: self::nullableString($row['registered_on'] ?? null),
         );
 
         return $link->isLinked() && $link->awaitsNewPortal() ? $link->forNewPortal() : $link;

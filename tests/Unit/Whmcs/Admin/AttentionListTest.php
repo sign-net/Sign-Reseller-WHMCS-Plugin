@@ -239,6 +239,25 @@ final class AttentionListTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function itSaysHowToKeepThePortalOfAServiceThatOnlyHadItsRegistrationDateChanged(): void
+    {
+        $this->service(120, 'Active', self::live('t-120', ['orderId' => 0, 'registeredOn' => '2025-03-01']));
+        Capsule::table('tblhosting')->where('id', 120)->update(['regdate' => '2026-06-30']);
+        $labels = self::listed(self::label('t-120', TenantStatus::ACTIVE));
+
+        $items = (new AttentionList())->build($labels, []);
+        Capsule::table('tblhosting')->where('id', 120)->update(['username' => 't-120']);
+
+        self::assertSame(['#120 WHMCS service deleted, portal still live'], self::summaries($items));
+        self::assertStringEndsWith(
+            'or link it to another service. If #120 is still the same service and only its registration date was '
+                . 'changed, put the tenant id in its Username and save it instead.',
+            $items[0]->details[0],
+        );
+        self::assertSame([], (new AttentionList())->build($labels, []));
+    }
+
+    #[Test]
     public function itSkipsTheComparisonsWithSignNetWhenItsListIsUnavailable(): void
     {
         $this->service(101, 'Active', self::live('t-101'));

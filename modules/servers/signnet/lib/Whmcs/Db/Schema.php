@@ -58,6 +58,7 @@ final class Schema
                 $table->unsignedInteger('suspend_attempt_at')->nullable();
                 $table->unsignedBigInteger('whmcs_suspended_at')->nullable();
                 $table->text('held_excess')->nullable();
+                $table->string('registered_on', 10)->nullable();
                 $table->index(['server_id', 'hostname']);
             });
         }
@@ -79,6 +80,10 @@ final class Schema
         // How far past the allowance a held plan goes, which is what an approval covers.
         self::addColumn(self::SERVICES, 'held_excess', static function (Blueprint $table): void {
             $table->text('held_excess')->nullable();
+        });
+        // The registration date of the service each link was made for, which tells services without an order apart.
+        self::addColumn(self::SERVICES, 'registered_on', static function (Blueprint $table): void {
+            $table->string('registered_on', 10)->nullable();
         });
 
         if (!$schema->hasTable(self::TOKENS)) {

@@ -22,6 +22,7 @@ final class WhmcsSchema
             $table->unsignedInteger('orderid')->nullable()->default(0);
             $table->unsignedInteger('packageid')->default(0);
             $table->unsignedInteger('server')->default(0);
+            $table->date('regdate')->nullable();
             $table->string('domain')->default('');
             $table->string('username')->default('');
             $table->string('domainstatus')->default('Pending');

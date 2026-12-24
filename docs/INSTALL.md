@@ -224,12 +224,15 @@ Otherwise change the service's portal address first.
 - **"…was made for a WHMCS service since deleted…"**: WHMCS gave this service the id of a deleted
   service whose portal is still live. MySQL 5.7 and MariaDB before 10.2.4 can reuse the newest id
   after a restart, and an import can too. The plugin knows each service by the WHMCS order it came
-  from, so it leaves that portal alone and refuses every action on the service until you click
+  from, and one without an order, such as an import may add, by its registration date. So it leaves
+  that portal alone and refuses every action on the service until you click
   **Unlink (keeps the portal)**; Create then gives the service a portal of its own. Unlinking leaves
   the old portal live, but WHMCS then lists it nowhere, the dashboard included, so note its address
   and tenant id first: the message and the dashboard give both, and so does the activity log entry
   Unlink writes. Then delete the portal in the Sign.net console, or link it to the service it
-  belongs to with **Link existing portal**.
+  belongs to with **Link existing portal**. A service without an order also gets this message when you
+  change its registration date while its *Username* does not hold its portal's tenant id. Put the
+  tenant id there and save, and the service manages its portal again.
 - **"The API key lacks a scope"**: create a key with all three scopes and paste it into the server's
   Password field.
 - **"The Sign.net API key may only be used from certain addresses…"**: the key is limited to a list of
@@ -248,7 +251,9 @@ Copy the new release's module folders over the old ones. WHMCS runs the addon's 
 version changes, which adds any new tables or columns and never removes any. It also records the
 WHMCS order each existing link's service came from, so that a newer service WHMCS gives a deleted
 service's id never takes over its portal, and encodes the names of add-on options that earlier
-versions stored plain, the way WHMCS stores text, so the order form shows them as typed.
+versions stored plain, the way WHMCS stores text, so the order form shows them as typed. A service
+without an order is known by its registration date instead, which the plugin records the next time
+you run a command on the service.
 
 Earlier versions did not record when WHMCS's own suspension of a portal began, which is how the
 plugin now tells it from a suspension made outside WHMCS. So the first time the plugin reads such a

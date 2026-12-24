@@ -97,4 +97,20 @@ final class SchemaTest extends DatabaseTestCase
         $this->expectException(OrphanedLinkException::class);
         $links->forService(302);
     }
+
+    #[Test]
+    public function itTakesAnEarlierLinkToBeItsServicesAndTheNextSaveRecordsTheDayThatWasRegistered(): void
+    {
+        VersionOneTables::createServiceTable();
+        Capsule::table('tblhosting')->insert(['id' => 303, 'orderid' => 0, 'regdate' => '2026-01-15']);
+        Capsule::table(Schema::SERVICES)->insert(VersionOneTables::serviceRow(303, ServiceLink::STATE_ACTIVE));
+
+        Schema::install();
+        Schema::install();
+
+        $links = new ServiceRepository();
+        self::assertNull($links->find(303)?->registeredOn);
+        $links->save($links->forService(303) ?? self::fail('The link is its service\'s.'));
+        self::assertSame('2026-01-15', $links->find(303)?->registeredOn);
+    }
 }
