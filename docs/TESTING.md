@@ -1422,7 +1422,10 @@ request, which looks the same to it.
    connected.
 2. Run “Terminate”.
 3. Run the cron as in G6.
-4. Click “Allow deletion”, then run “Terminate”.
+4. As the client, open the service and try to request its cancellation again, choosing End of Billing Period. If WHMCS
+   does not offer it, void the old request in the admin area, with its X under Clients → Cancellation Requests, and
+   try again.
+5. Click “Allow deletion”, then run “Terminate”.
 
 - [ ] Step 1 makes a new portal on p04.qa1.example.com, and the service is Active.
 - [ ] Step 2 is refused with “Not deleted: deleting a portal is permanent, and this product does it only after the
@@ -1430,7 +1433,9 @@ request, which looks the same to it.
   deleted. To delete the portal anyway, click "Allow deletion", then run Terminate within an hour.”, where <date> is
   the day of G6.
 - [ ] After step 3 the console still lists p04.
-- [ ] Step 4 deletes p04.
+- [ ] In step 4, write down whether the client could ask again while the old request was there. WHMCS's documentation
+  does not say.
+- [ ] Step 5 deletes p04.
 
 ### H. The allowance
 

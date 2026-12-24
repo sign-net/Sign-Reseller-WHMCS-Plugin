@@ -157,8 +157,8 @@ final class Schema
     }
 
     /**
-     * When the plugin learnt that a service's last portal was deleted. A link saved as terminated before then was last
-     * saved when it was, or later.
+     * When the plugin learnt that a service's last portal was deleted. Version 1.1.0 left that portal's tenant id on
+     * the link, and last saved the link when the portal was deleted, or later.
      */
     private static function addPortalDeletedAt(): void
     {
@@ -169,7 +169,8 @@ final class Schema
             $table->unsignedInteger('portal_deleted_at')->nullable();
         });
         Capsule::table(self::SERVICES)
-            ->where('state', ServiceLink::STATE_TERMINATED)
+            ->whereNotNull('tenant_id')
+            ->whereIn('state', [ServiceLink::STATE_TERMINATED, ServiceLink::STATE_PENDING])
             ->whereNull('portal_deleted_at')
             ->update(['portal_deleted_at' => Capsule::connection()->raw('updated_at')]);
     }

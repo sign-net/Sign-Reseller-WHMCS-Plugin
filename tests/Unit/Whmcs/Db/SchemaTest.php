@@ -85,6 +85,8 @@ final class SchemaTest extends DatabaseTestCase
         Capsule::table(Schema::SERVICES)->insert([
             ['updated_at' => 1_750_000_000] + VersionOneTables::serviceRow(401, ServiceLink::STATE_TERMINATED),
             ['updated_at' => 1_750_000_000] + VersionOneTables::serviceRow(402, ServiceLink::STATE_ACTIVE),
+            ['updated_at' => 1_750_000_000] + VersionOneTables::serviceRow(403, ServiceLink::STATE_PENDING),
+            ['tenant_id' => null] + VersionOneTables::serviceRow(404, ServiceLink::STATE_PENDING),
         ]);
 
         Schema::install();
@@ -93,6 +95,8 @@ final class SchemaTest extends DatabaseTestCase
         $links = new ServiceRepository();
         self::assertSame(1_750_000_000, $links->find(401)?->portalDeletedAt);
         self::assertNull($links->find(402)?->portalDeletedAt);
+        self::assertSame(1_750_000_000, $links->find(403)?->portalDeletedAt, 'Left on it by a Create that failed.');
+        self::assertNull($links->find(404)?->portalDeletedAt);
     }
 
     #[Test]

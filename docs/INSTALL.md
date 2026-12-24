@@ -398,6 +398,8 @@ Otherwise change the service's portal address first.
   the service's registration date, and after the day the service's last portal was deleted. WHMCS keeps old
   requests, which may be about a deleted service with the same id, or about the portal the service had
   before. Correct the registration date if it is wrong, or click **Allow deletion**, then run **Terminate**.
+  WHMCS may not take another request while an old one is there: its API does not. To let the client ask again,
+  void the old one with its **X** under **Clients → Cancellation Requests**.
 - **"The Sign.net API key lacks a scope this needs…"**: create a key with all three scopes and paste it into the
   server's Password field.
 - **"The Sign.net API key may only be used from certain addresses…"**: the key is limited to a list of
@@ -434,6 +436,11 @@ plugin now tells it from a suspension made outside WHMCS. So the first time the 
 portal from Sign.net, it takes the portal's suspension as WHMCS's only if it carries the reason
 WHMCS recorded for suspending the service; otherwise the suspension was made outside WHMCS, and
 WHMCS no longer lifts it on its own.
+
+Nor did they record when a portal was deleted, and WHMCS keeps a cancellation request it has acted on. If the
+portal of a service was deleted because its client cancelled, and the service got a new portal before you upgraded,
+void the old request with its **X** under **Clients → Cancellation Requests**. While it is there, **Terminate** takes
+it for a request to delete the new portal, and an overdue invoice is enough for WHMCS to run Terminate.
 
 Earlier versions did not keep the name and owner of a portal you linked with **Link existing portal**, so the
 client area shows none. Click **Unlink (keeps the portal)** on that service, then **Link existing portal**, to
