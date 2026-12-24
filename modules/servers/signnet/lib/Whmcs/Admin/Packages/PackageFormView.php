@@ -8,6 +8,7 @@ use SignNet\ResellerApi\Model\ItemCode;
 use SignNet\Whmcs\Admin\AdminHtml;
 use SignNet\Whmcs\Admin\AdminRequest;
 use SignNet\Whmcs\Admin\CatalogueLabels;
+use SignNet\Whmcs\Admin\PlanCycle;
 use SignNet\Whmcs\Support\Html;
 
 /**
@@ -18,8 +19,12 @@ final class PackageFormView
     /**
      * @param list<string> $currencies WHMCS's currency codes; the package's prices are in one of them.
      */
-    public static function create(AdminRequest $request, PackageFormValues $values, array $currencies): string
-    {
+    public static function create(
+        AdminRequest $request,
+        PackageFormValues $values,
+        array $currencies,
+        PlanCycle $planCycle,
+    ): string {
         $currencyOptions = array_combine($currencies, $currencies);
         $fields = AdminHtml::field(
             'Code',
@@ -32,8 +37,9 @@ final class PackageFormView
             . AdminHtml::field(
                 'Billing cycle',
                 AdminHtml::select('billing_cycle', CatalogueLabels::CYCLES, $values->billingCycle),
+                'WHMCS products made from the package are billed on it. The quantities below do not follow it.',
             )
-            . self::priceAndItems($values);
+            . self::priceAndItems($values, $planCycle);
 
         return '<h2>New package</h2>' . AdminHtml::form(
             $request->url('packages', ['action' => 'create']),
@@ -41,8 +47,12 @@ final class PackageFormView
         );
     }
 
-    public static function edit(AdminRequest $request, string $packageId, PackageFormValues $values): string
-    {
+    public static function edit(
+        AdminRequest $request,
+        string $packageId,
+        PackageFormValues $values,
+        PlanCycle $planCycle,
+    ): string {
         $fixed = sprintf(
             'Code %s, priced in %s, billed %s. These cannot change.',
             $values->code,
@@ -54,13 +64,15 @@ final class PackageFormView
             . AdminHtml::hidden('currency', $values->currency)
             . AdminHtml::hidden('billing_cycle', $values->billingCycle)
             . self::nameAndDescription($values)
-            . self::priceAndItems($values)
+            . self::priceAndItems($values, $planCycle)
             . AdminHtml::checkbox('is_active', $values->isActive, 'Active: portals can be given this package');
 
-        return '<h2>' . Html::escape('Edit package ' . $values->code) . '</h2>' . AdminHtml::form(
-            $request->url('packages', ['action' => 'edit', 'id' => $packageId]),
-            $fields . self::buttons($request, 'Save changes'),
-        );
+        return '<h2>' . Html::escape('Edit package ' . $values->code) . '</h2>'
+            . $planCycle->mismatch('package', $values->billingCycle, $values->quantities())
+            . AdminHtml::form(
+                $request->url('packages', ['action' => 'edit', 'id' => $packageId]),
+                $fields . self::buttons($request, 'Save changes'),
+            );
     }
 
     /** Sign.net's limits, which its refusal does not name; a browser counts them as Sign.net does. */
@@ -72,7 +84,7 @@ final class PackageFormView
         return AdminHtml::field('Name', $name) . AdminHtml::field('Description', $description);
     }
 
-    private static function priceAndItems(PackageFormValues $values): string
+    private static function priceAndItems(PackageFormValues $values, PlanCycle $planCycle): string
     {
         return AdminHtml::field(
             'Base price',
@@ -81,10 +93,17 @@ final class PackageFormView
                 . 'with it.',
         )
             . self::itemsTable($values)
-            . '<p class="help-block">Leave Included blank to leave an item out. A portal given no notarisations '
-            . 'notarises from your own pool instead, and you are billed what it uses. Quantities can be changed '
-            . 'later, but a change only reaches portals given the package afterwards; portals that already hold it '
-            . 'keep what they were given.</p>';
+            . AdminHtml::helpList([
+                $planCycle->explanation('package'),
+                'Leave Included blank to leave an item out. The portal\'s owner takes one seat, and without templates '
+                    . 'nobody on the portal can make one.',
+                'A portal may notarise every document unless its sender chooses not to, so expect about one '
+                    . 'notarisation per document. A portal given no notarisations notarises from your own allowance.',
+                'The overage bundles are a note for yourself: neither Sign.net nor WHMCS charges your customers for '
+                    . 'them.',
+                'Quantities can be changed later, but a change only reaches portals given the package afterwards; '
+                    . 'portals that already hold it keep what they were given.',
+            ]);
     }
 
     private static function itemsTable(PackageFormValues $values): string

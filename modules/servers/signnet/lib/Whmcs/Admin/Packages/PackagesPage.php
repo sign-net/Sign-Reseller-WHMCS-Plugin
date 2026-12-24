@@ -8,6 +8,7 @@ use SignNet\ResellerApi\Model\PackageUpdate;
 use SignNet\Whmcs\Admin\AdminHtml;
 use SignNet\Whmcs\Admin\AdminRequest;
 use SignNet\Whmcs\Admin\Page;
+use SignNet\Whmcs\Admin\PlanCycle;
 use SignNet\Whmcs\Admin\SignNetServer;
 use SignNet\Whmcs\Catalogue\Currencies;
 use SignNet\Whmcs\Support\ErrorText;
@@ -54,8 +55,9 @@ final class PackagesPage implements Page
         $values = $request->isPost()
             ? PackageFormValues::fromRequest($request)
             : PackageFormValues::blank($currencies[0] ?? '');
+        $planCycle = $failure === '' ? PlanCycle::read($this->server) : PlanCycle::unknown();
 
-        return $failure . PackageFormView::create($request, $values, $currencies);
+        return $failure . PackageFormView::create($request, $values, $currencies, $planCycle);
     }
 
     private function create(AdminRequest $request): string
@@ -67,10 +69,14 @@ final class PackagesPage implements Page
             return $this->createForm($request, AdminHtml::alert('danger', ErrorText::describe($error)));
         }
 
-        return $this->listing($request, AdminHtml::alert(
-            'success',
-            sprintf('Package %s was created in Sign.net.', strtoupper($values->code)),
-        ));
+        $created = sprintf('Package %s was created in Sign.net.', strtoupper($values->code));
+        $planCycle = PlanCycle::read($this->server);
+
+        return $this->listing(
+            $request,
+            AdminHtml::alert('success', $created)
+                . $planCycle->mismatch('package', $values->billingCycle, $values->quantities()),
+        );
     }
 
     private function editForm(AdminRequest $request, string $packageId): string
@@ -81,7 +87,12 @@ final class PackagesPage implements Page
             return $this->listing($request, AdminHtml::alert('danger', ErrorText::describe($error)));
         }
 
-        return PackageFormView::edit($request, $packageId, PackageFormValues::fromPackage($package));
+        return PackageFormView::edit(
+            $request,
+            $packageId,
+            PackageFormValues::fromPackage($package),
+            PlanCycle::read($this->server),
+        );
     }
 
     private function update(AdminRequest $request, string $packageId): string
@@ -96,7 +107,7 @@ final class PackagesPage implements Page
             $client->updatePackage($packageId, $update);
         } catch (\Exception $error) {
             return AdminHtml::alert('danger', ErrorText::describe($error))
-                . PackageFormView::edit($request, $packageId, $values);
+                . PackageFormView::edit($request, $packageId, $values, PlanCycle::unknown());
         }
 
         return $this->listing($request, AdminHtml::alert('success', sprintf('Package %s was saved.', $values->code)));

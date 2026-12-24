@@ -68,10 +68,19 @@ server group for your products.
 Open **Addons → Sign.net Reseller → Packages**.
 
 1. **New package**: a code (permanent: a code can never be reused, even after the package is
-   archived), a name, the billing cycle and price you sell it at, and what it includes (documents,
-   seats, templates, notarisations). A portal given no notarisations notarises from your own pool, and
-   you are billed what it uses. Changing a package's quantities later only affects portals that get it
-   afterwards.
+   archived), a name, the billing cycle and price you sell it at, and what it includes:
+   - **Documents and notarisations** are given for each cycle of *your own Sign.net plan*, whatever
+     billing cycle you choose for the package. On an annual plan, a package billed monthly gives its
+     documents once a year, not every month. The addon warns you when the two cycles differ. If your
+     plan is billed once, they are given once and never renew.
+   - **Seats and templates** are how many a portal may have at once. The portal's owner takes one
+     seat. Without templates, nobody on the portal can make one.
+   - A portal may notarise every document unless its sender chooses not to, so expect about one
+     notarisation per document. A portal given no notarisations notarises from your own allowance.
+   - **Overage bundles** are a note for yourself. Neither Sign.net nor WHMCS charges your customers
+     for them.
+
+   Changing a package's quantities later only affects portals that get it afterwards.
 2. On the package's row, click **WHMCS product**, choose a product group, then **Create product**.
    The addon creates a product that:
    - uses the Sign.net Private Label module with this package;

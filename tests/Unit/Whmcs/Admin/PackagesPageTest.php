@@ -34,15 +34,81 @@ final class PackagesPageTest extends AdminPageTestCase
     }
 
     #[Test]
+    public function itSaysWhatTheQuantitiesInAPackageMean(): void
+    {
+        $this->queueToken();
+        $this->transport->queueData(R::quota());
+
+        $html = $this->get(['page' => 'packages', 'action' => 'create']);
+
+        self::assertStringContainsString(
+            '<li>Documents and notarisations are given for each cycle of your own Sign.net plan, which is billed '
+            . 'monthly, whatever billing cycle the package has.',
+            $html,
+        );
+        self::assertStringContainsString(
+            'The portal&#039;s owner takes one seat, and without templates nobody on the portal can make one.',
+            $html,
+        );
+        self::assertStringContainsString(
+            'so expect about one notarisation per document. A portal given no notarisations notarises from your own '
+            . 'allowance.',
+            $html,
+        );
+        self::assertStringContainsString(
+            'The overage bundles are a note for yourself: neither Sign.net nor WHMCS charges your customers for them.',
+            $html,
+        );
+        self::assertSame([...self::FIRST_CALLS, R::QUOTA_CALL], $this->calls());
+    }
+
+    #[Test]
+    public function itShowsTheFormWhenSignNetDoesNotAnswer(): void
+    {
+        $this->queueToken();
+        $this->transport->queueError(503, 'SERVICE_UNAVAILABLE');
+
+        $html = $this->get(['page' => 'packages', 'action' => 'create']);
+
+        self::assertStringContainsString('<h2>New package</h2>', $html);
+        self::assertStringContainsString(
+            'are given for each cycle of your own Sign.net plan, whatever billing cycle the package has.',
+            $html,
+        );
+        self::assertStringNotContainsString('alert-danger', $html);
+    }
+
+    #[Test]
+    public function itWarnsOfAPackageBilledOnAnotherCycleThanThePlan(): void
+    {
+        $package = R::package('pkg-1', ['documents' => 100]);
+        self::assertIsArray($package['billingPackage']);
+        $package['billingPackage']['billingCycle'] = 'Annual';
+        $this->queueToken();
+        $this->transport->queueData($package);
+        $this->transport->queueData(R::quota());
+
+        $html = $this->get(['page' => 'packages', 'action' => 'edit', 'id' => 'pkg-1']);
+
+        self::assertStringContainsString(
+            '<div class="alert alert-warning">This package is billed annually, but your own Sign.net plan is billed '
+            . 'monthly.',
+            $html,
+        );
+    }
+
+    #[Test]
     public function itCreatesAPackageFromTheForm(): void
     {
         $this->queueToken();
         $this->transport->queueData(['id' => 'pkg-9']);
+        $this->transport->queueData(R::quota());
         $this->transport->queueData(R::packageList());
 
         $html = $this->post(['page' => 'packages', 'action' => 'create'], self::newPackage([
             'seats' => ['included' => '10', 'bundle_size' => '5', 'bundle_price' => '9.5'],
             'templates' => ['included' => '0', 'bundle_size' => '', 'bundle_price' => ''],
+            'notarizations' => ['included' => '20', 'bundle_size' => '', 'bundle_price' => ''],
         ]));
 
         self::assertSame([
@@ -65,10 +131,20 @@ final class PackagesPageTest extends AdminPageTestCase
                     'overageBundleSize' => 0,
                     'overageBundlePriceMinor' => 0,
                 ],
+                [
+                    'itemCode' => 'notarizations',
+                    'includedQty' => 20,
+                    'overageBundleSize' => 0,
+                    'overageBundlePriceMinor' => 0,
+                ],
             ],
         ], $this->bodySentTo(R::CREATE_PACKAGE_CALL));
         self::assertStringContainsString('Package PRO was created in Sign.net.', $html);
-        self::assertSame([...self::FIRST_CALLS, R::CREATE_PACKAGE_CALL, R::PACKAGES_CALL], $this->calls());
+        self::assertStringContainsString('This package is billed annually, but your own Sign.net plan', $html);
+        self::assertSame(
+            [...self::FIRST_CALLS, R::CREATE_PACKAGE_CALL, R::QUOTA_CALL, R::PACKAGES_CALL],
+            $this->calls(),
+        );
     }
 
     #[Test]
@@ -90,7 +166,7 @@ final class PackagesPageTest extends AdminPageTestCase
     }
 
     #[Test]
-    public function itShowsTheNotarisationsAPackageGivesAndWhatNoneMeans(): void
+    public function itShowsTheNotarisationsAPackageGives(): void
     {
         $this->queueToken();
         $this->transport->queueData(R::package('pkg-1', ['seats' => 10, 'notarizations' => 50]));
@@ -99,10 +175,6 @@ final class PackagesPageTest extends AdminPageTestCase
 
         self::assertStringContainsString('<td>Notarisations</td>', $html);
         self::assertStringContainsString('name="items[notarizations][included]" value="50"', $html);
-        self::assertStringContainsString(
-            'A portal given no notarisations notarises from your own pool instead, and you are billed what it uses.',
-            $html,
-        );
     }
 
     #[Test]
@@ -139,6 +211,7 @@ final class PackagesPageTest extends AdminPageTestCase
         self::assertStringContainsString('That code is taken by one of your packages or add-ons', $html);
         self::assertStringContainsString('<h2>New package</h2>', $html);
         self::assertStringContainsString('value="Pro &amp; Co"', $html);
+        self::assertSame([...self::FIRST_CALLS, R::CREATE_PACKAGE_CALL], $this->calls());
     }
 
     #[Test]
@@ -169,7 +242,7 @@ final class PackagesPageTest extends AdminPageTestCase
         ]));
 
         self::assertStringContainsString('Included seats can be at most 10,000,000.', $html);
-        self::assertSame([], $this->calls());
+        self::assertNotContains(R::CREATE_PACKAGE_CALL, $this->calls());
     }
 
     #[Test]

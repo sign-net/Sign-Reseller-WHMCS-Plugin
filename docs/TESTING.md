@@ -56,7 +56,7 @@ Use these values, so the messages you see match this guide.
 
 | What | Values |
 |---|---|
-| Your own packages | `QA1-START` “QA Starter”: Monthly, base price 19.00, Documents 100, Seats 5, Templates 3.<br>`QA1-PRO` “QA Pro”: Monthly, base price 49.00, Documents 500, Seats 20, Templates 10, Notarisations 20. |
+| Your own packages | `QA1-START` “QA Starter”: Monthly, base price 19.00, Documents 100, Seats 5, Templates 3.<br>`QA1-PRO` “QA Pro”: Monthly, base price 49.00, Documents 500, Seats 20, Templates 10, Notarisations 20.<br>`QA1-YEAR` “QA Yearly”: Annually, base price 190.00, Documents 100, Seats 5 (B13). |
 | Add-ons | `QA1-SEATS` “5 extra seats”: Monthly, 5.00 per unit, grants Seats 5.<br>`QA1-TAGS`, named `<i>QA</i> & "tags" &amp;`: Monthly, 1.00 per unit, grants Seats 1 (B10).<br>`QA1.DOT` “QA dot”: Monthly, 1.00 per unit, grants Seats 1 (B11). |
 | Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p14.qa1.example.com`, as each case says. Only p01 needs DNS. |
 
@@ -212,8 +212,10 @@ Open Addons → Sign.net Reseller → Dashboard.
 2. Click “Create package”.
 3. Create `QA1-PRO` the same way, with the values from [Test data](#test-data).
 
-- [ ] Below the items, the form says “Leave Included blank to leave an item out. A portal given no
-  notarisations notarises from your own pool instead, and you are billed what it uses.”
+- [ ] Below the items, the form says that documents and notarisations are given “for each cycle of your own
+  Sign.net plan, which is billed monthly, whatever billing cycle the package has”. It also says that the
+  portal's owner takes one seat, to “expect about one notarisation per document”, and that the overage bundles
+  “are a note for yourself”.
 - [ ] Each shows “Package QA1-START was created in Sign.net.” (or QA1-PRO).
 - [ ] The list shows the codes in upper case, “Monthly”, the base price with its currency, and “Active”.
 - [ ] Above the list, “<n> of 100 packages used, <m> of them archived. Archived packages still count, and
@@ -365,6 +367,16 @@ On QA1-SEATS, click “Configurable option”, set “Maximum quantity” to 0, 
   page says “Maximum quantity must be a whole number, 1 or more.”
 - [ ] In WHMCS, the option `addon_QA1-SEATS|5 extra seats` still has maximum 10.
 
+**B13 · high · A package billed on another cycle than your plan**
+
+1. Go to Packages → “New package”, and create `QA1-YEAR` with the values from [Test data](#test-data).
+2. Click “Edit” on QA1-YEAR, then “Cancel”. Do the same on QA1-START.
+
+- [ ] Step 1 says “Package QA1-YEAR was created in Sign.net.” and, as a warning, “This package is billed
+  annually, but your own Sign.net plan is billed monthly. A portal gets the package's documents and notarisations
+  once for each cycle of your plan, so set how many it should have for that whole cycle.”
+- [ ] QA1-YEAR's edit form shows the same warning, and QA1-START's shows none.
+
 ### C. The first order
 
 **C1 · high · Checkout checks the portal address**
@@ -447,7 +459,8 @@ As the test client, open the service.
   as plain text, not a link.
 - [ ] “Point your domain at your portal” lists the record. Its “Copy” button changes to “Copied”.
 - [ ] “Your package: QA Starter” lists “Documents: 100”, “Seats: 10” and “Templates: 3”, with no Notarisations line
-  (QA Starter gives none, so the portal notarises from your pool), and under “Add-ons:” shows “5 extra seats × 1”.
+  (QA Starter gives none, so the portal notarises from your own allowance), and under “Add-ons:” shows “5 extra
+  seats × 1”.
 - [ ] There is no “Open portal” button.
 - [ ] Clicking “Check again” twice within a minute gives “You can check again in a minute.” the second time.
   A check that fails gives only “We could not check your portal's address right now. Please try again later.”,
@@ -1068,7 +1081,7 @@ It also checks what the plugin assumes of Sign.net's reseller console, which it 
 | A deleted portal answers `404 ACCOUNT_GONE` and leaves the reseller's list | G4: “Portal status” reads “Deleted” |
 | Deleting a portal frees its address when the domain was never connected, and only then | G3 and G4 step 5 |
 | A taken address answers `HOST_TAKEN` | F1: “…is already in use on Sign.net…” |
-| A package that gives no notarisations leaves the portal notarising from the reseller's pool | C7: no Notarisations line |
+| A package that gives no notarisations leaves the portal notarising from the reseller's own allowance | C7: no Notarisations line |
 | Unassigning a package ends its add-ons, and they can be attached again straight away | E3: QA1-SEATS is there on the new package |
 
 The run cannot settle two assumptions, and it does not need to:
