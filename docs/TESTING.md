@@ -63,7 +63,7 @@ Use these values, so the messages you see match this guide.
 |---|---|
 | Your own packages | `QA1-START` “QA Starter”: Monthly, base price 19.00, Documents 100, Seats 5, Templates 3.<br>`QA1-PRO` “QA Pro”: Monthly, base price 49.00, Documents 500, Seats 20, Templates 10, Notarisations 20.<br>`QA1-YEAR` “QA Yearly”: Annually, base price 190.00, Documents 100, Seats 5 (B13).<br>`QA1-MINI` “QA Mini”: Monthly, base price 9.00, Documents 2, Seats 2, Templates 1 (J1). |
 | Add-ons | `QA1-SEATS` “5 extra seats”: Monthly, 5.00 per unit, grants Seats 5.<br>`QA1-TAGS`, named `<i>QA</i> & "tags" &amp;`: Monthly, 1.00 per unit, grants Seats 1 (B10).<br>`QA1.DOT` “QA dot”: Monthly, 1.00 per unit, grants Seats 1 (B11).<br>`QA1-ONCE` “QA once”: One time, 20.00 per unit, grants Documents 50 (B14). |
-| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p24.qa1.example.com`, as each case says, `late.qa1-dns.example.com` in C13, and `p25.qa1-dns.example.com` (J1), p26 (J5) and p27 (K8). Only p01 and p25 need DNS; from its fourth day the Dashboard lists an active portal without it (C13). |
+| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p24.qa1.example.com`, as each case says, `late.qa1-dns.example.com` in C13, and `p25.qa1-dns.example.com` (J1), p26 (J5), p27 (K8), p28 (L3) and p29 (L4). Only p01 and p25 need DNS; from its fourth day the Dashboard lists an active portal without it (C13). |
 
 ### On Sign.net staging
 
@@ -172,10 +172,10 @@ Use these values, so the messages you see match this guide.
    that the first portal uses it.
 
 - [ ] After step 1, “Needs attention” lists “Addon setting "Primary colour" is not valid”, with “It must be a
-  colour (#rrggbb). New portals ignore it until it is fixed under System Settings > Addon Modules.”
+  colour (#rrggbb). It is ignored until it is fixed under System Settings > Addon Modules.”
 - [ ] After step 2, the entry is gone.
-- [ ] Configure lists “Sign.net server”, “Portal support URL”, “Portal website URL”, six colours and “Low
-  allowance warning (%)”. It has no switches for a portal's features.
+- [ ] Configure lists “Sign.net server”, “Portal support URL”, “Portal website URL”, six colours, “New portals'
+  logos”, “Logo upload address” and “Low allowance warning (%)”. It has no switches for a portal's features.
 - [ ] “Portal support URL” says “Left blank, they link to Sign.net's help centre or show no help link.”, and
   “Portal website URL” says “Left blank, the emails link to the portal's own address.”
 
@@ -193,7 +193,8 @@ Only on a WHMCS where version 1.1.0 or 1.0 of the plugin was installed and linke
 - [ ] The activity log has no new line that starts with “Sign.net”.
 - [ ] The Dashboard opens and shows “Plan and allowance”.
 - [ ] The service still shows its portal, with its status read from Sign.net. Its product's Module Settings tab
-  shows the choices it had, and the new “Usage” and “People on the portal” on “Not shown to customers”.
+  shows the choices it had, and the new “Usage”, “People on the portal” and “Colours and logos” on “Not shown to
+  customers”.
 - [ ] The client's page shows the same portal and address as in the screenshot, and no more than before.
 - [ ] In the module log, the first call after a new token is “GET /console/dashboard [<id>]”, and the calls
   after it name paths under “/console/<your reseller's host>/reseller/”. No entry after the upgrade names
@@ -312,7 +313,7 @@ On QA1-PRO, click “Archive”, then “WHMCS product”. Go back to packages a
     selected.
   - “Orders over the allowance” reads “Hold for approval”.
   - “Automated termination” reads “Only after a cancellation request”.
-  - “Usage” and “People on the portal” each read “Not shown to customers”, as the form in
+  - “Usage”, “People on the portal” and “Colours and logos” each read “Not shown to customers”, as the form in
     step 2 offered them.
 - [ ] Pricing offers only Monthly, at 19.00, with no setup fee. Every other cycle is disabled.
 - [ ] Custom Fields lists:
@@ -580,7 +581,9 @@ Open the service in the admin area.
 - [ ] “Package” reads “QA Starter (QA1-START)”, then “Add-ons: QA1-SEATS × 1”, then an “Allocated:” line that
   names each item, such as “Seats 10”. Notarisations, if listed, read “Notarisations from your allowance”.
 - [ ] “Usage” says “Not read yet. WHMCS's cron reads it about once an hour.”, or lists the four items once it has.
-- [ ] “Manage the portal” has the button “People”.
+- [ ] “Logos” reads “Not uploaded”, then “Sign.net has no record of a logo uploaded for the portal's header or
+  sign-in page, so it may show Sign.net's own there.”
+- [ ] “Manage the portal” has the buttons “People” and “Colours and logos”.
 - [ ] “Portal users” counts the portal's seats. For now that is 1: the owner.
 - [ ] “Domain” reads “DNS pending”, with a Type / Name / Value table. The table is usually one CNAME record for
   p01.qa1-dns.example.com, and never holds two CNAMEs for the same name.
@@ -1856,6 +1859,62 @@ Open Addons → Sign.net Reseller → Portals.
 - [ ] In step 3 the page warns: “The service is suspended, so nobody can sign in to the portal until you unsuspend
   it.”
 
+### L. Colours and logos
+
+All on p25, whose service stays Active from J.
+
+**L1 · critical · Change how a portal looks**
+
+1. On the p25 service, click “Colours and logos” beside “Manage the portal”.
+2. Choose a PNG as the “Header and footer logo” and an SVG as the “Sign-in page logo”, then click “Upload”.
+3. Set “Primary” to `#8a1c1c` with its colour picker, then click “Save colours”.
+4. Set “Accent” to `red` and click “Save colours”.
+5. Upload a text file renamed to `logo.png`, then a photo of more than 1 MB.
+
+- [ ] Step 1 shows the logos and colours the portal has now, and the service page lists “Logos” as “Not uploaded”.
+- [ ] Step 2 says “The logos were saved. A browser that showed the old ones lately may go on showing them for a few
+  hours.” Both show on the page at once, and on the portal in a new private window: one in its header, the other where
+  people sign in.
+- [ ] Step 3 says “The colours were saved. The portal may take up to 5 minutes to show them.”, and it does.
+- [ ] Step 4 sends nothing: your browser asks for “A colour in hex, such as #1976d2”, and what you typed stays.
+- [ ] Step 5 changes nothing either: “A logo must be a PNG, JPEG, GIF or SVG image, so nothing was changed.”, then “A
+  logo can be at most 1 MB, so nothing was changed.” If your PHP takes only smaller requests (`post_max_size`), the
+  second reads “That was too large for this server to receive, so nothing was changed. A logo can be at most 1 MB.”
+- [ ] The service page no longer lists “Logos”.
+
+**L2 · high · Customers change it themselves**
+
+1. On QA Mini's Module Settings tab, set “Colours and logos” to “Customers can change them”, and save.
+2. As the client, open p25's service, click “Colours and logos”, and change a colour and a logo.
+
+- [ ] The page opens in place of the Overview, shows what L1 left, and says the same as in L1.
+- [ ] The activity log has “Sign.net: the colours of the portal p25.qa1-dns.example.com (service #<id>) were changed.”,
+  and one like it for the logos.
+
+**L3 · high · New portals start with your logos**
+
+1. In System Settings → Addon Modules → Sign.net Reseller → Configure, set “New portals' logos” to `not an address`,
+   save, and open the Dashboard.
+2. Set it to `p25.qa1-dns.example.com` and save. Order and pay QA Mini on `p28.qa1.example.com`, and open “Colours
+   and logos” on its service. Terminate p28, and leave the setting blank again.
+
+- [ ] In step 1, “Needs attention” lists “Addon setting "New portals' logos" is not valid”, with “It must be the
+  address of a portal, such as sign.example.com. It is ignored until it is fixed under System Settings > Addon
+  Modules.”
+- [ ] In step 2, p28 has p25's logos, and its service page does not list “Logos”.
+
+**L4 · normal · Where new owners ask for help**
+
+1. On the Portals tab, click “Where new owners ask for help”. Enter an address of yours and `https://help.example.com`,
+   and click “Save”.
+2. Order and pay QA Mini on `p29.qa1.example.com`, and read the email Sign.net sends its owner. Terminate it.
+3. Enter `http://help.example.com` as the web page and save. Then clear both fields and save.
+
+- [ ] Step 1 says “Saved. New owners are told of it from now on.”
+- [ ] Step 3 says “The web page must start with https://, so nothing was saved.”, then “Saved. New owners are given no
+  contact from now on.”
+- [ ] The owner's email names both.
+
 ### On WHMCS 8.13
 
 1. On the WHMCS 8.13 install, do the [In WHMCS](#in-whmcs) setup steps.
@@ -1906,9 +1965,10 @@ fails, the assumption is probably what broke.
 | WHMCS asks once more what a portal used when its service ends, and bills what it had not, but not when the module refuses to end it | J5 |
 | WHMCS bills a client only for what a portal used on that client's service | J6 step 3 |
 | WHMCS charges for the last number of seats and templates it was given, so it must be given 0 once the portal is gone | J7 step 3 |
-| `customAction` in the service's address reaches the module, which answers a page in place of the Overview | K4 |
+| `customAction` in the service's address reaches the module, which answers a page in place of the Overview | K4 and L2 |
 | `generate_token('plain')` gives the client area's own token, which each session has its own of | K4: the forms work. K6: an earlier session's does not |
 | `GetUserPermissions` names `manageproducts` for a user who may manage products | K5 step 3 |
+| WHMCS passes on uploaded files in the client area and on an addon's page | L1 and L2 |
 
 It also checks what the plugin assumes of Sign.net's reseller console, which it calls with the API key:
 

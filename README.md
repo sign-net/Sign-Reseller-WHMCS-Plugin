@@ -15,7 +15,7 @@ It has two parts:
 | Part | Folder | What it does |
 |---|---|---|
 | **Provisioning module** "Sign.net Private Label" | `modules/servers/signnet/` | Creates the portal when an order is paid, suspends and unsuspends it with the service, applies package and add-on changes, deletes it on termination, and shows it on the admin and client service pages. |
-| **Addon** "Sign.net Reseller" | `modules/addons/signnet_reseller/` | Your Sign.net packages and add-ons (create, edit, archive, and turn them into WHMCS products and configurable options), your allowance and points, the people on each portal, and a list of services that need attention. Also sets the default branding new portals start with. |
+| **Addon** "Sign.net Reseller" | `modules/addons/signnet_reseller/` | Your Sign.net packages and add-ons (create, edit, archive, and turn them into WHMCS products and configurable options), your allowance and points, the people and branding of each portal, and a list of services that need attention. Also sets the default branding new portals start with. |
 
 ## Features
 
@@ -33,8 +33,8 @@ It has two parts:
   each with a Copy button, and what their package includes.
 - **Usage, and charging for it.** See how much of its package each portal has used, show it to customers if you
   like, and have WHMCS bill them for what goes past it, at your own prices.
-- **People without leaving WHMCS.** Add, import and remove the people on a portal, and email them a new
-  set-password link. You choose, product by product, whether customers can too.
+- **People and branding without leaving WHMCS.** Add, import and remove the people on a portal, email them a new
+  set-password link, and change its colours and logos. You choose, product by product, whether customers can too.
 - **A dashboard for you.** Your Sign.net plan, allowance and points, credit about to lapse, customers ready for a
   bigger package, and a list of services that need attention.
 - **Secrets stay secret.** WHMCS stores the API key encrypted, and the module log masks keys and tokens.
