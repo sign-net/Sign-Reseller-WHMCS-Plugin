@@ -78,6 +78,7 @@ final class AttentionList
     private static function invalidSetting(string $setting): AttentionItem
     {
         $expected = match (true) {
+            $setting === Settings::LOGOS_FROM => 'the address of a portal, such as sign.example.com',
             array_key_exists($setting, Settings::COLOUR_SETTINGS) => 'a colour (#rrggbb)',
             default => 'a web address (https://…)',
         };

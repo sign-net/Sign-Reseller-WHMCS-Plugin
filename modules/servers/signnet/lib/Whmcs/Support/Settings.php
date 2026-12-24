@@ -6,6 +6,8 @@ namespace SignNet\Whmcs\Support;
 
 use SignNet\ResellerApi\Model\PortalColor;
 use SignNet\Whmcs\Db\Rows;
+use SignNet\Whmcs\Provisioning\HostnameNormalizer;
+use SignNet\Whmcs\Provisioning\InvalidOrderException;
 use SignNet\Whmcs\Version;
 use WHMCS\Database\Capsule;
 
@@ -17,6 +19,7 @@ final class Settings
 {
     public const DEFAULT_SERVER = 'default_server';
     public const LOW_ALLOWANCE_PERCENT = 'low_allowance_percent';
+    public const LOGOS_FROM = 'logos_from';
     public const LOGO_UPLOAD_URL = 'logo_upload_url';
 
     /** Setting name => the portal config key it fills when a portal is created. */
@@ -85,6 +88,19 @@ final class Settings
     }
 
     /**
+     * The address of the portal whose logos new portals start with; null when the reseller named none, or no valid
+     * one.
+     */
+    public function logosFrom(): ?string
+    {
+        try {
+            return HostnameNormalizer::normalize($this->value(self::LOGOS_FROM));
+        } catch (InvalidOrderException) {
+            return null;
+        }
+    }
+
+    /**
      * Where logos are uploaded; blank for the API's own address.
      */
     public function logoUploadUrl(): string
@@ -139,6 +155,9 @@ final class Settings
             if ($colour !== '' && !PortalColor::isHex($colour)) {
                 $invalid[] = $setting;
             }
+        }
+        if ($this->value(self::LOGOS_FROM) !== '' && $this->logosFrom() === null) {
+            $invalid[] = self::LOGOS_FROM;
         }
         if ($this->value(self::LOGO_UPLOAD_URL) !== '' && $this->logoUploadUrl() === '') {
             $invalid[] = self::LOGO_UPLOAD_URL;

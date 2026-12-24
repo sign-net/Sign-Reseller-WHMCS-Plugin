@@ -63,6 +63,26 @@ final class SettingsTest extends DatabaseTestCase
         self::assertSame(['support_url', 'website_url', 'color_primary'], $settings->invalidSettings());
     }
 
+    #[Test]
+    public function itReadsWhereNewPortalsTakeTheirLogosFrom(): void
+    {
+        self::assertNull(Settings::load()->logosFrom());
+        self::assertSame('', Settings::load()->logoUploadUrl());
+        self::assertSame([], Settings::load()->invalidSettings());
+
+        WhmcsSchema::setAddonSettings([
+            'logos_from' => 'https://Sign.Reseller.test/',
+            'logo_upload_url' => 'https://files.sign.test',
+        ]);
+        self::assertSame('sign.reseller.test', Settings::load()->logosFrom());
+        self::assertSame('https://files.sign.test', Settings::load()->logoUploadUrl());
+
+        WhmcsSchema::setAddonSettings(['logos_from' => 'our own', 'logo_upload_url' => 'http://files.sign.test']);
+        self::assertNull(Settings::load()->logosFrom());
+        self::assertSame('', Settings::load()->logoUploadUrl());
+        self::assertSame(['logos_from', 'logo_upload_url'], Settings::load()->invalidSettings());
+    }
+
     /**
      * @return iterable<string, array{string, string}>
      */

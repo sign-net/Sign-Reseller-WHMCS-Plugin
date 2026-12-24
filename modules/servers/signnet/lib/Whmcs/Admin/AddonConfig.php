@@ -35,6 +35,11 @@ final class AddonConfig
     ];
 
     private const LOGO_FIELDS = [
+        Settings::LOGOS_FROM => [
+            'label' => 'New portals\' logos',
+            'help' => 'The address of one of your portals, such as sign.example.com: new portals on the same server '
+                . 'start with its logos; blank = Sign.net\'s own logo.',
+        ],
         Settings::LOGO_UPLOAD_URL => [
             'label' => 'Logo upload address',
             'help' => 'Where logos are sent, if Sign.net gives you an address for that (https://…). It counts for '
