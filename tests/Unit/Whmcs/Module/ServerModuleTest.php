@@ -198,6 +198,26 @@ final class ServerModuleTest extends ModuleTestCase
     }
 
     #[Test]
+    public function theModuleLogDoesNotQuoteWhatTheDatabaseRefusedToSave(): void
+    {
+        $this->insertService();
+        Schema::ensure();
+        Capsule::connection()->statement(sprintf(
+            "CREATE TRIGGER full BEFORE INSERT ON %s BEGIN SELECT RAISE(ABORT, 'Disk full'); END",
+            Schema::SERVICES,
+        ));
+        $this->queueToken();
+        $this->transport->queueData(R::quota());
+        $this->transport->queueData(R::package());
+
+        $result = signnet_CreateAccount($this->params());
+
+        self::assertStringContainsString('Disk full', $result);
+        self::assertStringContainsString('Disk full', WhmcsFake::moduleLogText());
+        self::assertStringNotContainsString('ada@acme.test', $result . WhmcsFake::moduleLogText());
+    }
+
+    #[Test]
     public function theAdminTabShowsTheUnprovisionedState(): void
     {
         $this->insertService();

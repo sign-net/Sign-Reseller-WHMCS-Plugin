@@ -440,15 +440,20 @@ final class ServerModule
             $result = ErrorText::describe($exception);
         } catch (\Throwable $exception) {
             $result = ErrorText::describe($exception);
-            logModuleCall(
-                Version::MODULE,
-                $action,
-                'service #' . (int) ($params['serviceid'] ?? 0),
-                $exception::class . ': ' . $exception->getMessage(),
-            );
+            self::logFailure($action, (int) ($params['serviceid'] ?? 0), $exception);
         }
 
         return $result;
+    }
+
+    private static function logFailure(string $action, int $serviceId, \Throwable $exception): void
+    {
+        logModuleCall(
+            Version::MODULE,
+            $action,
+            'service #' . $serviceId,
+            $exception::class . ': ' . ErrorText::describe($exception),
+        );
     }
 
     /**
@@ -557,12 +562,7 @@ final class ServerModule
         try {
             $links->saveChanges($link, $link->with(['domainSetup' => $domain]));
         } catch (\Throwable $exception) {
-            logModuleCall(
-                Version::MODULE,
-                'SaveDomainSetup',
-                'service #' . $link->serviceId,
-                $exception::class . ': ' . $exception->getMessage(),
-            );
+            self::logFailure('SaveDomainSetup', $link->serviceId, $exception);
         }
     }
 
