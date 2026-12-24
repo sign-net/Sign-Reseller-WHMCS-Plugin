@@ -27,7 +27,8 @@ final class OrphanedPortalFlaggerTest extends DatabaseTestCase
 
         self::assertSame([[
             'message' => 'Sign.net: WHMCS service #101 was deleted, but its Sign.net portal sign.acme.test (tenant '
-                . 'tenant-1) is still suspended. Terminate it in Sign.net, or link it to another service.',
+                . 'tenant-1) is still suspended. Delete it in your Sign.net console, or link it to another '
+                . 'service.',
             'userId' => 7,
         ]], WhmcsFake::$activity);
         self::assertSame('tenant-1', (new ServiceRepository())->find(101)?->tenantId, 'The dashboard lists it.');

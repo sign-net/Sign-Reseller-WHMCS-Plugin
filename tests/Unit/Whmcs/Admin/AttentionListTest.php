@@ -583,7 +583,7 @@ final class AttentionListTest extends DatabaseTestCase
 
         self::assertSame(['#108 WHMCS service deleted, portal still live'], self::summaries($items));
         self::assertSame(
-            ['Terminate the portal (tenant t-108) in Sign.net, or link it to another service.'],
+            ['Delete the portal (tenant t-108) in your Sign.net console, or link it to another service.'],
             $items[0]->details,
             'Not what stopped the service\'s last Terminate: there is no page left to run it from.',
         );
@@ -603,14 +603,15 @@ final class AttentionListTest extends DatabaseTestCase
         self::assertSame(['#141 WHMCS service deleted, portal may exist'], self::summaries($unread));
         self::assertSame(
             ['Sign.net never answered the call that was to make its portal, so there may be one which no service '
-                . 'manages. Look for its address in the Sign.net console: if it is there, terminate it, or link it to '
+                . 'manages. Look for its address in your Sign.net console: if it is there, delete it, or link it to '
                 . 'another service.'],
             $unread[0]->details,
         );
         self::assertSame(['#141 WHMCS service deleted, portal may exist'], self::summaries($listed));
         self::assertSame(
             ['Sign.net never answered the call that was to make its portal. It has a portal on that address which no '
-                . 'service manages (tenant t-141): terminate it in Sign.net, or link it to another service.'],
+                . 'service manages (tenant t-141): delete it in your Sign.net console, or link it to another '
+                . 'service.'],
             $listed[0]->details,
         );
     }
@@ -662,8 +663,8 @@ final class AttentionListTest extends DatabaseTestCase
         self::assertSame(
             ['WHMCS has given the deleted service\'s id to a newer service, which leaves this portal alone. Note '
                 . 'its tenant id, t-118, before you click "Unlink (keeps the portal)" on service #118: after that, '
-                . 'WHMCS lists the portal nowhere. Then terminate the portal in Sign.net, or link it to another '
-                . 'service.'],
+                . 'WHMCS lists the portal nowhere. Then delete the portal in your Sign.net console, or link it to '
+                . 'another service.'],
             $items[0]->details,
         );
         self::assertSame('clientsservices.php?userid=7&id=118', $items[0]->serviceUrl());

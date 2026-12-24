@@ -1209,9 +1209,9 @@ p01's domain was connected in C8.
    on its service.
 
 - [ ] The activity log has “Sign.net: WHMCS service #<id> was deleted, but its Sign.net portal p03.qa1.example.com
-  (tenant <id>) is still active. Terminate it in Sign.net, or link it to another service.”
-- [ ] The Dashboard lists “WHMCS service deleted, portal still live”, against “#<id> (deleted)”, with “Terminate the
-  portal (tenant <id>) in Sign.net, or link it to another service.”
+  (tenant <id>) is still active. Delete it in your Sign.net console, or link it to another service.”
+- [ ] The Dashboard lists “WHMCS service deleted, portal still live”, against “#<id> (deleted)”, with “Delete the
+  portal (tenant <id>) in your Sign.net console, or link it to another service.”
 - [ ] Step 3 succeeds, the service's Sign.net fields show p03, and the Dashboard no longer lists the deleted service.
 - [ ] After step 4 the Dashboard lists neither service.
 - [ ] Step 5 makes a new portal: p03's domain was never connected, so its address was free. If Sign.net says the
@@ -1291,8 +1291,8 @@ changes the order the plugin recorded for a service, which looks the same to it.
   - “Sign.net portal” reads “Unavailable:”, then the same message;
   - the Dashboard lists “WHMCS service deleted, portal still live” against “#<id>”, with “WHMCS has given the
     deleted service's id to a newer service, which leaves this portal alone. Note its tenant id, <id>, before you
-    click "Unlink (keeps the portal)" on service #<id>: after that, WHMCS lists the portal nowhere. Then terminate
-    the portal in Sign.net, or link it to another service.”;
+    click "Unlink (keeps the portal)" on service #<id>: after that, WHMCS lists the portal nowhere. Then delete
+    the portal in your Sign.net console, or link it to another service.”;
   - the client area shows “Unavailable”, and not p12's address;
   - the activity log has one entry for these pages, however often they are opened within an hour: “Sign.net: the
     service page could not show the portal of service #<id>:”, then the same message.
@@ -1343,7 +1343,7 @@ so this case changes what the plugin recorded for a service, which looks the sam
   the dashboard lists it if it does.”
 - [ ] In step 3, the Dashboard lists “WHMCS service deleted, portal may exist” against “#<id> (deleted)”, with
   “Sign.net never answered the call that was to make its portal. It has a portal on that address which no service
-  manages (tenant <id>): terminate it in Sign.net, or link it to another service.”
+  manages (tenant <id>): delete it in your Sign.net console, or link it to another service.”
 - [ ] In step 4, the Dashboard no longer lists it.
 - [ ] In step 5, checkout accepts the address, and the new portal is made.
 

@@ -388,10 +388,10 @@ Otherwise change the service's portal address first.
   **Unlink (keeps the portal)**; Create then gives the service a portal of its own. Unlinking leaves
   the old portal live, but WHMCS then lists it nowhere, the dashboard included, so note its address
   and tenant id first: the message and the dashboard give both, and so does the activity log entry
-  Unlink writes. Then delete the portal in the Sign.net console, or link it to the service it
-  belongs to with **Link existing portal**. A service without an order also gets this message when you
-  change its registration date while its *Username* does not hold its portal's tenant id. Put the
-  tenant id there and save, and the service manages its portal again.
+  Unlink writes. Then delete the portal in your Sign.net console, with **Deprovision** on its Accounts
+  list, or link it to the service it belongs to with **Link existing portal**. A service without an order
+  also gets this message when you change its registration date while its *Username* does not hold its
+  portal's tenant id. Put the tenant id there and save, and the service manages its portal again.
 - **"Not deleted: …"**, though the client asked to cancel: only a request made on or after the
   service's registration date counts, because WHMCS may still hold one made for a deleted service
   with the same id. Correct the registration date, then run **Terminate**.

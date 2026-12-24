@@ -41,8 +41,8 @@ final class OrphanedPortalFlagger
     {
         return match (true) {
             $link->isLive() => sprintf(
-                'WHMCS service #%d was deleted, but its Sign.net portal %s (tenant %s) is still %s. Terminate it in '
-                . 'Sign.net, or link it to another service.',
+                'WHMCS service #%d was deleted, but its Sign.net portal %s (tenant %s) is still %s. Delete it in '
+                . 'your Sign.net console, or link it to another service.',
                 $link->serviceId,
                 $link->hostname,
                 (string) $link->tenantId,
