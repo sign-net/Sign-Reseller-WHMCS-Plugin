@@ -135,9 +135,14 @@ final class CustomActions
             return sprintf('That portal is linked to service #%d.', $holder->serviceId);
         }
         $portal = $this->client->getPrivateLabel($label->tenantId);
+        // Every field, an empty one too: the link may still hold those of a portal it named before.
         $link = WhmcsSuspension::observe($link, PortalSuspension::of($portal))->with([
+            'serverId' => (int) ($params['serverid'] ?? 0),
             'tenantId' => $label->tenantId,
             'hostname' => $label->primaryHost,
+            'portalName' => $label->appName ?? '',
+            'ownerEmail' => $portal->owner->email ?? '',
+            'domainSetup' => DomainState::toArray($portal->domainSetup),
             'attemptState' => ServiceLink::ATTEMPT_NONE,
             'attemptAt' => null,
             'lastError' => null,

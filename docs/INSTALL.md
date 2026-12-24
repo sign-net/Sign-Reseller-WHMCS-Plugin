@@ -165,7 +165,7 @@ place, then click **Retry domain attach**.
 | **Approve over-allowance & retry** | An order or a change of plan is held over your allowance and you want it to go ahead. The approval covers only the run it starts, and only the figures it was held with: if that run fails, or would go further past your allowance by then, approve again. |
 | **Retry domain attach** | The domain shows *Not attached*, or a portal that was live no longer opens although its DNS records are in place. |
 | **Resend owner invite** | The owner's set-password link expired. Sign.net sends at most one every five minutes. |
-| **Link existing portal** | The portal already exists in Sign.net, for example one you made in the reseller console. Put its tenant id in the service's *Username* field, or its address in *Domain*, save, then click. The activity log names the portal's owner, so you can check it is the client's: linking does not change the owner. |
+| **Link existing portal** | The portal already exists in Sign.net, for example one you made in the reseller console. Put its tenant id in the service's *Username* field, or its address in *Domain*, save, then click. The client area and the welcome email then show the portal's own name, owner and DNS records. The activity log names the owner too, so you can check it is the client's: linking does not change the owner. |
 | **Unlink (keeps the portal)** | This service should stop managing its portal. The portal itself is left as it is. |
 
 ### Held orders
@@ -265,6 +265,11 @@ plugin now tells it from a suspension made outside WHMCS. So the first time the 
 portal from Sign.net, it takes the portal's suspension as WHMCS's only if it carries the reason
 WHMCS recorded for suspending the service; otherwise the suspension was made outside WHMCS, and
 WHMCS no longer lifts it on its own.
+
+Earlier versions did not keep the name and owner of a portal you linked with **Link existing portal**, so the
+client area shows none. Click **Unlink (keeps the portal)** on that service, then **Link existing portal**, to
+fill them in. Do not do this while the service is suspended: the plugin would then take the suspension as one made
+outside WHMCS, and WHMCS would not lift it when the client pays.
 
 ## WHMCS 8.13 and 9.0
 

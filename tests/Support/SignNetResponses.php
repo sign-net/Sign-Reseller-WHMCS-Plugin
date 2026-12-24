@@ -248,6 +248,7 @@ final class SignNetResponses
             $rows[] = [
                 'tenantId' => (string) $tenantId,
                 'primaryHost' => $host,
+                'appName' => 'Acme Sign',
                 'customDomain' => null,
                 'status' => $status,
             ];

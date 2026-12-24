@@ -13,11 +13,13 @@ final class PrivateLabelSummary
 {
     /**
      * @param string $status A TenantStatus value.
+     * @param string|null $appName The portal's name; null when Sign.net's answer leaves it out.
      */
     public function __construct(
         public readonly string $tenantId,
         public readonly string $primaryHost,
         public readonly string $status,
+        public readonly ?string $appName = null,
     ) {
     }
 
@@ -34,6 +36,7 @@ final class PrivateLabelSummary
             $payload->string('tenantId'),
             $payload->string('primaryHost'),
             $payload->string('status'),
+            $payload->stringOrNull('appName'),
         );
     }
 

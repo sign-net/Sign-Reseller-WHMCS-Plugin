@@ -165,7 +165,7 @@ final class ResponseParsingTest extends ClientTestCase
     public function itListsPrivateLabels(): void
     {
         $this->transport->queueData(['privateLabels' => [
-            ['tenantId' => 't-1', 'primaryHost' => 'one.acme.test', 'customDomain' => null, 'status' => 'Active'],
+            ['tenantId' => 't-1', 'primaryHost' => 'one.acme.test', 'appName' => 'Acme Sign', 'status' => 'Active'],
             ['tenantId' => 't-2', 'primaryHost' => 'two.acme.test', 'customDomain' => null, 'status' => 'Suspended'],
         ], 'provisionedCount' => 2, 'period' => '2026-07']);
 
@@ -173,6 +173,8 @@ final class ResponseParsingTest extends ClientTestCase
 
         self::assertSame('t-1', $active->tenantId);
         self::assertSame('one.acme.test', $active->primaryHost);
+        self::assertSame('Acme Sign', $active->appName);
+        self::assertNull($suspended->appName, 'An answer without it is read all the same.');
         self::assertFalse($active->isSuspended());
         self::assertTrue($suspended->isSuspended());
     }
