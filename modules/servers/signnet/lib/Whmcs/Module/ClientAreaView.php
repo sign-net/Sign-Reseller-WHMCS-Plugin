@@ -11,6 +11,7 @@ use SignNet\Whmcs\Admin\CatalogueLabels;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\WhmcsServices;
 use SignNet\Whmcs\Provisioning\DomainState;
+use SignNet\Whmcs\Support\Texts;
 
 /**
  * What the customer sees on the service's Overview (templates/overview.tpl): their portal's
@@ -27,13 +28,13 @@ final class ClientAreaView
     public const UNAVAILABLE = 'unavailable';
 
     private const LABELS = [
-        self::SETTING_UP => 'Setting up',
-        self::NO_PORTAL => 'No portal',
-        self::DNS_PENDING => 'DNS pending',
-        self::ACTIVE => 'Active',
-        self::SUSPENDED => 'Suspended',
-        self::DELETED => 'Deleted',
-        self::UNAVAILABLE => 'Unavailable',
+        self::SETTING_UP => 'signnet_state_setting_up',
+        self::NO_PORTAL => 'signnet_state_no_portal',
+        self::DNS_PENDING => 'signnet_state_dns_pending',
+        self::ACTIVE => 'signnet_state_active',
+        self::SUSPENDED => 'signnet_state_suspended',
+        self::DELETED => 'signnet_state_deleted',
+        self::UNAVAILABLE => 'signnet_state_unavailable',
     ];
 
     /**
@@ -57,19 +58,23 @@ final class ClientAreaView
         // The link of a service without a portal may still hold the name and address of one it had, or asked for.
         $shown = $state === self::NO_PORTAL ? null : $link;
         $portalUrl = $shown === null || $shown->hostname === '' ? null : 'https://' . $shown->hostname;
+        $packageName = $label?->package?->name;
+        $texts = Texts::forCustomer();
 
         return [
+            'text' => $texts->all(),
             'state' => $state,
-            'stateLabel' => self::LABELS[$state],
+            'stateLabel' => $texts->get(self::LABELS[$state]),
             'portalName' => $shown->portalName ?? '',
             'hostname' => $shown->hostname ?? '',
             'portalUrl' => $portalUrl,
             'organisationUrl' => $portalUrl === null ? null : $portalUrl . '/organisation',
             'showLinks' => $state === self::ACTIVE
                 && in_array($whmcsStatus, WhmcsServices::USED_STATUSES, true),
-            'packageName' => $label?->package?->name,
+            'packageName' => $packageName,
+            'packageTitle' => $texts->get('signnet_package_title', ['package' => (string) $packageName]),
             'addons' => self::addons($label),
-            'allocated' => self::allocated($label),
+            'allocated' => self::allocated($label, $texts),
             'usage' => null,
             'pages' => [],
             'upgradeUrl' => self::upgradeUrl($serviceId),
@@ -153,9 +158,9 @@ final class ClientAreaView
     }
 
     /**
-     * @return list<array{item: string, quantity: int}>
+     * @return list<array{item: string, quantity: int, text: string}>
      */
-    private static function allocated(?PrivateLabel $label): array
+    private static function allocated(?PrivateLabel $label, Texts $texts): array
     {
         $allocated = [];
         foreach ($label?->package->allocated ?? [] as $itemCode => $quantity) {
@@ -163,7 +168,12 @@ final class ClientAreaView
             if ($itemCode === ItemCode::NOTARIZATIONS && $quantity === 0) {
                 continue;
             }
-            $allocated[] = ['item' => CatalogueLabels::item($itemCode), 'quantity' => $quantity];
+            $item = CatalogueLabels::item($itemCode, $texts);
+            $allocated[] = [
+                'item' => $item,
+                'quantity' => $quantity,
+                'text' => $texts->get('signnet_package_item', ['item' => $item, 'quantity' => $quantity]),
+            ];
         }
 
         return $allocated;

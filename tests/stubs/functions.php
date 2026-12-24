@@ -1,8 +1,8 @@
 <?php
 
 /**
- * The WHMCS global functions the plugin calls, recording into WhmcsFake instead of a WHMCS
- * installation. Loaded through Composer's autoload-dev, so only tests and static analysis see them.
+ * The WHMCS global functions the plugin calls, and its Lang class, with WhmcsFake in place of a WHMCS installation.
+ * Loaded through Composer's autoload-dev, so only tests and static analysis see them.
  */
 
 declare(strict_types=1);
@@ -81,4 +81,17 @@ function add_hook(string $hookPoint, int $priority, callable $function): void
 function fromMySQLDate(string $date, bool $includeTime = false, bool $applyClientDateFormat = false): string
 {
     return gmdate($applyClientDateFormat ? 'd/m/Y' : 'Y-m-d', (int) strtotime($date . ' UTC'));
+}
+
+/**
+ * WHMCS's language files, in the language it is showing. For a key they do not have, it answers the key.
+ */
+final class Lang // phpcs:ignore PSR1.Classes.ClassDeclaration.MissingNamespace
+{
+    public static function trans(string $key): mixed
+    {
+        $text = array_key_exists($key, WhmcsFake::$texts) ? WhmcsFake::$texts[$key] : $key;
+
+        return $text instanceof \Throwable ? throw $text : $text;
+    }
 }

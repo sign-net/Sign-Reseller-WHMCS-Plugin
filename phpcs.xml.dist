@@ -21,4 +21,9 @@
         <exclude-pattern>modules/addons/signnet_reseller/hooks\.php$</exclude-pattern>
         <exclude-pattern>tests/bootstrap\.php$</exclude-pattern>
     </rule>
+
+    <!-- A reseller copies a text as one line, however long it is. -->
+    <rule ref="Generic.Files.LineLength">
+        <exclude-pattern>modules/servers/signnet/texts\.php$</exclude-pattern>
+    </rule>
 </ruleset>

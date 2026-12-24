@@ -6,6 +6,7 @@ namespace SignNet\Whmcs\Module;
 
 use SignNet\ResellerApi\Model\ItemCode;
 use SignNet\Whmcs\Admin\CatalogueLabels;
+use SignNet\Whmcs\Support\Texts;
 use SignNet\Whmcs\Usage\UsageReading;
 
 /**
@@ -22,28 +23,59 @@ final class ClientUsage
     {
         $items = [];
         foreach (ItemCode::ALL as $itemCode) {
-            $used = $reading->used($itemCode);
-            $covered = $reading->covered($itemCode);
-            if ($used === 0 && $covered === 0) {
-                continue;
+            if ($reading->used($itemCode) > 0 || $reading->covered($itemCode) > 0) {
+                $items[] = self::item($reading, $itemCode);
             }
-            $items[] = [
-                'item' => CatalogueLabels::item($itemCode),
-                'used' => $used,
-                'covered' => $covered,
-                'carried' => $reading->carried($itemCode),
-                'past' => $covered === 0 ? 0 : $reading->pastPackage($itemCode),
-                'isRunningLow' => $reading->isRunningLow($itemCode),
-            ];
         }
 
         return [
             'items' => $items,
             'isRunningLow' => in_array(true, array_column($items, 'isRunningLow'), true),
             'hasCarried' => array_sum(array_column($items, 'carried')) > 0,
-            'countedFrom' => self::day($reading->cycleStart),
-            'startsAgain' => $reading->cycleEnd === null ? null : self::day($reading->cycleEnd),
+            'counted' => self::counted($reading),
         ];
+    }
+
+    /**
+     * @return array<string, string|int|bool>
+     */
+    private static function item(UsageReading $reading, string $itemCode): array
+    {
+        $texts = Texts::forCustomer();
+        $values = [
+            'item' => CatalogueLabels::item($itemCode, $texts),
+            'used' => $reading->used($itemCode),
+            'covered' => $reading->covered($itemCode),
+            'carried' => $reading->carried($itemCode),
+        ];
+        $past = $values['covered'] === 0 ? 0 : $reading->pastPackage($itemCode);
+        $text = match (true) {
+            $values['covered'] === 0 => 'signnet_usage_none_included',
+            $values['carried'] > 0 => 'signnet_usage_used_carried',
+            default => 'signnet_usage_used',
+        };
+
+        return $values + [
+            'text' => $texts->get($text, $values),
+            'past' => $past === 0 ? '' : $texts->get('signnet_usage_over', ['count' => $past]),
+            'isRunningLow' => $reading->isRunningLow($itemCode),
+        ];
+    }
+
+    /**
+     * Since when documents and notarisations are counted, and when that starts again.
+     */
+    private static function counted(UsageReading $reading): string
+    {
+        $texts = Texts::forCustomer();
+        $start = self::day($reading->cycleStart);
+
+        return $reading->cycleEnd === null
+            ? $texts->get('signnet_usage_counted', ['start' => $start])
+            : $texts->get('signnet_usage_counted_until', [
+                'start' => $start,
+                'renewal' => self::day($reading->cycleEnd),
+            ]);
     }
 
     /**

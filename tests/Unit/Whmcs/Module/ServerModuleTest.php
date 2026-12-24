@@ -647,9 +647,9 @@ final class ServerModuleTest extends ModuleTestCase
         $view = signnet_ClientArea($this->params())['templateVariables']['signnet'];
 
         self::assertSame([
-            ['item' => 'Documents', 'quantity' => 500],
-            ['item' => 'Seats', 'quantity' => 20],
-            ['item' => 'Templates', 'quantity' => 25],
+            ['item' => 'Documents', 'quantity' => 500, 'text' => 'Documents: 500'],
+            ['item' => 'Seats', 'quantity' => 20, 'text' => 'Seats: 20'],
+            ['item' => 'Templates', 'quantity' => 25, 'text' => 'Templates: 25'],
         ], $view['allocated'], 'No notarisations means the reseller\'s pool, not a limit of none.');
     }
 
@@ -665,7 +665,7 @@ final class ServerModuleTest extends ModuleTestCase
 
         $view = signnet_ClientArea($this->params())['templateVariables']['signnet'];
 
-        self::assertContains(['item' => 'Notarisations', 'quantity' => 40], $view['allocated']);
+        self::assertContains('Notarisations: 40', array_column($view['allocated'], 'text'));
     }
 
     #[Test]

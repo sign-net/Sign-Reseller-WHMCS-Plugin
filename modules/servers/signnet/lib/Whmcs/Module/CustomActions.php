@@ -32,8 +32,8 @@ use SignNet\Whmcs\Usage\UsageRepository;
  */
 final class CustomActions
 {
-    /** What "Check again" answers within a minute of the last attempt. */
-    public const CHECK_LATER = 'You can check again in a minute.';
+    /** What "Check again" answers within a minute of the last attempt: the key of what the customer is told. */
+    public const CHECK_LATER = 'signnet_dns_check_later';
 
     private const DNS_CHECK_INTERVAL_SECONDS = 60;
 
