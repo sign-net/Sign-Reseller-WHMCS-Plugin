@@ -209,7 +209,7 @@ the portal.
 
 While a new portal waits for its DNS records, WHMCS's cron asks Sign.net about it too, at most once an hour, so
 one whose client has added them is noticed without anyone opening its service. Each run asks about up to five
-portals, the newest first.
+portals, in no fixed order, so each gets its turn.
 
 *Live before; Sign.net cannot confirm its DNS right now* beside the domain means that the portal has been
 live and Sign.net no longer says so. Its DNS may have changed, or Sign.net may only be unable to read its

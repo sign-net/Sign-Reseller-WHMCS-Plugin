@@ -28,14 +28,16 @@ final class AddressCheck
     private const SECONDS_BETWEEN_CHECKS = 3_600;
 
     /**
-     * Newest first, since those are the ones clients are setting up.
+     * In no fixed order, so that each portal gets its turn however many are waiting.
      */
     public function run(): void
     {
         Schema::ensure();
         $links = new ServiceRepository();
         $asked = 0;
-        foreach (array_reverse($links->all()) as $link) {
+        $waiting = $links->all();
+        shuffle($waiting);
+        foreach ($waiting as $link) {
             if ($asked === self::PORTALS_A_RUN) {
                 return;
             }
