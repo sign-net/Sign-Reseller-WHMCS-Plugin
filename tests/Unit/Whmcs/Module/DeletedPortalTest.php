@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SignNet\Tests\Unit\Whmcs\Module;
 
 use PHPUnit\Framework\Attributes\Test;
+use SignNet\ResellerApi\Exception\TransportException;
 use SignNet\Tests\Support\ModuleTestCase;
 use SignNet\Tests\Support\SignNetResponses as R;
 use SignNet\Tests\Support\WhmcsFake;
@@ -52,6 +53,65 @@ final class DeletedPortalTest extends ModuleTestCase
         $link = $this->link();
         self::assertSame([R::TENANT_ID, ServiceLink::STATE_ACTIVE], [$link->tenantId, $link->state]);
         self::assertFalse($link->domainSetup['verified'] ?? null, 'Nothing is kept of the old portal\'s domain.');
+    }
+
+    #[Test]
+    public function anAddressTheOldPortalKeptCanBeChangedForAFreeOne(): void
+    {
+        $this->saveDeletedPortal();
+        $this->queueToken();
+        $this->transport->queueData(R::quota());
+        $this->transport->queueData(R::package());
+        $this->transport->queueError(400, 'host_taken');
+        $this->transport->queueData(R::quota());
+        $this->transport->queueData(R::package());
+        $this->transport->queueData(R::provisioned(R::assigned()));
+
+        $refused = signnet_CreateAccount($this->params());
+        $created = signnet_CreateAccount($this->params(['customfields' => ['Portal address' => 'new.acme.test']]));
+
+        self::assertStringStartsWith('sign.acme.test is already in use on Sign.net', $refused);
+        self::assertSame('success', $created);
+        self::assertSame([R::TENANT_ID, 'new.acme.test'], [$this->link()->tenantId, $this->link()->hostname]);
+        self::assertNotContains('GET ' . R::LABELS . '/' . self::OLD_TENANT . '/package', $this->calls());
+    }
+
+    #[Test]
+    public function theNewPortalIsFoundWhenTheAnswerToItsCallIsLost(): void
+    {
+        $this->saveDeletedPortal();
+        $this->queueToken();
+        $this->transport->queueData(R::quota());
+        $this->transport->queueData(R::package());
+        $this->transport->queue(new TransportException('Operation timed out', true));
+        $this->transport->queueData(R::labels());
+        $this->transport->queueData(R::labels([R::TENANT_ID => 'sign.acme.test']));
+        $this->transport->queueData(R::labelCreatedAt(time()));
+        $this->transport->queueData(R::assignment('pkg-1'));
+
+        $lost = signnet_CreateAccount($this->params());
+
+        self::assertStringStartsWith('Sign.net did not confirm that the portal was created.', $lost);
+        self::assertSame('success', signnet_CreateAccount($this->params()));
+        self::assertSame(R::TENANT_ID, $this->link()->tenantId);
+        self::assertCount(1, $this->requestsTo(R::PROVISION_CALL), 'No second portal.');
+    }
+
+    #[Test]
+    public function aCallSignNetRefusedForNowIsMadeAgainByTheNextCreate(): void
+    {
+        $this->saveDeletedPortal();
+        $this->queueToken();
+        $this->transport->queueData(R::quota());
+        $this->transport->queueData(R::package());
+        $this->transport->queueError(429, 'too_many_requests');
+        $this->transport->queueData(R::quota());
+        $this->transport->queueData(R::package());
+        $this->transport->queueData(R::provisioned(R::assigned()));
+
+        self::assertStringStartsWith('Sign.net is rate limiting', signnet_CreateAccount($this->params()));
+        self::assertSame('success', signnet_CreateAccount($this->params()));
+        self::assertSame(R::TENANT_ID, $this->link()->tenantId);
     }
 
     #[Test]
