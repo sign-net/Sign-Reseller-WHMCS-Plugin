@@ -34,8 +34,8 @@ final class EmailTemplateInstaller
         {/if}
         <p>{$signnet_owner_email}, the portal's owner, is sent a separate email with a link to set a password: look
         for one from {$signnet_portal_name}. The link opens once the DNS records are in place, and works for
-        24 hours after it was sent. If it has expired, or stops working, open the portal and choose "Forgot
-        your password?", or contact us.</p>
+        24 hours after it was sent. If it has expired, or stops working, open the portal's sign-in page and
+        ask for a new password there, or contact us.</p>
         <p>{$signature}</p>
         HTML;
 

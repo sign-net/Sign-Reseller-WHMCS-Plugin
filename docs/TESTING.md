@@ -600,8 +600,8 @@ Check the test client's mailbox, or the client's Emails tab in WHMCS.
   - that the portal does not open yet, and opens once its DNS records are in place;
   - the DNS record to create, the same as the service page lists (C3);
   - that the owner is sent a separate email with a link to set a password, which opens once the DNS records are in
-    place and works for 24 hours, and what to do once it has expired: open the portal and choose “Forgot
-    your password?”.
+    place and works for 24 hours, and what to do once it has expired: ask for a new password on the portal's
+    sign-in page.
 - [ ] It does not name Sign.net.
 - [ ] Sign.net's own email with the set-password link has arrived too, from the portal's name.
 
