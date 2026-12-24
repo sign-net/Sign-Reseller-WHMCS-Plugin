@@ -24,6 +24,7 @@ final class SignNetResponses
     public const TOKEN_CALL = 'POST ' . self::TOKEN_PATH;
     public const DASHBOARD_CALL = 'GET /console/dashboard';
     public const QUOTA_CALL = 'GET ' . self::API . '/billing/quota';
+    public const POINTS_CALL = 'GET ' . self::API . '/billing/points';
     public const UTILISATION_CALL = 'GET ' . self::API . '/billing/utilisation?page=1&pageSize=100';
     public const PACKAGES_CALL = 'POST ' . self::API . '/billing/packages/search';
     public const CREATE_PACKAGE_CALL = 'POST ' . self::API . '/billing/packages';
