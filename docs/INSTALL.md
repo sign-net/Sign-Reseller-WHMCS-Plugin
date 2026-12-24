@@ -394,12 +394,12 @@ Otherwise change the service's portal address first.
 - **"Not deleted: …"**, though the client asked to cancel: only a request made on or after the
   service's registration date counts, because WHMCS may still hold one made for a deleted service
   with the same id. Correct the registration date, then run **Terminate**.
-- **"The API key lacks a scope"**: create a key with all three scopes and paste it into the server's
-  Password field.
+- **"The Sign.net API key lacks a scope this needs…"**: create a key with all three scopes and paste it into the
+  server's Password field.
 - **"The Sign.net API key may only be used from certain addresses…"**: the key is limited to a list of
-  addresses, and Sign.net saw your WHMCS server call from another. Add that address to the key's list,
-  or use a key without one. A hosting provider may send your server's calls from an address other than
-  your website's; they can tell you which.
+  addresses, and Sign.net saw your WHMCS server call from another. Use a key without that limit or, if your
+  Sign.net console shows the key's allowed addresses, add the one your WHMCS server connects from. A hosting
+  provider may send your server's calls from an address other than your website's; they can tell you which.
 - **Token minting is paused**: Sign.net refused the key, so the plugin waits five minutes before asking
   about that key at that address again. Correct the key or the hostname and run **Test Connection**,
   which tries a corrected one straight away. A key refused because of your server's address is paused for
