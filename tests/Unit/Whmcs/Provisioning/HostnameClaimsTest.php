@@ -39,8 +39,8 @@ final class HostnameClaimsTest extends DatabaseTestCase
         yield 'an earlier order whose service id WHMCS gave again' => [
             ['orderId' => self::ORDER_ID - 1], 'Pending', false, false,
         ];
-        yield 'a call that may have made a portal' => [
-            ['attemptState' => ServiceLink::ATTEMPT_UNKNOWN, 'attemptAt' => 1_900_000_000], 'Cancelled', true, true,
+        yield 'a call that may have made a portal, however long ago' => [
+            ['attemptState' => ServiceLink::ATTEMPT_UNKNOWN, 'attemptAt' => 1_700_000_000], 'Cancelled', true, true,
         ];
         yield 'a deleted service\'s call that may still be running' => [
             ['attemptState' => ServiceLink::ATTEMPT_UNKNOWN, 'attemptAt' => time()], null, true, true,

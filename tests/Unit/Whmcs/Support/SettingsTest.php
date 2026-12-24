@@ -63,6 +63,17 @@ final class SettingsTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function onlyAWebAddressCanBeAPortalsUrl(): void
+    {
+        WhmcsSchema::setAddonSettings([
+            'support_url' => 'javascript://help.reseller.test/',
+            'website_url' => 'ftp://reseller.test/',
+        ]);
+
+        self::assertSame(['support_url', 'website_url'], Settings::load()->invalidSettings());
+    }
+
+    #[Test]
     public function itReadsTheDefaultServerAndTheLowAllowanceThreshold(): void
     {
         self::assertNull(Settings::load()->defaultServerId());

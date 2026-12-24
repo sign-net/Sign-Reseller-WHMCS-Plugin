@@ -127,7 +127,22 @@ final class ProvisionServiceTest extends ModuleTestCase
     #[Test]
     public function anApprovalLeftOverFromAnEarlierRunDoesNotConfirmALaterOne(): void
     {
-        $this->links->save(new ServiceLink(self::SERVICE_ID, $this->serverId, approvedAt: time() - 3600));
+        $this->saveApprovedOrder(['seats' => 6]);
+        $this->links->save($this->link()->with(['approvedAt' => time() - 3600]));
+        $this->queueToken();
+        $this->transport->queueData(R::quota(['seats' => 4]));
+        $this->transport->queueData(R::package('pkg-1', ['seats' => 10]));
+
+        $result = $this->service()->create($this->params());
+
+        self::assertStringStartsWith(ProvisionService::HELD_PREFIX, $result);
+        self::assertNotContains(R::PROVISION_CALL, $this->calls());
+    }
+
+    #[Test]
+    public function approvingAnOrderThatWasNotHeldCoversNothing(): void
+    {
+        $this->links->save(new ServiceLink(self::SERVICE_ID, $this->serverId, approvedAt: time()));
         $this->queueToken();
         $this->transport->queueData(R::quota(['seats' => 4]));
         $this->transport->queueData(R::package('pkg-1', ['seats' => 10]));
@@ -461,6 +476,30 @@ final class ProvisionServiceTest extends ModuleTestCase
         self::assertFalse($link->isLinked());
         self::assertSame(ServiceLink::ATTEMPT_FAILED, $link->attemptState);
         self::assertNotContains('GET ' . self::PACKAGE_OF_TENANT, $this->calls(), 'The portal is left as it is.');
+    }
+
+    #[Test]
+    public function aPortalMadeSinceAnEarlierFailedAttemptIsNotAdoptedAfterAnUnreadableAnswer(): void
+    {
+        $this->links->save(new ServiceLink(
+            self::SERVICE_ID,
+            $this->serverId,
+            hostname: 'sign.acme.test',
+            ownerEmail: 'ada@acme.test',
+            attemptState: ServiceLink::ATTEMPT_FAILED,
+            attemptAt: time() - 7200,
+        ));
+        $this->queueToken();
+        $this->transport->queueData(R::quota());
+        $this->transport->queueData(R::package());
+        $this->transport->queue(self::gatewayPage());
+        $this->transport->queueData(R::labels([R::TENANT_ID => 'sign.acme.test']));
+        $this->transport->queueData(R::labelCreatedAt(time() - 3600, 'ada@acme.test'));
+
+        $result = $this->service()->create($this->params());
+
+        self::assertStringStartsWith('sign.acme.test is already in use on Sign.net', $result);
+        self::assertFalse($this->link()->isLinked());
     }
 
     #[Test]
@@ -1060,6 +1099,23 @@ final class ProvisionServiceTest extends ModuleTestCase
 
         self::assertStringContainsString('sign.acme.test is already in use on Sign.net', $result);
         self::assertNotContains('GET ' . R::LABELS, $this->calls(), 'No evidence, so no adoption.');
+        self::assertSame(ServiceLink::ATTEMPT_FAILED, $this->link()->attemptState);
+    }
+
+    #[Test]
+    public function anAddressTakenSinceALostAnswerIsReportedAndLeavesNothingInDoubt(): void
+    {
+        $this->saveUnansweredAttempt(time() - 3600);
+        $this->queueToken();
+        $this->transport->queueData(R::labels());
+        $this->transport->queueData(R::quota());
+        $this->transport->queueData(R::package());
+        $this->transport->queueError(400, 'host_taken');
+        $this->transport->queueData(R::labels());
+
+        $result = $this->service()->create($this->params());
+
+        self::assertStringStartsWith('sign.acme.test is already in use on Sign.net', $result);
         self::assertSame(ServiceLink::ATTEMPT_FAILED, $this->link()->attemptState);
     }
 

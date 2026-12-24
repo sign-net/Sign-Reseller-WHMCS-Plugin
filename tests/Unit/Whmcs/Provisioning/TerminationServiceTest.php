@@ -39,6 +39,15 @@ final class TerminationServiceTest extends ModuleTestCase
     }
 
     #[Test]
+    public function aServiceThatNeverHadAPortalHasNothingToDelete(): void
+    {
+        Capsule::table(Schema::SERVICES)->delete();
+
+        self::assertSame('success', $this->service()->terminate($this->params()));
+        self::assertSame([], $this->calls());
+    }
+
+    #[Test]
     public function aPortalIsDeletedOnlyAfterACancellationRequest(): void
     {
         $refused = $this->service()->terminate($this->params());

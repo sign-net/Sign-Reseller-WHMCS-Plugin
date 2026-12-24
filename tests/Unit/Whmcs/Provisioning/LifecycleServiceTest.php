@@ -164,6 +164,55 @@ final class LifecycleServiceTest extends ModuleTestCase
         self::assertNotNull($this->link()->suspendedOutsideAt);
     }
 
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function suspensionsMadeMinutesBeforeWhmcssCall(): iterable
+    {
+        yield 'the console\'s, for another reason' => [self::suspendedSince(time() - 60, 'Abuse')];
+        yield 'Sign.net\'s own' => [
+            ['suspendedBy' => 'Platform'] + self::suspendedSince(time() - 60, 'Overdue on Payment'),
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $answer
+     */
+    #[Test]
+    #[DataProvider('suspensionsMadeMinutesBeforeWhmcssCall')]
+    public function aSuspensionMadeMinutesBeforeTheCallIsNotWhmcss(array $answer): void
+    {
+        $this->queueToken();
+        $this->transport->queueData($answer);
+
+        $this->service()->suspend($this->params(['suspendreason' => 'Overdue on Payment']));
+
+        self::assertNotNull($this->link()->suspendedOutsideAt);
+    }
+
+    #[Test]
+    public function aSuspendSignNetFailedToAnswerMayHaveSuspendedThePortal(): void
+    {
+        $this->queueToken();
+        $this->transport->queueError(502, 'bad_gateway');
+
+        $this->service()->suspend($this->params(['suspendreason' => 'Overdue on Payment']));
+
+        self::assertNotNull($this->link()->suspendAttemptAt);
+    }
+
+    #[Test]
+    public function aSuspendThatWasNeverSentLeavesNoCallToRemember(): void
+    {
+        $this->queueToken();
+        $unsent = new TransportException('Could not resolve host', false);
+        $this->transport->queue($unsent, $unsent, $unsent);
+
+        $this->service()->suspend($this->params(['suspendreason' => 'Overdue on Payment']));
+
+        self::assertNull($this->link()->suspendAttemptAt);
+    }
+
     #[Test]
     public function aSuspendWhoseAnswerIsLostRemembersWhenItWasSent(): void
     {
@@ -223,6 +272,18 @@ final class LifecycleServiceTest extends ModuleTestCase
             $link->suspendAttemptAt,
         ]);
         self::assertCount(1, $this->requestsTo('POST ' . R::LABEL . '/unsuspend'), 'WHMCS lifts its own suspension.');
+    }
+
+    #[Test]
+    public function aSuspensionWithoutAReasonIsNotWhmcssOnAPortalWhmcsNeverSuspended(): void
+    {
+        $this->queueToken();
+        $this->transport->queueData(self::portalSuspendedSince(time() - 3600, ''));
+
+        $result = $this->service()->unsuspend($this->params(), false);
+
+        self::assertStringStartsWith('Not unsuspended: the portal was suspended outside WHMCS', $result);
+        self::assertNotNull($this->link()->suspendedOutsideAt);
     }
 
     #[Test]
@@ -549,6 +610,7 @@ final class LifecycleServiceTest extends ModuleTestCase
         $this->links->save($this->link()->with(['tenantId' => null, 'state' => ServiceLink::STATE_UNLINKED]));
 
         self::assertSame('success', $this->service()->suspend($this->params()));
+        self::assertSame('success', $this->service()->unsuspend($this->params(), false));
         self::assertSame([], $this->calls());
     }
 

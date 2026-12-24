@@ -958,6 +958,24 @@ final class ServerModuleTest extends ModuleTestCase
     }
 
     #[Test]
+    public function approvingAPendingServicesChangeRunsCreateToo(): void
+    {
+        $this->insertService();
+        $this->linkPortal();
+        WhmcsFake::$apiHandlers['ModuleCreate'] = static fn (array $values): array => [
+            'result' => 'error',
+            'message' => 'Held: this goes past your Sign.net allowance.',
+        ];
+
+        self::assertSame(
+            'Held: this goes past your Sign.net allowance.',
+            signnet_approveOverAllowance($this->params()),
+            'WHMCS activates the service only when its own Create succeeds, and says why it did not.',
+        );
+        self::assertCount(1, WhmcsFake::$apiCalls);
+    }
+
+    #[Test]
     public function approvingAHeldOrderRunsCreateThroughWhmcs(): void
     {
         $this->insertService();

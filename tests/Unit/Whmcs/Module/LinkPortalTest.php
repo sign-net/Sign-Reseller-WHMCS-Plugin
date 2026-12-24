@@ -46,6 +46,19 @@ final class LinkPortalTest extends ModuleTestCase
     }
 
     #[Test]
+    public function aServiceThatManagesAPortalIsUnlinkedFromItFirst(): void
+    {
+        $this->linkPortal();
+
+        self::assertSame(
+            'This service already manages a portal. Unlink it first.',
+            signnet_linkPortal($this->params(['username' => self::OTHER_TENANT])),
+        );
+        self::assertSame([], $this->calls());
+        self::assertSame(R::TENANT_ID, $this->links->find(self::SERVICE_ID)?->tenantId);
+    }
+
+    #[Test]
     public function thePagesAndTheEmailShowThePortalsOwnNameOwnerAndDns(): void
     {
         $this->transport->queueData(R::labels([R::TENANT_ID => 'sign.acme.test']));

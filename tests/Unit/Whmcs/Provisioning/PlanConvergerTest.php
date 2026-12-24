@@ -296,6 +296,20 @@ final class PlanConvergerTest extends ModuleTestCase
     }
 
     #[Test]
+    public function aSwapStopsWaitingForARateLimitThatKeepsComingBack(): void
+    {
+        $portal = self::portalWithAddons([]);
+        $refusals = 5;
+        $portal->intercept = static function (string $call, \Closure $answer) use (&$refusals): Response {
+            return $call === self::ASSIGN && $refusals-- > 0 ? self::limited(9) : $answer();
+        };
+
+        $this->failure($portal, new DesiredPlan('LARGE'));
+
+        self::assertSame([10_000, 10_000], $this->sleeper->sleeps());
+    }
+
+    #[Test]
     public function aRateLimitThatLastsLongerIsReportedOnceTheOldPackageCouldNotComeBack(): void
     {
         $portal = self::portalWithAddons([]);
@@ -337,6 +351,17 @@ final class PlanConvergerTest extends ModuleTestCase
         self::assertTrue($this->converge($portal, new DesiredPlan('LARGE', ['SEATS5' => 1]))->isDone);
         self::assertSame(['LARGE', ['SEATS5' => 1]], $portal->plan());
         self::assertSame([self::UNASSIGN, self::ASSIGN, self::ATTACH], $portal->changes(), 'Nothing is done twice.');
+    }
+
+    #[Test]
+    public function aChangeGoesOnAfterTheAnswerThatAnAddonIsAttachedWasLost(): void
+    {
+        $portal = self::portalWithAddons([]);
+        $portal->intercept = self::losingTheAnswerTo(self::ATTACH);
+
+        self::assertTrue($this->converge($portal, new DesiredPlan('SMALL', ['SEATS5' => 1, 'DOCS50' => 1]))->isDone);
+        self::assertSame(['SMALL', ['DOCS50' => 1, 'SEATS5' => 1]], $portal->plan());
+        self::assertSame([self::ATTACH, self::ATTACH], $portal->changes(), 'Nothing is done twice.');
     }
 
     #[Test]
