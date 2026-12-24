@@ -1087,6 +1087,20 @@ secret).
   allowance.
 - [ ] In step 6, both succeed.
 
+**I5 · normal · The server module's folder is missing**
+
+1. Move the folder `modules/servers/signnet/` out of WHMCS.
+2. Open the shop's home page and the admin area's home page.
+3. Open Addons → Sign.net Reseller, then System Settings → Addon Modules.
+4. Put the folder back, and open Addons → Sign.net Reseller again.
+
+- [ ] In step 2, both pages open.
+- [ ] In step 3, the addon's page and its description in Addon Modules both say “Sign.net Reseller cannot run: the
+  folder modules/servers/signnet is missing or incomplete. Upload it again from the plugin's zip file. To remove
+  the plugin instead, deactivate this addon (System Settings > Addon Modules), then delete the folder
+  modules/addons/signnet_reseller.”
+- [ ] After step 4, the addon opens its Dashboard, and the settings from A5 are kept.
+
 ### J. WHMCS 9.0
 
 1. On the WHMCS 9.0 install, do the [In WHMCS](#in-whmcs) setup steps.
@@ -1118,6 +1132,7 @@ fails, the assumption is probably what broke.
 | Moving a service to another client keeps its `tblhosting.orderid` | G9 step 2: the refresh succeeds |
 | WHMCS keeps a service's Registration Date in `tblhosting.regdate` | G10 step 4: the refresh is refused |
 | WHMCS keeps the day of a cancellation request in `tblcancelrequests.date` | G6: the cron deletes p04 the day it was ordered. G11 step 2: it leaves p17 alone |
+| WHMCS keeps an addon's settings while its configuration names none | I5: the settings from A5 are kept |
 
 It also checks what the plugin assumes of Sign.net's reseller console, which it calls with the API key:
 

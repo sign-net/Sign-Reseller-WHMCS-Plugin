@@ -264,6 +264,24 @@ portal from Sign.net, it takes the portal's suspension as WHMCS's only if it car
 WHMCS recorded for suspending the service; otherwise the suspension was made outside WHMCS, and
 WHMCS no longer lifts it on its own.
 
+## Removing the plugin
+
+Removing the plugin deletes nothing in Sign.net. Your customers' portals stay live and you are still
+billed for them, but WHMCS can no longer suspend or delete them. So first run **Terminate** on the
+services whose portals should go, and look after the others in your Sign.net console.
+
+1. Hide the products that use the *Sign.net Private Label* module, so nobody orders one any more.
+2. Back up WHMCS's files and database.
+3. **System Settings → Addon Modules → Sign.net Reseller → Deactivate.** Do this before you delete any
+   file.
+4. Delete both folders, `modules/addons/signnet_reseller/` and `modules/servers/signnet/`.
+5. Revoke the server's API key in your Sign.net console (**API → Keys**), unless something else uses it.
+
+The plugin's tables stay in WHMCS's database: `mod_signnet_services`, which says which portal each
+service has, `mod_signnet_tokens` and `mod_signnet_cache`. So if you install the plugin again, your
+services still have their portals. Your products, the server and the "Sign.net Portal Welcome" email
+template stay too, until you delete them in WHMCS.
+
 ## WHMCS 8.13 and 9.0
 
 The plugin supports both. WHMCS 9.0 needs PHP 8.2 or later; 8.13 runs on PHP 8.1 to 8.3. Its

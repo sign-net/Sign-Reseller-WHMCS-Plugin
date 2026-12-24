@@ -3,7 +3,8 @@
 /**
  * Sign.net Reseller addon: packages, add-ons and the reseller dashboard.
  *
- * WHMCS calls these functions by name; each hands over to a class in SignNet\Whmcs\Admin.
+ * WHMCS calls these functions by name; each hands over to a class in SignNet\Whmcs\Admin. The classes are in
+ * the server module's folder: without it the addon only says so, and can still be deactivated.
  */
 
 declare(strict_types=1);
@@ -12,14 +13,32 @@ if (!defined('WHMCS')) {
     die('This file cannot be accessed directly');
 }
 
-require_once __DIR__ . '/../../servers/signnet/lib/autoload.php';
+const SIGNNET_RESELLER_INCOMPLETE = 'Sign.net Reseller cannot run: the folder modules/servers/signnet is missing or '
+    . 'incomplete. Upload it again from the plugin\'s zip file. To remove the plugin instead, deactivate this addon '
+    . '(System Settings > Addon Modules), then delete the folder modules/addons/signnet_reseller.';
+
+$signnetAutoload = __DIR__ . '/../../servers/signnet/lib/autoload.php';
+if (is_file($signnetAutoload)) {
+    require_once $signnetAutoload;
+}
 
 /**
  * @return array<string, mixed>
  */
 function signnet_reseller_config(): array
 {
-    return \SignNet\Whmcs\Admin\AddonConfig::build();
+    if (class_exists(\SignNet\Whmcs\Admin\AddonConfig::class)) {
+        return \SignNet\Whmcs\Admin\AddonConfig::build();
+    }
+
+    return [
+        'name' => 'Sign.net Reseller',
+        'description' => SIGNNET_RESELLER_INCOMPLETE,
+        // No release has this version, so WHMCS sees a change and runs the upgrade once the folder is back.
+        'version' => '0.0.0',
+        'author' => 'Sign.net',
+        'fields' => [],
+    ];
 }
 
 /**
@@ -27,7 +46,9 @@ function signnet_reseller_config(): array
  */
 function signnet_reseller_activate(): array
 {
-    return \SignNet\Whmcs\Admin\AddonLifecycle::activate();
+    return class_exists(\SignNet\Whmcs\Admin\AddonLifecycle::class)
+        ? \SignNet\Whmcs\Admin\AddonLifecycle::activate()
+        : ['status' => 'error', 'description' => SIGNNET_RESELLER_INCOMPLETE];
 }
 
 /**
@@ -35,7 +56,11 @@ function signnet_reseller_activate(): array
  */
 function signnet_reseller_deactivate(): array
 {
-    return \SignNet\Whmcs\Admin\AddonLifecycle::deactivate();
+    return [
+        'status' => 'success',
+        'description' => 'Sign.net Reseller is deactivated. Its portal links, data and settings are kept, so '
+            . 'activating it again carries on where it left off.',
+    ];
 }
 
 /**
@@ -43,7 +68,9 @@ function signnet_reseller_deactivate(): array
  */
 function signnet_reseller_upgrade(): void
 {
-    \SignNet\Whmcs\Admin\AddonLifecycle::upgrade();
+    if (class_exists(\SignNet\Whmcs\Admin\AddonLifecycle::class)) {
+        \SignNet\Whmcs\Admin\AddonLifecycle::upgrade();
+    }
 }
 
 /**
@@ -51,6 +78,11 @@ function signnet_reseller_upgrade(): void
  */
 function signnet_reseller_output(array $vars): void
 {
+    if (!class_exists(\SignNet\Whmcs\Admin\AdminRouter::class)) {
+        echo '<div class="alert alert-danger">' . htmlspecialchars(SIGNNET_RESELLER_INCOMPLETE) . '</div>';
+
+        return;
+    }
     echo (new \SignNet\Whmcs\Admin\AdminRouter())->render(
         $vars,
         $_GET,
