@@ -102,7 +102,7 @@ Notable changes to the plugin, newest first. The format follows
   asking about a portal again: a minute, or as long as Sign.net asks, up to an hour. **Refresh from Sign.net**
   and the other commands still ask at once.
 - The page that opens after a command on a service shows what the command just read instead of asking Sign.net
-  again, unless the command changed the portal.
+  again, unless the command may have changed the portal.
 - More of Sign.net's refusals are explained in words that say what to do next. For any other, the message adds
   Sign.net's own sentence, which for an invalid request names the field at fault.
 - The module writes a portal's tenant id and address to its WHMCS service only when they are in the form

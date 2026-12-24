@@ -53,6 +53,17 @@ final class ServerModule
      */
     private const RUN_ALONE = ['allowDeletion', 'linkPortal', 'unlinkPortal'];
 
+    /** The commands after which what was read of the portal before is out of date. */
+    private const CHANGE_THE_PORTAL = [
+        'CreateAccount',
+        'ChangePackage',
+        'SuspendAccount',
+        'UnsuspendAccount',
+        'TerminateAccount',
+        'applyPlan',
+        'approveOverAllowance',
+    ];
+
     /**
      * @return array<string, mixed>
      */
@@ -184,7 +195,7 @@ final class ServerModule
                 throw $exception;
             }
 
-            return self::changed($params, $provisioning->create($params));
+            return $provisioning->create($params);
         });
     }
 
@@ -196,7 +207,7 @@ final class ServerModule
         return self::run(
             $params,
             'ChangePackage',
-            static fn (): string => self::changed($params, self::provisioning($params)->applyPlan($params)),
+            static fn (): string => self::provisioning($params)->applyPlan($params),
         );
     }
 
@@ -208,7 +219,7 @@ final class ServerModule
         return self::runAlone(
             $params,
             'SuspendAccount',
-            static fn (): string => self::changed($params, self::lifecycle($params)->suspend($params)),
+            static fn (): string => self::lifecycle($params)->suspend($params),
         );
     }
 
@@ -220,10 +231,8 @@ final class ServerModule
         return self::runAlone(
             $params,
             'UnsuspendAccount',
-            static fn (): string => self::changed(
-                $params,
-                self::lifecycle($params)->unsuspend($params, RequestOrigin::ofThisRequest()->isServicePage()),
-            ),
+            static fn (): string => self::lifecycle($params)
+                ->unsuspend($params, RequestOrigin::ofThisRequest()->isServicePage()),
         );
     }
 
@@ -235,10 +244,10 @@ final class ServerModule
         return self::runAlone(
             $params,
             'TerminateAccount',
-            static fn (): string => self::changed($params, (new TerminationService(
+            static fn (): string => (new TerminationService(
                 static fn (): ResellerClient => ClientFactory::fromParams($params),
                 new ServiceRepository(),
-            ))->terminate($params)),
+            ))->terminate($params),
         );
     }
 
@@ -267,8 +276,8 @@ final class ServerModule
         $portal = static fn (): CustomActions => self::customActions($params, Patience::Command);
         $links = new LinkActions(new ServiceRepository());
         $work = static fn (): string => match ($action) {
-            'applyPlan' => self::changed($params, self::provisioning($params)->applyPlan($params)),
-            'approveOverAllowance' => self::changed($params, self::approveOverAllowance($params)),
+            'applyPlan' => self::provisioning($params)->applyPlan($params),
+            'approveOverAllowance' => self::approveOverAllowance($params),
             'refresh' => $portal()->refresh($params),
             'retryDomainAttach' => $portal()->retryDomainAttach($params),
             'resendOwnerInvite' => $portal()->resendOwnerInvite($params),
@@ -430,7 +439,7 @@ final class ServerModule
         }
         try {
             Schema::ensure();
-            $result = $work();
+            $result = in_array($action, self::CHANGE_THE_PORTAL, true) ? self::changing($params, $work) : $work();
         } catch (PlanException | InvalidOrderException | OrphanedLinkException | ServiceBusyException $exception) {
             $result = $exception->getMessage();
         } catch (PrivateLabelGoneException $exception) {
@@ -468,21 +477,22 @@ final class ServerModule
     }
 
     /**
-     * Passes on the answer of a command that changes the portal. Once it succeeds, what was read of the portal
-     * before is out of date, so the next page reads it again.
+     * Runs a command that changes the portal. Even one that fails may have made part of its change, so what was
+     * read of the portal before is out of date either way, and the next page reads it again.
      *
      * @param array<string, mixed> $params
+     * @param \Closure(): string $work
      */
-    private static function changed(array $params, string $result): string
+    private static function changing(array $params, \Closure $work): string
     {
-        $link = $result === ProvisionService::SUCCESS
-            ? (new ServiceRepository())->find((int) $params['serviceid'])
-            : null;
-        if ($link?->tenantId !== null) {
-            PortalCache::ofServer($params)->forget($link->tenantId);
+        try {
+            return $work();
+        } finally {
+            $tenantId = (new ServiceRepository())->find((int) $params['serviceid'])?->tenantId;
+            if ($tenantId !== null) {
+                PortalCache::ofServer($params)->forget($tenantId);
+            }
         }
-
-        return $result;
     }
 
     /**

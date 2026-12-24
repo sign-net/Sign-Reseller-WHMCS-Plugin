@@ -7,6 +7,7 @@ namespace SignNet\Tests\Unit\Whmcs\Module;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use SignNet\ResellerApi\Exception\TransportException;
+use SignNet\ResellerApi\Model\TenantStatus;
 use SignNet\Tests\Support\ModuleTestCase;
 use SignNet\Tests\Support\SignNetResponses as R;
 use SignNet\Tests\Support\WhmcsSchema;
@@ -335,6 +336,52 @@ final class PortalCacheTest extends ModuleTestCase
 
         self::assertFalse($this->clientArea()['loadFailed']);
         self::assertSame([...self::FIRST_CALLS, self::READ, ...$calls, self::READ], $this->calls());
+    }
+
+    /**
+     * A change of plan that breaks off can leave the portal with part of it.
+     */
+    #[Test]
+    public function theNextPageReadsAgainAPortalACommandFailedOn(): void
+    {
+        $this->queueToken();
+        $this->transport->queueData(R::label());
+        $this->clientArea();
+        $this->queueFailedRead(null);
+        $this->transport->queueData(R::label(['assignment' => null]));
+
+        self::assertStringStartsWith('Could not reach Sign.net', signnet_ChangePackage($this->params()));
+
+        self::assertStringContainsString(
+            'The portal holds no package.',
+            signnet_AdminServicesTabFields($this->params())['Package'],
+        );
+        $planCheck = 'GET ' . R::LABEL . '/package';
+        self::assertSame(
+            [...self::FIRST_CALLS, self::READ, $planCheck, $planCheck, $planCheck, self::READ],
+            $this->calls(),
+        );
+    }
+
+    #[Test]
+    public function theNextPageReadsAgainAPortalACommandWasRefusedFor(): void
+    {
+        $suspendedBy = static fn (string $whom): array => R::label(['suspendedBy' => $whom]);
+        $this->queueToken();
+        $this->transport->queueData($suspendedBy(TenantStatus::SUSPENDED_BY_RESELLER));
+        $this->clientArea();
+        $this->transport->queueData($suspendedBy(TenantStatus::SUSPENDED_BY_PLATFORM));
+        $this->transport->queueData($suspendedBy(TenantStatus::SUSPENDED_BY_PLATFORM));
+
+        self::assertStringContainsString(
+            'Only Sign.net can lift this suspension',
+            signnet_UnsuspendAccount($this->params()),
+        );
+
+        self::assertStringContainsString(
+            'only Sign.net can lift it',
+            signnet_AdminServicesTabFields($this->params())['Portal status'],
+        );
     }
 
     #[Test]
