@@ -29,8 +29,11 @@ final class PackageRefusals
             . 'ones count too.',
         ErrorCode::ADDON_IN_USE => 'This add-on has been attached to a portal, so what it grants can no longer '
             . 'change. Its price still can.',
-        ErrorCode::PACKAGE_NOT_FOUND => 'The Sign.net package set on this product no longer exists.',
-        ErrorCode::ADDON_NOT_FOUND => 'An add-on this product sells no longer exists in Sign.net.',
+        // Sign.net never deletes a package or an add-on, so one it cannot find is another account's.
+        ErrorCode::PACKAGE_NOT_FOUND => 'The Sign.net package is not in the reseller account the server\'s API key '
+            . 'belongs to. If a product is set to it, choose another in the product\'s Module Settings.',
+        ErrorCode::ADDON_NOT_FOUND => 'The Sign.net add-on is not in the reseller account the server\'s API key '
+            . 'belongs to.',
         ErrorCode::PACKAGE_INACTIVE => 'The Sign.net package set on this product is archived.',
         ErrorCode::ADDON_INACTIVE => 'An add-on this product sells is archived in Sign.net.',
         ErrorCode::NO_SUBSCRIPTION => 'Sign.net has not put your reseller account on a plan, so no package can be '

@@ -750,7 +750,7 @@ D3 and D4 need Sign.net to act on staging while you test, so arrange a time with
   - “Portal status” reads “Suspended”, with “by Sign.net since <date>, and only Sign.net can lift it. Reason:
     QA platform test”;
   - “Needs attention” says “WHMCS shows this service Active, but the portal is suspended.”;
-  - the addon's Dashboard lists “Suspended in Sign.net, Active in WHMCS”.
+  - the addon's Dashboard lists “Suspended in Sign.net, Active in WHMCS”, and says that “Its users cannot sign in”.
 - [ ] In step 3, Suspend succeeds, the activity log says the portal “was already suspended outside WHMCS”, and the
   console still says “Suspended by sign.net”: your suspension never takes over Sign.net's.
 - [ ] Unsuspend is refused: “Suspended by Sign.net: QA platform test. Only Sign.net can lift this suspension;

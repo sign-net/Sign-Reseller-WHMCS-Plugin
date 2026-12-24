@@ -429,6 +429,19 @@ final class PlanConvergerTest extends ModuleTestCase
     }
 
     #[Test]
+    public function anAddonOfAnotherResellerAccountIsNamedAndNothingIsTouched(): void
+    {
+        $portal = self::portalWithAddons([]);
+
+        self::assertSame(
+            'The product sells add-on SMS100, which is not in the reseller account the server\'s API key belongs to. '
+            . 'Check its "addon_SMS100" configurable option.',
+            $this->failure($portal, new DesiredPlan('LARGE', ['SMS100' => 1])),
+        );
+        self::assertSame([], $portal->changes());
+    }
+
+    #[Test]
     public function aNewPortalGetsTheLastOfTheAllowanceThoughItsOwnerHasASeatAlready(): void
     {
         $portal = new FakeAllowance(['documents' => 200, 'seats' => 15], [], self::PACKAGES, self::ADDONS, null);

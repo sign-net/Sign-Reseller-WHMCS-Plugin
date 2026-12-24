@@ -193,6 +193,10 @@ final class DashboardPageTest extends AdminPageTestCase
 
         self::assertStringContainsString('<a href="clientsservices.php?userid=7&amp;id=101">#101</a>', $html);
         self::assertStringContainsString('Suspended in Sign.net, Active in WHMCS', $html);
+        self::assertStringContainsString(
+            'Unless that was Sign.net, run Unsuspend there to open it again.',
+            $html,
+        );
     }
 
     #[Test]

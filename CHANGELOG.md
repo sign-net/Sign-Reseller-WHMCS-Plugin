@@ -261,6 +261,7 @@ Notable changes to the plugin, newest first. The format follows
   rather than the last error of a service whose page is gone.
 - The dashboard stops listing "Portal address not attached yet" once the service page or the client area has seen
   the address attached.
+- For a portal suspended outside WHMCS, the dashboard says that its users cannot sign in and how to open it again.
 - The dashboard no longer says *Nothing needs your attention.* in green when a server's portals could not be read
   from Sign.net.
 - When the server chosen in the addon's settings is disabled or deleted, the *Sign.net package* list of a product
@@ -287,6 +288,8 @@ Notable changes to the plugin, newest first. The format follows
   answer cannot be read, the message says to check your Sign.net console before trying again.
 - An action on a portal that is no longer live says it may have been deleted in the Sign.net console, and a refused
   add-on quantity names both limits.
+- When a product's package or add-on belongs to another reseller account than the server's API key does, the message
+  says so. It said that the package no longer existed, though Sign.net never deletes one.
 - A database error shown to an administrator, or written to the module log, no longer repeats the failed statement,
   which could hold a client's name and email address.
 - Two people opening the same portal's page at the same moment no longer makes one of them read that the portal is

@@ -42,7 +42,8 @@ final class StatusProblems
             ),
             $case->status === 'Active' && $portal->isSuspended() => $case->item(
                 'Suspended in Sign.net, Active in WHMCS',
-                ['The portal was suspended outside WHMCS, possibly by Sign.net.'],
+                ['Its users cannot sign in. The service\'s page shows who suspended it and why. Unless that was '
+                    . 'Sign.net, run Unsuspend there to open it again.'],
             ),
             $case->status === 'Suspended' && !$portal->isSuspended() => $case->item(
                 'Suspended in WHMCS, active in Sign.net',

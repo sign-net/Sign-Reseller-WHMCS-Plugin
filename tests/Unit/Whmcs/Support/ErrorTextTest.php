@@ -68,6 +68,11 @@ final class ErrorTextTest extends TestCase
             new PrivateLabelGoneException('x', 404, 'account_gone'),
             'That portal was deleted in Sign.net.',
         ];
+        yield 'a package of another reseller account' => [
+            new NotFoundException('x', 400, 'package_not_found'),
+            'The Sign.net package is not in the reseller account the server\'s API key belongs to. If a product is set '
+                . 'to it, choose another in the product\'s Module Settings.',
+        ];
         yield 'console session only' => [
             new ForbiddenException('x', 403, 'session_required'),
             'Sign.net accepts this only from someone signed in to its reseller console, not from an API key.',
