@@ -22,8 +22,8 @@ use SignNet\Whmcs\Support\ErrorText;
 
 final class ErrorTextTest extends TestCase
 {
-    private const ALLOW_ADDRESS = 'Use a key without that limit or, if your Sign.net console shows the key\'s allowed '
-        . 'addresses, add the one this server connects from.';
+    private const ALLOW_ADDRESS = 'Use a key without that limit, or add the address this server connects from to the '
+        . 'key\'s allowed addresses.';
 
     /**
      * @return iterable<string, array{ApiException, string}>

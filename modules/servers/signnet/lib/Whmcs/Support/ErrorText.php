@@ -134,8 +134,8 @@ final class ErrorText
             ? $error->getMessage()
             : 'The Sign.net API key may only be used from certain addresses, and this WHMCS server\'s is not one of '
                 . 'them.')
-            . ' Use a key without that limit or, if your Sign.net console shows the key\'s allowed addresses, add the '
-            . 'one this server connects from.';
+            . ' Use a key without that limit, or add the address this server connects from to the key\'s allowed '
+            . 'addresses.';
     }
 
     private static function rateLimited(RateLimitedException $error): string
