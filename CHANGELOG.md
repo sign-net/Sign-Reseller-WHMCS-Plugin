@@ -10,6 +10,8 @@ Notable changes to the plugin, newest first. The format follows
 
 - The dashboard lists a live portal whose WHMCS service is Cancelled, Terminated or Fraud, and the
   service page now flags one on a Fraud service too.
+- When an order or a change of plan is confirmed past your allowance, by your approval or because the
+  product confirms automatically, the activity log says by how much.
 
 ### Changed
 
@@ -23,10 +25,10 @@ Notable changes to the plugin, newest first. The format follows
   before it got a portal.
 - **Create** on a service whose portal was deleted gives it a new portal, and **Link existing portal**
   can link it to another.
-- A change of package that would go past your allowance is held before the portal's package ends, so the
-  portal keeps its package, its add-ons and the credit it carries.
-- The check of an order against your allowance skips an item your Sign.net plan does not have, as
-  Sign.net does.
+- A change of package or add-ons is checked as a whole before anything changes. One that would go past
+  your allowance is held, and the portal keeps its package, its add-ons and the credit it carries.
+- An order that cannot be sold, because its package or an add-on is archived or your reseller account is
+  on no plan, now stops before the portal is made on products that confirm automatically too.
 - A configurable option's maximum quantity must now be 1 or more, because WHMCS reads 0 as no
   limit. To stop selling an add-on, untick every product it is offered on.
 - An add-on whose code holds anything but the letters A to Z, digits, hyphens and underscores can no
@@ -50,6 +52,16 @@ Notable changes to the plugin, newest first. The format follows
   one of them. The plugin waits five minutes before asking again, so it no longer uses up the limit on
   token requests and hides the reason.
 - An order past Sign.net's limit on live portals says so, instead of showing a code.
+- An order or a change of plan that fits your allowance exactly is no longer held. What a portal's people
+  already use was counted against it twice, so your last seats could not be sold, and neither could a swap
+  for a package of the same size.
+- When Sign.net limits how often packages can be assigned, a change of plan waits up to a minute and goes
+  on, instead of leaving the portal without its package.
+- When Sign.net's answer to part of a change of plan is lost, the plugin reads what the portal holds and
+  finishes the change.
+- When Sign.net refuses an add-on's new quantity, the portal gets back the quantity it had. The message
+  about any change that fails says how the portal was left, including when the package put back gives
+  other quantities than before.
 - With several Sign.net servers, the dashboard compares each portal with its own server's list. It used
   to list every portal of the other servers as missing.
 - A portal Sign.net has moved to another reseller account is no longer reported as deleted.

@@ -54,8 +54,7 @@ final class Quota
     }
 
     /**
-     * @return QuotaItem|null Null when the reseller's plan does not list the item, which Sign.net then never
-     *     holds an allocation to.
+     * Sign.net lists every item, one the plan has none of with 0 included, so a missing one has nothing left.
      */
     public function item(string $itemCode): ?QuotaItem
     {

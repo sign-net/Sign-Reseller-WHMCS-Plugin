@@ -67,7 +67,10 @@ final class PlanDiffTest extends TestCase
         self::assertTrue($diff->unassign);
         self::assertTrue($diff->assign);
         self::assertCount(2, $diff->warnings);
-        self::assertStringContainsString('Add-on EXTRA (x1) was attached in Sign.net', $diff->warnings[1]);
+        self::assertSame(
+            'Add-on EXTRA (x1) is not offered on the new product, so it ends with the old package.',
+            $diff->warnings[1],
+        );
     }
 
     /**

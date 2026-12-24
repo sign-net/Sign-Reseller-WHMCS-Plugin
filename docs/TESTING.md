@@ -58,7 +58,7 @@ Use these values, so the messages you see match this guide.
 |---|---|
 | Your own packages | `QA1-START` “QA Starter”: Monthly, base price 19.00, Documents 100, Seats 5, Templates 3.<br>`QA1-PRO` “QA Pro”: Monthly, base price 49.00, Documents 500, Seats 20, Templates 10, Notarisations 20. |
 | Add-ons | `QA1-SEATS` “5 extra seats”: Monthly, 5.00 per unit, grants Seats 5.<br>`QA1-TAGS`, named `<i>QA</i> & "tags" &amp;`: Monthly, 1.00 per unit, grants Seats 1 (B10).<br>`QA1.DOT` “QA dot”: Monthly, 1.00 per unit, grants Seats 1 (B11). |
-| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p12.qa1.example.com`, as each case says. Only p01 needs DNS. |
+| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p13.qa1.example.com`, as each case says. Only p01 needs DNS. |
 
 ### On Sign.net staging
 
@@ -933,7 +933,8 @@ Run “Terminate” on the p06 service.
 2. Order and pay it on `p07.qa1.example.com`.
 3. Terminate p07, and set the setting back.
 
-- [ ] In step 2, the service goes Active with no hold.
+- [ ] In step 2, the service goes Active with no hold, and the activity log has “Sign.net: Confirmed past your
+  Sign.net allowance: documents: <R + 100> needed, <R> left (100 over) (service #<id>)”.
 
 **H5 · high · A swap held for approval leaves the portal as it was**
 
@@ -944,9 +945,9 @@ Run “Terminate” on the p06 service.
 
 - [ ] Step 2 answers “[signnet:held] Held: this goes past your Sign.net allowance (documents: <R + 100> needed,
   <R> left (100 over)). Approve it on the service with "Approve over-allowance & retry", or ask Sign.net to
-  raise your allowance.”
-- [ ] The activity log has “Sign.net: The portal keeps QA1-START until the change is approved. (service #<id>)”,
-  and the module log has no “DELETE” call: the portal's package was never ended.
+  raise your allowance. The portal keeps QA1-START as it is meanwhile.”
+- [ ] The activity log has “Sign.net: service #<id> held over the allowance. The portal keeps QA1-START as it is
+  meanwhile.”, and the module log has no “DELETE” call: the portal's package was never ended.
 - [ ] After step 3, “Package” still reads “QA Starter (QA1-START)”, with “Add-ons: QA1-SEATS × 1”.
 - [ ] After step 4, Documents' “Remaining” is R again.
 
@@ -965,6 +966,20 @@ Run “Terminate” on the p06 service.
 - [ ] Step 5 is held again, with the same message: the run in step 4 used the approval up, although it failed.
 - [ ] After step 6, “Package” still reads “QA Starter (QA1-START)”.
 - [ ] After step 7, Documents' “Remaining” is R again.
+
+**H7 · high · The last of the allowance can be sold**
+
+1. Note Seats' “Remaining” on the Dashboard. Call it S.
+2. Create two packages, `QA1-LAST1` “QA Last 1” and `QA1-LAST2` “QA Last 2” (Monthly, 1.00), each with Seats set
+   to S and the rest left blank, and a WHMCS product for each with “Hold them for approval”.
+3. As the test client, order QA Last 1 on `p13.qa1.example.com` and pay.
+4. On its service, change the product to QA Last 2 and save. Run “Change Package”.
+5. Terminate p13.
+
+- [ ] In step 3 the service goes Active with no hold, and Seats' “Remaining” is 0, though the portal's owner
+  has a seat already.
+- [ ] Step 4 succeeds, and “Refresh from Sign.net” then shows “QA Last 2 (QA1-LAST2)”.
+- [ ] After step 5, Seats' “Remaining” is S again.
 
 ### I. Logs and safety
 

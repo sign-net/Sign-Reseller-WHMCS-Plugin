@@ -12,30 +12,26 @@ use SignNet\ResellerApi\Model\Warning;
 final class ConvergeResult
 {
     /**
-     * @param list<Warning> $shortfalls Why it is held: what the next allocation would take past the allowance.
-     * @param list<string> $notes What the changes made cost, for the activity log.
+     * @param list<Warning> $shortfalls Why it is held: what the plan would take past the allowance.
+     * @param string|null $meanwhile What the portal holds until the change is approved, for the administrator.
      */
     private function __construct(
         public readonly bool $isDone,
-        public readonly array $shortfalls,
-        public readonly array $notes,
+        public readonly array $shortfalls = [],
+        public readonly ?string $meanwhile = null,
     ) {
     }
 
-    /**
-     * @param list<string> $notes
-     */
-    public static function done(array $notes = []): self
+    public static function done(): self
     {
-        return new self(true, [], $notes);
+        return new self(true);
     }
 
     /**
      * @param list<Warning> $shortfalls
-     * @param list<string> $notes
      */
-    public static function held(array $shortfalls, array $notes = []): self
+    public static function held(array $shortfalls, ?string $meanwhile = null): self
     {
-        return new self(false, $shortfalls, $notes);
+        return new self(false, $shortfalls, $meanwhile);
     }
 }

@@ -135,7 +135,9 @@ final class ErrorTextTest extends TestCase
         yield 'package already held' => [
             new ConflictException('x', 400, 'already_assigned'),
             'The portal already holds a package; it may have been given one in your Sign.net console '
-                . 'meanwhile. Run the action again to bring the portal in line with its product.',
+                . 'meanwhile. Run the action again to bring the portal in line with its product. If the answer stays '
+                . 'the same, the package is from the reseller account the portal was in before, and only Sign.net can '
+                . 'end that one.',
         ];
         yield 'add-on already attached' => [
             new ConflictException('x', 400, 'already_attached'),

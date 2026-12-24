@@ -62,11 +62,13 @@ final class SignNetResponses
 
     /**
      * @param array<string, int> $remaining Item code => what is left of the allowance.
+     * @param array<string, int> $used Item code => what the portal of label() used in the reseller's cycle.
      *
      * @return array<string, mixed>
      */
     public static function quota(
         array $remaining = ['documents' => 1000, 'seats' => 100, 'templates' => 100, 'notarizations' => 100],
+        array $used = [],
     ): array {
         $items = [];
         foreach ($remaining as $itemCode => $left) {
@@ -82,7 +84,15 @@ final class SignNetResponses
             ];
         }
 
-        return ['items' => $items] + ApiFixtures::quotaWithPlan();
+        $portal = [
+            'tenantId' => self::TENANT_ID,
+            'primaryHost' => self::HOST,
+            'allocatedInPeriod' => [],
+            'actual' => $used,
+            'billed' => $used,
+        ];
+
+        return ['items' => $items, 'byPrivateLabel' => [$portal]] + ApiFixtures::quotaWithPlan();
     }
 
     /**

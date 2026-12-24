@@ -17,11 +17,13 @@ use SignNet\ResellerApi\Model\PrivateLabel;
 use SignNet\ResellerApi\Model\ProvisionRequest;
 use SignNet\ResellerApi\Model\Warning;
 use SignNet\ResellerApi\ResellerClient;
+use SignNet\ResellerApi\Support\Sleeper;
 use SignNet\Whmcs\Db\NamedLock;
 use SignNet\Whmcs\Db\OrphanedLinkException;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
 use SignNet\Whmcs\Db\WhmcsServices;
+use SignNet\Whmcs\Support\ActivityLog;
 use SignNet\Whmcs\Support\ErrorText;
 use SignNet\Whmcs\Support\Settings;
 
@@ -46,7 +48,6 @@ final class ProvisionService
     private const APPROVAL_LASTS_SECONDS = 300;
 
     private readonly AddonCatalogue $addons;
-    private readonly PlanConverger $converger;
     private readonly UnansweredCall $unanswered;
     private readonly HostnameClaims $claims;
     private readonly PortalDeletion $deletion;
@@ -55,9 +56,9 @@ final class ProvisionService
         private readonly ResellerClient $client,
         private readonly ServiceRepository $links,
         private readonly Settings $settings,
+        private readonly Sleeper $sleeper,
     ) {
         $this->addons = new AddonCatalogue($client);
-        $this->converger = new PlanConverger($client, $this->addons);
         $this->unanswered = new UnansweredCall($client, $links);
         $this->claims = new HostnameClaims($links);
         $this->deletion = new PortalDeletion($links);
@@ -282,8 +283,8 @@ final class ProvisionService
     }
 
     /**
-     * Why the order cannot be provisioned now: its hostname is another service's, or it goes past
-     * the allowance and nobody approved that.
+     * Why the order cannot be provisioned now: its hostname is another service's, its package or an add-on
+     * cannot be sold, or it goes past the allowance and nobody approved that.
      *
      * @param array<string, mixed> $params
      */
@@ -296,10 +297,14 @@ final class ProvisionService
                 sprintf('Service #%d already uses %s.', $holder->serviceId, $order->hostname),
             );
         }
-        if ($this->confirms($link, $product)) {
-            return null;
+        try {
+            $shortfalls = $this->converger($params)
+                ->checkOrder($this->plan($product, $params), self::limit($link, $product));
+        } catch (PlanException $exception) {
+            return $this->fail($link, $exception->getMessage());
+        } catch (ApiException $exception) {
+            return $this->fail($link, ErrorText::describe($exception));
         }
-        $shortfalls = $this->shortfalls($product, $order);
 
         return $shortfalls === [] ? null : $this->hold($link, $shortfalls, $params);
     }
@@ -356,13 +361,13 @@ final class ProvisionService
         $link = $this->linkTo($link, $result->tenantId, $params, $result->domainSetup);
         if ($result->package !== null && $result->package->outcome === AllocationOutcome::FAILED) {
             return $this->fail($link->with(['packageState' => ServiceLink::PACKAGE_FAILED]), sprintf(
-                'The portal was created, but Sign.net did not assign the package (%s). Run Create again to retry.',
-                $result->package->error,
+                'The portal was created, but without its package. %s Once that is settled, run Create again.',
+                ErrorText::forCode((string) $result->package->error),
             ));
         }
-        $isNewlyAssigned = $result->package?->outcome === AllocationOutcome::ASSIGNED;
+        $hasPackage = $result->package?->outcome === AllocationOutcome::ASSIGNED;
 
-        return $this->finish($link, $this->plan($product, $params), $product, $params, $isNewlyAssigned);
+        return $this->finish($link, $this->plan($product, $params), $product, $params, $hasPackage);
     }
 
     /**
@@ -529,22 +534,23 @@ final class ProvisionService
      * Brings a linked portal's package and add-ons to the plan and records how far it got.
      *
      * @param array<string, mixed> $params
-     * @param bool $isNewlyAssigned Sign.net has just created the portal with the plan's package, so only
-     *     the add-ons are left to do.
+     * @param bool|null $hasPackage For a portal just created, whether Sign.net assigned it the plan's package
+     *     in the same call; null for one that existed, whose plan is read first.
      */
     private function finish(
         ServiceLink $link,
         DesiredPlan $plan,
         ProductSettings $product,
         array $params,
-        bool $isNewlyAssigned = false,
+        ?bool $hasPackage = null,
     ): string {
         $tenantId = (string) $link->tenantId;
-        $confirm = $this->confirms($link, $product);
+        $limit = self::limit($link, $product);
+        $converger = $this->converger($params);
         try {
-            $result = $isNewlyAssigned
-                ? $this->converger->attachAfterAssignment($tenantId, $plan, $confirm)
-                : $this->converger->converge($tenantId, $plan, $confirm);
+            $result = $hasPackage === null
+                ? $converger->converge($tenantId, $plan, $limit)
+                : $converger->complete($tenantId, $plan, $hasPackage, $limit);
         } catch (PlanException $exception) {
             return $this->fail($link->with(['packageState' => ServiceLink::PACKAGE_FAILED]), $exception->getMessage());
         } catch (PrivateLabelGoneException) {
@@ -557,11 +563,8 @@ final class ProvisionService
                 ErrorText::describe($exception),
             );
         }
-        foreach ($result->notes as $note) {
-            logActivity('Sign.net: ' . $note . ' (service #' . $link->serviceId . ')', (int) ($params['userid'] ?? 0));
-        }
         if (!$result->isDone) {
-            return $this->hold($link, $result->shortfalls, $params);
+            return $this->hold($link, $result->shortfalls, $params, $result->meanwhile);
         }
         $this->links->save($link->with([
             'packageState' => ServiceLink::PACKAGE_ASSIGNED,
@@ -576,23 +579,31 @@ final class ProvisionService
     /**
      * @param list<Warning> $shortfalls
      * @param array<string, mixed> $params
+     * @param string|null $meanwhile What the portal holds until then, for one that exists already.
      */
-    private function hold(ServiceLink $link, array $shortfalls, array $params): string
-    {
-        $lines = array_map(AllowancePreCheck::describe(...), $shortfalls);
+    private function hold(
+        ServiceLink $link,
+        array $shortfalls,
+        array $params,
+        ?string $meanwhile = null,
+    ): string {
         $message = sprintf(
             'Held: this goes past your Sign.net allowance (%s). Approve it on the service with "Approve '
-            . 'over-allowance & retry", or ask Sign.net to raise your allowance.',
-            implode('; ', $lines),
+            . 'over-allowance & retry", or ask Sign.net to raise your allowance.%s',
+            Allowance::describe($shortfalls),
+            $meanwhile === null ? '' : ' ' . $meanwhile,
         );
         $this->links->save($link->with([
             'packageState' => ServiceLink::PACKAGE_HELD,
-            'heldWarnings' => $lines,
+            'heldWarnings' => array_map(
+                static fn (Warning $shortfall): string => Allowance::describe([$shortfall]),
+                $shortfalls,
+            ),
             'approvedAt' => null,
             'lastError' => $message,
         ]));
         logActivity(
-            'Sign.net: service #' . $link->serviceId . ' held over the allowance.',
+            sprintf('Sign.net: service #%d held over the allowance. %s', $link->serviceId, (string) $meanwhile),
             (int) ($params['userid'] ?? 0),
         );
 
@@ -604,30 +615,6 @@ final class ProvisionService
         $this->links->save($link->with(['approvedAt' => null, 'lastError' => $message]));
 
         return $message;
-    }
-
-    /**
-     * @return list<Warning>
-     *
-     * @throws PlanException
-     * @throws ApiException
-     */
-    private function shortfalls(ProductSettings $product, OrderDetails $order): array
-    {
-        $quota = $this->client->getQuota();
-        AllowancePreCheck::requirePlan($quota);
-        $package = $this->client->getPackage((string) $product->packageId);
-        if (!$package->isActive) {
-            throw new PlanException(sprintf('The package %s is archived in Sign.net.', $package->code));
-        }
-        $addons = [];
-        $ordered = array_filter($order->addonQuantities, static fn (int $quantity): bool => $quantity > 0);
-        foreach ($ordered as $code => $quantity) {
-            $addonId = $this->addons->require((string) $code, $quantity)->addonId;
-            $addons[] = [$this->client->getAddon($addonId), $quantity];
-        }
-
-        return AllowancePreCheck::orderShortfalls($quota, $package, $addons);
     }
 
     private function request(OrderDetails $order, ProductSettings $product): ProvisionRequest
@@ -646,14 +633,28 @@ final class ProvisionService
     /**
      * @param array<string, mixed> $params
      */
+    private function converger(array $params): PlanConverger
+    {
+        return new PlanConverger($this->client, $this->addons, ActivityLog::ofService($params), $this->sleeper);
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     */
     private function plan(ProductSettings $product, array $params): DesiredPlan
     {
         return new DesiredPlan((string) $product->packageId, OrderDetails::addonQuantitiesFrom($params));
     }
 
-    private function confirms(ServiceLink $link, ProductSettings $product): bool
+    /**
+     * How far past the allowance this run may go: as far as it takes when the product says so or an
+     * administrator just approved it, and otherwise not at all.
+     */
+    private static function limit(ServiceLink $link, ProductSettings $product): OverAllowance
     {
-        return $product->confirmsOverAllowance() || self::isFreshlyApproved($link);
+        return $product->confirmsOverAllowance() || self::isFreshlyApproved($link)
+            ? OverAllowance::any()
+            : OverAllowance::none();
     }
 
     /**

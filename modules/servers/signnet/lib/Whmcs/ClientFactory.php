@@ -10,6 +10,7 @@ use SignNet\ResellerApi\Http\CurlTransport;
 use SignNet\ResellerApi\Http\Transport;
 use SignNet\ResellerApi\ResellerClient;
 use SignNet\ResellerApi\Support\Sleeper;
+use SignNet\ResellerApi\Support\SystemSleeper;
 use SignNet\Whmcs\Db\DbTokenStore;
 use SignNet\Whmcs\Db\Rows;
 use SignNet\Whmcs\Support\LoggingTransport;
@@ -68,6 +69,14 @@ final class ClientFactory
         self::$testSleeper = $sleeper;
     }
 
+    /**
+     * What the plugin waits with between calls to Sign.net.
+     */
+    public static function sleeper(): Sleeper
+    {
+        return self::$testSleeper ?? new SystemSleeper();
+    }
+
     private static function create(string $baseUrl, string $apiKey): ResellerClient
     {
         if (trim($apiKey) === '') {
@@ -96,7 +105,7 @@ final class ClientFactory
             new LoggingTransport(self::$testTransport ?? new CurlTransport(), $key),
             new DbTokenStore(),
             null,
-            self::$testSleeper,
+            self::sleeper(),
         );
     }
 

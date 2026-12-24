@@ -47,6 +47,19 @@ final class ErrorText
         return $requestId === null ? $text : $text . ' (request ' . $requestId . ')';
     }
 
+    /**
+     * The same for a refusal Sign.net gives as a code inside an answer that otherwise succeeded, such as a
+     * portal created without its package.
+     */
+    public static function forCode(string $code): string
+    {
+        $code = strtolower($code);
+
+        return self::describe($code === ErrorCode::PACKAGE_NOT_FOUND
+            ? new NotFoundException('', null, $code)
+            : new ConflictException('', null, $code));
+    }
+
     private static function server(ServerException $error): string
     {
         $status = $error->httpStatus;
@@ -202,7 +215,8 @@ final class ErrorText
             ErrorCode::NO_SUBSCRIPTION => 'Sign.net has not put your reseller account on a plan, so no package '
                 . 'can be assigned. Contact Sign.net.',
             ErrorCode::ALREADY_ASSIGNED => 'The portal already holds a package; it may have been given one in your '
-                . 'Sign.net console meanwhile. ' . self::RUN_AGAIN,
+                . 'Sign.net console meanwhile. ' . self::RUN_AGAIN . ' If the answer stays the same, the package is '
+                . 'from the reseller account the portal was in before, and only Sign.net can end that one.',
             ErrorCode::ALREADY_ATTACHED => 'That add-on is already attached to the portal; it may have been '
                 . 'attached in your Sign.net console meanwhile. ' . self::RUN_AGAIN,
             default => 'Sign.net refused this (' . self::code($error) . ').',

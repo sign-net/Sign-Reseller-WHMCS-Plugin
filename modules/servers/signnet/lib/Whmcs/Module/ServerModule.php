@@ -436,7 +436,12 @@ final class ServerModule
      */
     private static function provisioning(array $params): ProvisionService
     {
-        return new ProvisionService(ClientFactory::fromParams($params), new ServiceRepository(), Settings::load());
+        return new ProvisionService(
+            ClientFactory::fromParams($params),
+            new ServiceRepository(),
+            Settings::load(),
+            ClientFactory::sleeper(),
+        );
     }
 
     /**

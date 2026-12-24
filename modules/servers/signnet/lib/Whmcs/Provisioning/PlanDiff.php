@@ -73,6 +73,22 @@ final class PlanDiff
         return new self(false, false, $detach, $attach, $warnings);
     }
 
+    /**
+     * For a portal that has just been given its package and holds no add-ons yet.
+     *
+     * @param array<string, int> $addons Add-on id => quantity.
+     */
+    public static function attaching(array $addons): self
+    {
+        return new self(false, false, [], $addons, []);
+    }
+
+    /** Whether it gives the portal anything, which takes room in the reseller's allowance. */
+    public function allocates(): bool
+    {
+        return $this->assign || $this->attach !== [];
+    }
+
     public function isEmpty(): bool
     {
         return !$this->unassign && !$this->assign && $this->detach === [] && $this->attach === [];
@@ -92,7 +108,7 @@ final class PlanDiff
         foreach ($current->addons as $addon) {
             if (!array_key_exists($addon->addonId, $managedAddons)) {
                 $warnings[] = sprintf(
-                    'Add-on %s (x%d) was attached in Sign.net, not WHMCS, and ends with the old package.',
+                    'Add-on %s (x%d) is not offered on the new product, so it ends with the old package.',
                     $addon->code,
                     $addon->quantity,
                 );

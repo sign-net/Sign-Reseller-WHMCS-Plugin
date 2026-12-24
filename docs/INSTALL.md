@@ -90,7 +90,7 @@ Label*, and add two text custom fields: `Portal address` (required, shown on the
 | Setting | Choices |
 |---|---|
 | **Sign.net package** | Your active packages, read live from Sign.net. |
-| **Orders over the allowance** | *Hold for approval* (default): an order that would take you past your Sign.net allowance waits, and nothing is created until you approve it. *Confirm automatically*: it goes ahead and you are billed for the excess. |
+| **Orders over the allowance** | *Hold for approval* (default): an order that would take you past your Sign.net allowance waits, and nothing is created until you approve it. *Confirm automatically*: it goes ahead, you are billed for the excess, and the activity log says how far past the allowance it went. |
 | **Automated termination** | *Only after a cancellation request* (default): the cron deletes a portal only when the client asked to cancel. *Always*: the cron deletes on any termination, overdue ones included. *Never*: only an administrator can delete. An administrator's own **Terminate** always deletes. |
 
 ## 5. Sell add-ons (optional)
@@ -150,7 +150,7 @@ asks, up to an hour. **Refresh from Sign.net** reads them now.
 | Button | Use it when |
 |---|---|
 | **Apply plan** | The portal's package or add-ons don't match the service, for example after changing the product's package. |
-| **Approve over-allowance & retry** | An order is held over your allowance and you want it to go ahead. The approval covers only the run it starts: if that run fails or is held again, approve again. |
+| **Approve over-allowance & retry** | An order or a change of plan is held over your allowance and you want it to go ahead. The approval covers only the run it starts: if that run fails or is held again, approve again. |
 | **Retry domain attach** | The domain shows *Not attached*. |
 | **Resend owner invite** | The owner's set-password link expired. Sign.net sends at most one every five minutes. |
 | **Link existing portal** | The portal already exists in Sign.net, for example one you made in the reseller console. Put its tenant id in the service's *Username* field, or its address in *Domain*, save, then click. The activity log names the portal's owner, so you can check it is the client's: linking does not change the owner. |
@@ -162,6 +162,9 @@ A held order stays *Pending*. Its Create failed with a message that starts `[sig
 says by how much it goes past your allowance, and it appears in WHMCS's module queue and on the
 addon's dashboard. Approve it from the service page, or ask Sign.net to raise your allowance and
 run **Create** again.
+
+An upgrade or a change of add-ons is held the same way, and the portal keeps the plan it has until you
+approve the change, or ask Sign.net to raise your allowance and click **Apply plan**.
 
 ### Suspensions
 
@@ -193,6 +196,8 @@ Otherwise change the service's portal address first.
 
 ### When something fails
 
+- **A change of plan**: if Sign.net refuses part of it, the plugin puts back what the portal had, where it
+  can, and the message says how the portal was left. Once what it names is settled, click **Apply plan**.
 - **Module log**: with module debug logging on (**System Logs → Module Log**), every call to
   Sign.net is logged, with the key and tokens masked. A failure's message ends with “(request <id>)”,
   and the same id marks that call in the module log.

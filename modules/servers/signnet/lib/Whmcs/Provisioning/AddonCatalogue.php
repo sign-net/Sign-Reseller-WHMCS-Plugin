@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace SignNet\Whmcs\Provisioning;
 
 use SignNet\ResellerApi\Exception\ApiException;
+use SignNet\ResellerApi\Model\Addon;
 use SignNet\ResellerApi\Model\AddonSummary;
 use SignNet\ResellerApi\ResellerClient;
 
 /**
- * The reseller's Sign.net add-ons by code, listed on first use and kept for the run, so the
- * allowance check and the attachments share one read of Sign.net's rate-limited billing endpoints.
+ * The reseller's Sign.net add-ons, each read on first use and kept for the run, so the allowance
+ * check and the attachments share the reads of Sign.net's rate-limited billing endpoints.
  */
 final class AddonCatalogue
 {
@@ -18,6 +19,11 @@ final class AddonCatalogue
      * @var array<string, AddonSummary>|null
      */
     private ?array $byCode = null;
+
+    /**
+     * @var array<string, Addon>
+     */
+    private array $byId = [];
 
     public function __construct(private readonly ResellerClient $client)
     {
@@ -42,6 +48,18 @@ final class AddonCatalogue
         }
 
         return $addon;
+    }
+
+    /**
+     * @return array<string, int> What $quantity units of the add-on give a portal, by item code.
+     *
+     * @throws ApiException
+     */
+    public function granted(string $addonId, int $quantity): array
+    {
+        $this->byId[$addonId] ??= $this->client->getAddon($addonId);
+
+        return Quantities::ofAddon($this->byId[$addonId], $quantity);
     }
 
     /**
