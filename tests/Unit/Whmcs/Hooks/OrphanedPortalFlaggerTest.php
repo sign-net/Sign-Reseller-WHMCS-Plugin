@@ -60,6 +60,26 @@ final class OrphanedPortalFlaggerTest extends DatabaseTestCase
         self::assertNull((new ServiceRepository())->find(101)?->lastError);
     }
 
+    #[Test]
+    public function itUndoesNothingThatAnotherRequestSavesAtTheSameMoment(): void
+    {
+        $this->saveLink(ServiceLink::STATE_ACTIVE);
+        $links = new ServiceRepository();
+        $saved = false;
+        Capsule::connection()->beforeExecuting(static function (string $query) use ($links, &$saved): void {
+            if (!$saved && str_starts_with($query, 'update')) {
+                $saved = true;
+                $links->save(($links->find(101) ?? self::fail('No link.'))->withWhmcsSuspension(1_000));
+            }
+        });
+
+        (new OrphanedPortalFlagger())->flag(['serviceid' => 101, 'userid' => 7]);
+
+        $link = $links->find(101);
+        self::assertSame([ServiceLink::STATE_SUSPENDED, 1_000], [$link?->state, $link?->whmcsSuspendedAt]);
+        self::assertStringStartsWith('WHMCS service #101 was deleted', (string) $link?->lastError);
+    }
+
     private function saveLink(string $state): void
     {
         (new ServiceRepository())->save(new ServiceLink(

@@ -93,17 +93,39 @@ final class ServiceRepository
     }
 
     /**
+     * Saves only what differs between the link as it was read and as it is now, for work that waited for Sign.net
+     * in between: another request may have changed the link meanwhile, and what it saved must stay. So nothing is
+     * saved once the link names another portal, or once a value to change is no longer the one that was read.
+     */
+    public function saveChanges(ServiceLink $read, ServiceLink $now): void
+    {
+        $before = $read->toRow();
+        $changes = array_diff_assoc($now->toRow(), $before);
+        if ($changes === []) {
+            return;
+        }
+        Capsule::table(Schema::SERVICES)
+            ->where('service_id', $read->serviceId)
+            ->where('tenant_id', $read->tenantId)
+            ->where(array_intersect_key($before, $changes))
+            ->update($changes + ['updated_at' => time()]);
+    }
+
+    /**
      * Records that the link's portal was deleted. Only a link that still names that portal is changed: a page
-     * may have read the link before Create gave the service a new portal, and must not undo that.
+     * may have read the link before Create gave the service a new portal, and must not undo that. The link is read
+     * again first, to keep what other requests saved while this one waited for Sign.net.
      *
      * @return bool Whether this call recorded it, rather than one before it.
      */
     public function saveDeletion(ServiceLink $link): bool
     {
+        $now = $this->find($link->serviceId) ?? $link;
+
         return Capsule::table(Schema::SERVICES)
             ->where('service_id', $link->serviceId)
             ->where('tenant_id', $link->tenantId)
             ->where('state', '!=', ServiceLink::STATE_TERMINATED)
-            ->update($link->withDeletedPortal()->with(['updatedAt' => time()])->toRow()) > 0;
+            ->update($now->withDeletedPortal()->with(['updatedAt' => time()])->toRow()) > 0;
     }
 }

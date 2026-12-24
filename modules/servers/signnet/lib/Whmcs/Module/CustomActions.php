@@ -49,7 +49,7 @@ final class CustomActions
     {
         $link = $this->linked($params);
         $label = PortalCache::get($this->client, $link, true);
-        $this->links->save(WhmcsSuspension::observe($link, PortalSuspension::of($label))->with([
+        $this->links->saveChanges($link, WhmcsSuspension::observe($link, PortalSuspension::of($label))->with([
             'domainSetup' => DomainState::toArray($label->domainSetup),
         ]));
 
@@ -69,7 +69,7 @@ final class CustomActions
     {
         $link = $this->linked($params);
         $setup = $this->client->attachDomain((string) $link->tenantId);
-        $this->links->save($link->with(['domainSetup' => DomainState::toArray($setup)]));
+        $this->links->saveChanges($link, $link->with(['domainSetup' => DomainState::toArray($setup)]));
         PortalCache::forget((string) $link->tenantId);
         if (!$setup->attached) {
             return sprintf(
@@ -210,7 +210,7 @@ final class CustomActions
             $setup = $this->client->attachDomain((string) $link->tenantId);
             PortalCache::forget((string) $link->tenantId);
         }
-        $this->links->save($link->with(['domainSetup' => DomainState::toArray($setup)]));
+        $this->links->saveChanges($link, $link->with(['domainSetup' => DomainState::toArray($setup)]));
 
         return ProvisionService::SUCCESS;
     }
