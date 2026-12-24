@@ -89,11 +89,6 @@ final class PlanDiff
         return $this->assign || $this->attach !== [];
     }
 
-    public function isEmpty(): bool
-    {
-        return !$this->unassign && !$this->assign && $this->detach === [] && $this->attach === [];
-    }
-
     /**
      * @param array<string, int> $managedAddons
      *

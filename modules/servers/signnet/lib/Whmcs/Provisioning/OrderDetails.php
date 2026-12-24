@@ -26,17 +26,12 @@ final class OrderDetails
     private const MAX_NAME_LENGTH = 50;
     private const MAX_PORTAL_NAME_LENGTH = 255;
 
-    /**
-     * @param array<array-key, int> $addonQuantities Add-on code, upper case, => quantity (0 = none).
-     *     PHP turns a numeric code into an int key, so read keys back with (string).
-     */
     public function __construct(
         public readonly string $hostname,
         public readonly string $portalName,
         public readonly string $ownerEmail,
         public readonly string $ownerFirstName,
         public readonly string $ownerLastName,
-        public readonly array $addonQuantities,
     ) {
     }
 
@@ -70,13 +65,7 @@ final class OrderDetails
             $owner['email'],
             $owner['firstName'],
             $owner['lastName'],
-            self::addonQuantitiesFrom($params),
         );
-    }
-
-    public function portalUrl(): string
-    {
-        return 'https://' . $this->hostname;
     }
 
     /**
