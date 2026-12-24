@@ -158,6 +158,9 @@ Notable changes to the plugin, newest first. The format follows
 - When something in front of Sign.net gives up on a provisioning call, with an error page of its own, the call is
   in doubt, as after a time-out. The message used to say that no portal was made, though Sign.net could still be
   making it, and the next Create then reported its address as already in use.
+- A second **Create** that Sign.net refuses, or that never reaches it, no longer settles an order whose first call may
+  still be running. **Terminate** then reported success, and the portal the first call went on to make stayed live
+  and billed to you, with no service in WHMCS to manage it.
 - Changing a portal's address while a provisioning call is in doubt no longer leaves behind a portal that call
   made. Create first looks at the old address, links the portal there if it fits the call, and says the address
   was not changed. It also keeps the new address waiting while the call may still be running, for ten minutes

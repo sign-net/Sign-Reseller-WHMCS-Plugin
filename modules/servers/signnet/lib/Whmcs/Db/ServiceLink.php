@@ -62,8 +62,9 @@ final class ServiceLink
      *     owner the set-password email; null once it has sent one.
      * @param string|null                 $registeredOn The registration date (YYYY-MM-DD) the service had when the
      *     plugin last read its link; null when it had none, or it is not recorded yet.
-     * @param int|null                    $lastAttemptAt When the service's latest provisioning call was sent; null
-     *     before the first, and for calls an earlier version sent.
+     * @param int|null                    $lastAttemptAt When the service's latest provisioning call was sent, or the
+     *     latest unanswered one while that may still be running; null before the first, and for calls an earlier
+     *     version sent.
      * @param int|null                    $portalDeletedAt When the plugin learnt that the last portal the service had
      *     was deleted; null while it has lost none. What the client asked to cancel before then was that portal.
      */

@@ -955,6 +955,68 @@ final class ProvisionServiceTest extends ModuleTestCase
         self::assertCount(1, $this->requestsTo(R::PROVISION_CALL), 'No second portal.');
     }
 
+    /**
+     * @return iterable<string, array{list<Response|TransportException>, non-empty-string}> What answers the second
+     *     call, and how the run's message then starts.
+     */
+    public static function refusedCalls(): iterable
+    {
+        $failure = static fn (int $status, string $code): Response => new Response(
+            $status,
+            ['Content-Type' => 'application/json', 'Retry-After' => '3600'],
+            (string) json_encode(['status' => 'Fail', 'error' => ['code' => $code]]),
+        );
+        $unsent = new TransportException('Could not resolve host', false);
+
+        yield 'one that never left' => [[$unsent, $unsent], 'Could not reach Sign.net'];
+        yield 'one over the rate limit' => [[$failure(429, 'RATE_LIMITED')], 'Sign.net is rate limiting'];
+        yield 'one with details Sign.net refuses' => [
+            [$failure(400, 'INVALID_REQUEST')], 'Sign.net refused the portal\'s details',
+        ];
+        yield 'one with a package Sign.net refuses' => [
+            [$failure(400, 'PACKAGE_INACTIVE')], 'The Sign.net package set on this product is archived.',
+        ];
+        yield 'one Sign.net fails on' => [
+            [$failure(500, 'INTERNAL_SERVER_ERROR'), new Response(200, [], (string) json_encode([
+                'status' => 'OK', 'data' => R::labels(),
+            ]))],
+            'Sign.net did not confirm that the portal was created.',
+        ];
+    }
+
+    /**
+     * @param list<Response|TransportException> $answers
+     * @param non-empty-string $message
+     */
+    #[Test]
+    #[DataProvider('refusedCalls')]
+    public function aRefusedCallLeavesAnEarlierOneThatMayStillBeRunningInDoubt(array $answers, string $message): void
+    {
+        $firstSentAt = time() - 60;
+        $this->saveUnansweredAttempt($firstSentAt);
+        $this->queueToken();
+        $this->transport->queueData(R::labels());
+        $this->transport->queueData(R::quota());
+        $this->transport->queueData(R::package());
+        $this->transport->queue(...$answers);
+
+        $result = $this->service()->create($this->params());
+
+        self::assertStringStartsWith($message, $result);
+        $link = $this->link();
+        self::assertSame(
+            [ServiceLink::ATTEMPT_UNKNOWN, $firstSentAt, $firstSentAt],
+            [$link->attemptState, $link->attemptAt, $link->lastAttemptAt],
+        );
+        self::assertSame($result, $link->lastError);
+
+        $this->transport->queueData(R::labels([R::TENANT_ID => R::HOST]));
+        $this->transport->queueData(R::labelCreatedAt(time()));
+        $this->transport->queueData(R::assignment());
+
+        self::assertSame('success', $this->service()->create($this->params()), 'It finds the first call\'s portal.');
+    }
+
     #[Test]
     public function aSecondLostAnswerKeepsTheTimeOfBothCalls(): void
     {

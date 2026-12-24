@@ -339,6 +339,7 @@ final class ProvisionService
         array $params,
         bool $inDoubt,
     ): string {
+        $before = $link;
         $link = $this->links->save($link->with([
             'state' => ServiceLink::STATE_PENDING,
             'attemptState' => ServiceLink::ATTEMPT_UNKNOWN,
@@ -353,25 +354,19 @@ final class ProvisionService
                 return $this->onHostnameTaken($link, $product, $params, $inDoubt);
             }
 
-            return $this->fail(
-                $link->with(['attemptState' => ServiceLink::ATTEMPT_FAILED]),
-                ErrorText::describe($exception),
-            );
+            return $this->fail(self::withRefusedCall($link, $before), ErrorText::describe($exception));
         } catch (TransportException | ServerException $exception) {
-            return $this->onLostAnswer($link, $product, $params, $exception);
+            return $this->onLostAnswer($link, $before, $product, $params, $exception);
         } catch (ValidationException $exception) {
             return $this->fail(
-                $link->with(['attemptState' => ServiceLink::ATTEMPT_FAILED]),
+                self::withRefusedCall($link, $before),
                 $exception->errorCode === ErrorCode::INVALID_REQUEST
                     ? 'Sign.net refused the portal\'s details: check the portal address, the portal name and the '
                         . 'client\'s name and email address.'
                     : ErrorText::describe($exception),
             );
         } catch (ApiException $exception) {
-            return $this->fail(
-                $link->with(['attemptState' => ServiceLink::ATTEMPT_FAILED]),
-                ErrorText::describe($exception),
-            );
+            return $this->fail(self::withRefusedCall($link, $before), ErrorText::describe($exception));
         }
 
         $link = $this->linkTo($link, $result, $params);
@@ -384,6 +379,22 @@ final class ProvisionService
         $hasPackage = $result->package?->outcome === AllocationOutcome::ASSIGNED;
 
         return $this->finish($link, $this->plan($product, $params), $product, $params, $hasPackage);
+    }
+
+    /**
+     * The link once Sign.net refused the call, or never got it. That settles the order, unless an earlier call may
+     * still be making its portal.
+     *
+     * @param ServiceLink $before The link before the call.
+     */
+    private static function withRefusedCall(ServiceLink $link, ServiceLink $before): ServiceLink
+    {
+        $isEarlierOneRunning = $before->attemptState === ServiceLink::ATTEMPT_UNKNOWN
+            && UnansweredCall::mayStillBeRunning($before);
+
+        return $link->with($isEarlierOneRunning
+            ? ['lastAttemptAt' => $before->lastAttemptAt]
+            : ['attemptState' => ServiceLink::ATTEMPT_FAILED]);
     }
 
     /**
@@ -407,19 +418,18 @@ final class ProvisionService
     }
 
     /**
+     * @param ServiceLink $before The link before the call.
      * @param array<string, mixed> $params
      */
     private function onLostAnswer(
         ServiceLink $link,
+        ServiceLink $before,
         ProductSettings $product,
         array $params,
         ApiException $exception,
     ): string {
         if ($exception instanceof TransportException && $exception->requestSent === false) {
-            return $this->fail(
-                $link->with(['attemptState' => ServiceLink::ATTEMPT_FAILED]),
-                ErrorText::describe($exception),
-            );
+            return $this->fail(self::withRefusedCall($link, $before), ErrorText::describe($exception));
         }
         try {
             [$found, $portal] = $this->unanswered->find($link, true);
@@ -435,18 +445,20 @@ final class ProvisionService
         if ($found !== UnansweredCall::NONE) {
             return $this->hostnameTaken($link);
         }
-        // Sign.net itself said that the call failed, with a code, and its list has no such portal, so none was made.
-        // A call that timed out, or that a gateway in front of Sign.net gave up on, may still be running there, so
+        // Sign.net itself said that the call failed, with a code, and its list has no such portal, so the call made
+        // none. One that timed out, or that a gateway in front of Sign.net gave up on, may still be running there, so
         // it stays in doubt.
         if ($exception instanceof ServerException && $exception->errorCode !== null) {
-            return $this->fail($link->with(['attemptState' => ServiceLink::ATTEMPT_FAILED]), sprintf(
+            $link = self::withRefusedCall($link, $before);
+        }
+
+        return $link->attemptState === ServiceLink::ATTEMPT_UNKNOWN
+            ? $this->inDoubt($link, $exception)
+            : $this->fail($link, sprintf(
                 'Sign.net failed while creating the portal, and no portal was made. Running Create again tries '
                 . 'again. Details: %s',
                 ErrorText::describe($exception),
             ));
-        }
-
-        return $this->inDoubt($link, $exception);
     }
 
     private function inDoubt(ServiceLink $link, ApiException $exception): string
