@@ -709,6 +709,27 @@ Click “Apply plan”.
 - [ ] The activity log has no new “Sign.net: Package QA1-PRO is swapped…” line.
 - [ ] After step 3, “Package” still reads “QA Pro (QA1-PRO)”, with “Add-ons: QA1-SEATS × 1”.
 
+**E7 · high · A package changed in the console**
+
+p01 holds QA Pro, as its product sells.
+
+1. On the console's Accounts list, click p01 to open it, then “Remove package”, and confirm.
+2. Open Addons → Sign.net Reseller → Dashboard.
+3. On the service, click “Apply plan”, then “Refresh from Sign.net”. Open the Dashboard again.
+4. In the console, click “Remove package” on p01 again, then “Assign package”, and give it QA Starter. Open the
+   Dashboard again.
+5. On the service, click “Apply plan”. Open the Dashboard again.
+
+- [ ] In step 2, “Needs attention” lists “Portal holds no package” against the service, with “Its people cannot
+  make templates until it has one, and what else they use comes straight from your allowance. Run Apply plan on
+  the service.”
+- [ ] After step 3, “Package” reads “QA Pro (QA1-PRO)”, with “Add-ons: QA1-SEATS × 1”, and the Dashboard no longer
+  lists the service.
+- [ ] In step 4, the Dashboard lists “Portal holds another package than its product sells”, with “Sign.net lists it
+  with QA Starter (QA1-START). Run Apply plan on the service to give it the package its product sells, or change
+  the service's product.”
+- [ ] After step 5, the Dashboard no longer lists the service.
+
 ### F. Existing portals
 
 **F1 · high · An address Sign.net already has**
@@ -1137,6 +1158,7 @@ fails, the assumption is probably what broke.
 | Cart custom fields are keyed by field id | C1: the typed address is the one checked |
 | `check_token('WHMCS.admin.default')` refuses a stale token | I2 |
 | The columns of `tblcustomfields`, `tblemailtemplates`, `tblproductconfig*` and `tblpricing` | A1 (the template), B6 and B7 (fields and pricing), B9 (the option group) |
+| `tblhosting.packageid` names the service's product, which keeps its Sign.net package in `tblproducts.configoption1` | E7 step 4: the Dashboard sees that p01 holds another package than its product sells |
 | `-1.00` marks a billing cycle a product does not offer | B6: only Monthly is offered |
 | The service page runs its module commands through `clientsservices.php` in the admin area, where WHMCS defines `ADMINAREA`, and the module queue, the cron and a payment run them from elsewhere | D6: only step 6, on the service's page, lifts the suspension |
 | WHMCS's module queue lists a Terminate the module refused, and its “Retry” runs the module's Terminate again | G7 step 3: it is refused again |

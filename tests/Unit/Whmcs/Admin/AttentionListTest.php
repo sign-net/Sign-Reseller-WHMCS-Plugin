@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace SignNet\Tests\Unit\Whmcs\Admin;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use SignNet\ResellerApi\Model\AssignedPackage;
 use SignNet\ResellerApi\Model\PrivateLabelSummary;
 use SignNet\ResellerApi\Model\TenantStatus;
 use SignNet\Tests\Support\DatabaseTestCase;
@@ -87,6 +89,87 @@ final class AttentionListTest extends DatabaseTestCase
         self::assertSame(['The package PRO is archived.', 'Run Apply plan on the service.'], $items[0]->details);
         self::assertSame(['The package PRO is archived.', 'Run Create again on the service.'], $items[1]->details);
         self::assertSame(['Run Apply plan on the service.'], $items[2]->details, 'The refusal is not its reason.');
+    }
+
+    #[Test]
+    #[DataProvider('billedStatuses')]
+    public function itListsBilledPortalsThatHoldNoPackage(string $whmcsStatus, string $status): void
+    {
+        $items = $this->comparePackage(self::holding(null, false, $status), $whmcsStatus);
+
+        self::assertSame(['#139 Portal holds no package'], self::summaries($items));
+        self::assertSame(
+            ['Its people cannot make templates until it has one, and what else they use comes straight from your '
+                . 'allowance. Run Apply plan on the service.'],
+            $items[0]->details,
+        );
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function billedStatuses(): iterable
+    {
+        yield 'active' => ['Active', TenantStatus::ACTIVE];
+        yield 'suspended' => ['Suspended', TenantStatus::SUSPENDED];
+    }
+
+    #[Test]
+    public function itListsPortalsThatHoldAnotherPackageThanTheirProductSells(): void
+    {
+        $items = $this->comparePackage(self::holding(new AssignedPackage('pkg-2', 'PRO', 'Professional'), true));
+
+        self::assertSame(['#139 Portal holds another package than its product sells'], self::summaries($items));
+        self::assertSame(
+            ['Sign.net lists it with Professional (PRO). Run Apply plan on the service to give it the package its '
+                . 'product sells, or change the service\'s product.'],
+            $items[0]->details,
+        );
+    }
+
+    #[Test]
+    public function itListsPortalsThatHoldAPackageOfAnotherResellerAccount(): void
+    {
+        $items = $this->comparePackage(self::holding(null, true));
+
+        self::assertSame(['#139 Portal holds a package of another reseller account'], self::summaries($items));
+        self::assertSame(
+            ['The reseller account it was in before assigned that package, so the one its product sells cannot be '
+                . 'applied. Only Sign.net can end it: contact Sign.net support.'],
+            $items[0]->details,
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $link What else the plugin recorded of the portal.
+     */
+    #[Test]
+    #[DataProvider('packagesThatNeedNothing')]
+    public function itLeavesAPackageOutThatNeedsNothing(
+        PrivateLabelSummary $portal,
+        string $whmcsStatus = 'Active',
+        array $link = [],
+        string $module = 'signnet',
+    ): void {
+        $items = $this->comparePackage($portal, $whmcsStatus, $link, $module);
+
+        self::assertStringNotContainsString('Portal holds', implode(' ', self::summaries($items)));
+    }
+
+    /**
+     * @return iterable<string, array{0: PrivateLabelSummary, 1?: string, 2?: array<string, mixed>, 3?: string}>
+     */
+    public static function packagesThatNeedNothing(): iterable
+    {
+        $none = self::holding(null, false);
+        $other = self::holding(new AssignedPackage('pkg-2', 'PRO', 'Professional'), true);
+        yield 'its product\'s' => [self::holding(new AssignedPackage('pkg-1', 'STARTER', 'Starter'), true)];
+        yield 'an answer that does not say' => [self::holding(null, null)];
+        yield 'of a service nobody pays for' => [$none, 'Completed'];
+        yield 'of a service WHMCS has ended' => [$none, 'Cancelled'];
+        yield 'a change listed as held' => [$other, 'Active', ['packageState' => ServiceLink::PACKAGE_HELD]];
+        yield 'a change listed as failed' => [$none, 'Active', ['packageState' => ServiceLink::PACKAGE_FAILED]];
+        yield 'of another module\'s product' => [$other, 'Active', [], 'cpanel'];
     }
 
     #[Test]
@@ -427,6 +510,39 @@ final class AttentionListTest extends DatabaseTestCase
     private static function listed(PrivateLabelSummary ...$labels): array
     {
         return [self::SERVER_ID => array_values($labels)];
+    }
+
+    /**
+     * What the dashboard says of service 139, whose product sells pkg-1, when Sign.net lists its portal so.
+     *
+     * @param array<string, mixed> $link What else the plugin recorded of the portal.
+     *
+     * @return list<AttentionItem>
+     */
+    private function comparePackage(
+        PrivateLabelSummary $portal,
+        string $whmcsStatus = 'Active',
+        array $link = [],
+        string $module = 'signnet',
+    ): array {
+        $productId = Capsule::table('tblproducts')->insertGetId([
+            'servertype' => $module,
+            'configoption1' => 'pkg-1',
+            'configoption2' => '',
+            'configoption3' => '',
+        ]);
+        $this->service(139, $whmcsStatus, self::live('t-139', $link));
+        Capsule::table('tblhosting')->where('id', 139)->update(['packageid' => $productId]);
+
+        return (new AttentionList())->build(self::listed($portal), []);
+    }
+
+    private static function holding(
+        ?AssignedPackage $package,
+        ?bool $hasPackage,
+        string $status = TenantStatus::ACTIVE,
+    ): PrivateLabelSummary {
+        return new PrivateLabelSummary('t-139', 'a.acme.test', $status, $package, $hasPackage);
     }
 
     private static function label(string $tenantId, string $status): PrivateLabelSummary

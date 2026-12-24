@@ -78,6 +78,11 @@ final class Payload
         return $value;
     }
 
+    public function boolOrNull(string $key): ?bool
+    {
+        return ($this->data[$key] ?? null) === null ? null : $this->bool($key);
+    }
+
     public function object(string $key): self
     {
         return new self($this->objectData($key), $this->pathOf($key) . '.');

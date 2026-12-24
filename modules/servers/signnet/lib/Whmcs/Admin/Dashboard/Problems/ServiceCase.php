@@ -19,6 +19,7 @@ final class ServiceCase
      * @param int|null $clientId The client of the WHMCS service that has the link's service id; null when none has.
      * @param string $status That service's status in WHMCS.
      * @param int $orderId The WHMCS order that service came from.
+     * @param string|null $soldPackageId The Sign.net package that service's product sells; null when it sells none.
      * @param array<array-key, PrivateLabelSummary>|null $portals Sign.net's portals on the service's server, by
      *     tenant id; null when they could not be read.
      */
@@ -27,6 +28,7 @@ final class ServiceCase
         private readonly ?int $clientId,
         public readonly string $status,
         private readonly int $orderId,
+        public readonly ?string $soldPackageId,
         private readonly ?array $portals,
     ) {
     }

@@ -16,7 +16,9 @@ use SignNet\Whmcs\Admin\Dashboard\Problems\StatusProblems;
 use SignNet\Whmcs\Db\Rows;
 use SignNet\Whmcs\Db\Schema;
 use SignNet\Whmcs\Db\ServiceLink;
+use SignNet\Whmcs\Provisioning\ProductSettings;
 use SignNet\Whmcs\Support\Settings;
+use SignNet\Whmcs\Version;
 use WHMCS\Database\Capsule;
 
 /**
@@ -108,13 +110,14 @@ final class AttentionList
             $row['hosting_id'] === null ? null : (int) $row['hosting_userid'],
             (string) $row['hosting_status'],
             (int) $row['hosting_orderid'],
+            $row['product_module'] === Version::MODULE ? ProductSettings::fromParams($row)->packageId : null,
             $portals,
         );
     }
 
     /**
-     * Every portal link with its WHMCS service's client, status and order (null columns when the service is
-     * gone).
+     * Every portal link with its WHMCS service's client, status, order and product (null columns when the service
+     * is gone).
      *
      * @return list<array<string, mixed>>
      */
@@ -123,9 +126,11 @@ final class AttentionList
         return Rows::all(
             Capsule::table(Schema::SERVICES . ' as links')
                 ->leftJoin('tblhosting as hosting', 'hosting.id', '=', 'links.service_id')
+                ->leftJoin('tblproducts as products', 'products.id', '=', 'hosting.packageid')
                 ->select('links.*', 'hosting.id as hosting_id', 'hosting.userid as hosting_userid')
                 ->addSelect('hosting.domainstatus as hosting_status', 'hosting.orderid as hosting_orderid')
                 ->addSelect('hosting.server as hosting_server')
+                ->addSelect('products.servertype as product_module', 'products.configoption1')
                 ->orderBy('links.service_id'),
         );
     }
