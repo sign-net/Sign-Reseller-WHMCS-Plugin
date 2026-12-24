@@ -12,6 +12,7 @@ use SignNet\Whmcs\Admin\CatalogueLabels;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\WhmcsServices;
 use SignNet\Whmcs\Provisioning\DomainState;
+use SignNet\Whmcs\Provisioning\MissingOwner;
 use SignNet\Whmcs\Provisioning\TerminationGuard;
 use SignNet\Whmcs\Support\Html;
 
@@ -110,7 +111,7 @@ final class AdminTab
     private static function owner(PrivateLabel $label, string $clientEmail): string
     {
         if ($label->owner === null) {
-            return 'None';
+            return 'None. ' . Html::escape(MissingOwner::ADVICE);
         }
         $isTheClient = strcasecmp($label->owner->email, html_entity_decode($clientEmail, ENT_QUOTES)) === 0;
 

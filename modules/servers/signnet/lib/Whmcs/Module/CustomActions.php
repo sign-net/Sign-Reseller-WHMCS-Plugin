@@ -102,9 +102,7 @@ final class CustomActions
         $link = $this->linked($params);
         $owner = $this->portals->read($this->client, (string) $link->tenantId)->owner;
         if ($owner === null) {
-            return 'The portal has no owner to invite. If it has no users at all, click "Unlink (keeps the portal)", '
-                . 'then "Link existing portal", which makes the client its owner. Otherwise ask Sign.net to make one '
-                . 'of its users an administrator.';
+            return 'The portal has no owner to invite. ' . MissingOwner::ADVICE;
         }
         $this->client->resendInvite((string) $link->tenantId, $owner->userId);
         $this->links->saveChanges($link, $link->with(['ownerNotEmailedAt' => null]));

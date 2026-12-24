@@ -15,6 +15,11 @@ use SignNet\Whmcs\Support\ErrorText;
  */
 final class MissingOwner
 {
+    /** What to tell an administrator whose service is linked to a portal without an owner. */
+    public const ADVICE = 'If the portal has no users at all, click "Unlink (keeps the portal)", then "Link '
+        . 'existing portal", which makes the client its owner. Otherwise ask Sign.net to make one of its users an '
+        . 'administrator.';
+
     public function __construct(private readonly ResellerClient $client)
     {
     }

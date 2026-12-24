@@ -188,8 +188,8 @@ Notable changes to the plugin, newest first. The format follows
   its new portal from the next **Create**. If that Create was never answered, **Terminate** looks for the portal it
   may have made instead of reporting success, and the dashboard lists the service.
 - A portal that has no owner, which nobody can sign in to, gets the client as its owner when **Create** finds it
-  after a lost answer, or when **Link existing portal** finds nobody on it. **Resend owner invite** says how a
-  portal without an owner gets one.
+  after a lost answer, or when **Link existing portal** finds nobody on it. The service page and **Resend owner
+  invite** say how a portal without an owner gets one.
 - Two WHMCS installations on one database server, such as a live one and its staging copy, no longer hold up each
   other's **Create**.
 

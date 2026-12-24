@@ -191,10 +191,24 @@ final class MissingOwnerTest extends ModuleTestCase
         $this->transport->queueData(R::label(['owner' => null, 'memberCount' => 0]));
 
         self::assertSame(
-            'The portal has no owner to invite. If it has no users at all, click "Unlink (keeps the portal)", then '
-            . '"Link existing portal", which makes the client its owner. Otherwise ask Sign.net to make one of its '
-            . 'users an administrator.',
+            'The portal has no owner to invite. If the portal has no users at all, click "Unlink (keeps the '
+            . 'portal)", then "Link existing portal", which makes the client its owner. Otherwise ask Sign.net to '
+            . 'make one of its users an administrator.',
             signnet_resendOwnerInvite($this->params()),
+        );
+    }
+
+    #[Test]
+    public function theServicePageSaysHowAPortalWithoutAnOwnerGetsOne(): void
+    {
+        $this->linkPortal();
+        $this->transport->queueData(R::label(['owner' => null, 'memberCount' => 0]));
+
+        self::assertSame(
+            'None. If the portal has no users at all, click &quot;Unlink (keeps the portal)&quot;, then &quot;Link '
+            . 'existing portal&quot;, which makes the client its owner. Otherwise ask Sign.net to make one of its '
+            . 'users an administrator.',
+            signnet_AdminServicesTabFields($this->params())['Owner'],
         );
     }
 
