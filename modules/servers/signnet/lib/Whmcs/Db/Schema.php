@@ -62,7 +62,6 @@ final class Schema
                 $table->unsignedInteger('owner_not_emailed_at')->nullable();
                 $table->string('registered_on', 10)->nullable();
                 $table->unsignedInteger('last_attempt_at')->nullable();
-                $table->index(['server_id', 'hostname']);
             });
         }
 
@@ -176,7 +175,7 @@ final class Schema
 
     /**
      * Creates a table that was missing. Two processes may both find it missing; the loser's error is
-     * harmless once the table exists.
+     * harmless once the table exists. An error after that leaves the table without its keys.
      *
      * @param \Closure(Blueprint): void $define
      */
@@ -185,7 +184,7 @@ final class Schema
         try {
             Capsule::schema()->create($table, $define);
         } catch (QueryException $exception) {
-            if (!Capsule::schema()->hasTable($table)) {
+            if (!str_starts_with($exception->getSql(), 'create table') || !Capsule::schema()->hasTable($table)) {
                 throw $exception;
             }
         }

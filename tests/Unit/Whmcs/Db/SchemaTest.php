@@ -161,17 +161,30 @@ final class SchemaTest extends DatabaseTestCase
         self::assertTrue(Capsule::schema()->hasTable(Schema::TOKENS) && Capsule::schema()->hasTable(Schema::CACHE));
     }
 
-    #[Test]
-    public function aTableThatCannotBeCreatedIsReported(): void
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function whatTheDatabaseMayRefuse(): iterable
     {
-        Capsule::schema()->drop(Schema::CACHE);
-        Capsule::connection()->beforeExecuting(static function (string $query): void {
-            if (str_starts_with($query, 'create table')) {
-                throw new QueryException('default', $query, [], new \PDOException('CREATE command denied'));
+        yield 'a table' => ['create table', 'CREATE command denied'];
+        yield 'a key of a table it just created' => ['create unique index', 'ALTER command denied'];
+    }
+
+    /**
+     * @param string $statement How the refused statement begins.
+     */
+    #[Test]
+    #[DataProvider('whatTheDatabaseMayRefuse')]
+    public function aTableThatCannotBeMadeInFullIsReported(string $statement, string $refusal): void
+    {
+        Capsule::schema()->drop(Schema::SERVICES);
+        Capsule::connection()->beforeExecuting(static function (string $query) use ($statement, $refusal): void {
+            if (str_starts_with($query, $statement)) {
+                throw new QueryException('default', $query, [], new \PDOException($refusal));
             }
         });
 
-        $this->expectExceptionMessage('CREATE command denied');
+        $this->expectExceptionMessage($refusal);
 
         Schema::install();
     }
