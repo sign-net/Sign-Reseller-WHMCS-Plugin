@@ -158,7 +158,7 @@ final class ServerModule
         return self::run(
             $params,
             'CreateAccount',
-            static fn (): string => self::provisioning($params)->create($params),
+            static fn (): string => self::changed($params, self::provisioning($params)->create($params)),
         );
     }
 
@@ -170,7 +170,7 @@ final class ServerModule
         return self::run(
             $params,
             'ChangePackage',
-            static fn (): string => self::provisioning($params)->applyPlan($params),
+            static fn (): string => self::changed($params, self::provisioning($params)->applyPlan($params)),
         );
     }
 
@@ -179,7 +179,11 @@ final class ServerModule
      */
     public static function suspendAccount(array $params): string
     {
-        return self::run($params, 'SuspendAccount', static fn (): string => self::lifecycle($params)->suspend($params));
+        return self::run(
+            $params,
+            'SuspendAccount',
+            static fn (): string => self::changed($params, self::lifecycle($params)->suspend($params)),
+        );
     }
 
     /**
@@ -190,7 +194,10 @@ final class ServerModule
         return self::run(
             $params,
             'UnsuspendAccount',
-            static fn (): string => self::lifecycle($params)->unsuspend($params, RequestOrigin::isAdministrator()),
+            static fn (): string => self::changed(
+                $params,
+                self::lifecycle($params)->unsuspend($params, RequestOrigin::isAdministrator()),
+            ),
         );
     }
 
@@ -202,7 +209,10 @@ final class ServerModule
         return self::run(
             $params,
             'TerminateAccount',
-            static fn (): string => self::lifecycle($params)->terminate($params, TerminationGuard::forThisRequest()),
+            static fn (): string => self::changed(
+                $params,
+                self::lifecycle($params)->terminate($params, TerminationGuard::forThisRequest()),
+            ),
         );
     }
 
@@ -231,8 +241,8 @@ final class ServerModule
             $actions = self::customActions($params);
 
             return match ($action) {
-                'applyPlan' => self::provisioning($params)->applyPlan($params),
-                'approveOverAllowance' => self::approveOverAllowance($params),
+                'applyPlan' => self::changed($params, self::provisioning($params)->applyPlan($params)),
+                'approveOverAllowance' => self::changed($params, self::approveOverAllowance($params)),
                 'refresh' => $actions->refresh($params),
                 'retryDomainAttach' => $actions->retryDomainAttach($params),
                 'resendOwnerInvite' => $actions->resendOwnerInvite($params),
@@ -379,8 +389,23 @@ final class ServerModule
                 $exception::class . ': ' . $exception->getMessage(),
             );
         }
-        if ($result === ProvisionService::SUCCESS) {
-            self::forgetPortal($params);
+
+        return $result;
+    }
+
+    /**
+     * Passes on the answer of a command that changes the portal. Once it succeeds, what was read of the portal
+     * before is out of date, so the next page reads it again.
+     *
+     * @param array<string, mixed> $params
+     */
+    private static function changed(array $params, string $result): string
+    {
+        $link = $result === ProvisionService::SUCCESS
+            ? (new ServiceRepository())->find((int) $params['serviceid'])
+            : null;
+        if ($link?->tenantId !== null) {
+            PortalCache::ofServer($params)->forget($link->tenantId);
         }
 
         return $result;
@@ -432,17 +457,6 @@ final class ServerModule
             return [$link, null, $exception->getMessage()];
         } catch (ApiException | \InvalidArgumentException $exception) {
             return [$link, null, ErrorText::describe($exception)];
-        }
-    }
-
-    /**
-     * @param array<string, mixed> $params
-     */
-    private static function forgetPortal(array $params): void
-    {
-        $link = (new ServiceRepository())->find((int) ($params['serviceid'] ?? 0));
-        if ($link !== null && $link->tenantId !== null) {
-            PortalCache::ofServer($params)->forget($link->tenantId);
         }
     }
 

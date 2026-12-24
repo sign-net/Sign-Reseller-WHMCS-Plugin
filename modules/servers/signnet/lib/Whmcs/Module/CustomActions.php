@@ -137,7 +137,7 @@ final class CustomActions
         if ($holder !== null && $holder->serviceId !== $serviceId) {
             return sprintf('That portal is linked to service #%d.', $holder->serviceId);
         }
-        $portal = $this->client->getPrivateLabel($label->tenantId);
+        $portal = $this->portals->get($this->client, $label->tenantId, true);
         $link = WhmcsSuspension::observe($link, PortalSuspension::of($portal))->with([
             'tenantId' => $label->tenantId,
             'hostname' => $label->primaryHost,

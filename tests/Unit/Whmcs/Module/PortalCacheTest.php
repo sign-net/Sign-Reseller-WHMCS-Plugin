@@ -248,12 +248,87 @@ final class PortalCacheTest extends ModuleTestCase
         $this->transport->queueError(429, 'too_many_requests', ['Retry-After' => '600']);
         $this->clientArea();
         $this->transport->queueData(R::label());
-        $this->transport->queueData(R::label());
 
         self::assertSame('success', signnet_refresh($this->params()));
 
         self::assertFalse($this->clientArea()['loadFailed']);
-        self::assertSame([...self::FIRST_CALLS, self::READ, self::READ, self::READ], $this->calls());
+        self::assertSame([...self::FIRST_CALLS, self::READ, self::READ], $this->calls());
+    }
+
+    /**
+     * @return iterable<string, array{callable-string, list<string>}>
+     */
+    public static function commandsThatReadThePortal(): iterable
+    {
+        yield 'Refresh from Sign.net' => ['signnet_refresh', [self::READ]];
+        yield 'Check again' => ['signnet_checkDomain', [self::READ]];
+        yield 'Resend owner invite' => [
+            'signnet_resendOwnerInvite',
+            [self::READ, 'POST ' . R::LABEL . '/users/u-owner/invite'],
+        ];
+    }
+
+    /**
+     * @param callable-string $command
+     * @param list<string> $calls
+     */
+    #[Test]
+    #[DataProvider('commandsThatReadThePortal')]
+    public function theNextPageShowsWhatACommandReadOfThePortal(string $command, array $calls): void
+    {
+        $this->queueToken();
+        $this->transport->queueData(R::label());
+        $this->transport->queueData(['status' => 'sent']);
+
+        self::assertSame('success', $command($this->params()));
+
+        self::assertFalse($this->clientArea()['loadFailed']);
+        self::assertSame([...self::FIRST_CALLS, ...$calls], $this->calls());
+    }
+
+    /**
+     * @return iterable<string, array{callable-string, list<array<string, mixed>>, list<string>}>
+     */
+    public static function commandsThatChangeThePortal(): iterable
+    {
+        $planCheck = [[R::assignment()], ['GET ' . R::LABEL . '/package']];
+        yield 'Create' => ['signnet_CreateAccount', ...$planCheck];
+        yield 'Upgrade/Downgrade' => ['signnet_ChangePackage', ...$planCheck];
+        yield 'Apply plan' => ['signnet_applyPlan', ...$planCheck];
+        yield 'Approve over-allowance & retry' => ['signnet_approveOverAllowance', ...$planCheck];
+        yield 'Suspend' => ['signnet_SuspendAccount', [R::label()], ['POST ' . R::LABEL . '/suspend']];
+        $active = R::label(['status' => 'Active', 'suspendedAt' => null, 'suspendedBy' => null]);
+        yield 'Unsuspend' => ['signnet_UnsuspendAccount', [$active], [self::READ]];
+
+        $attach = 'POST ' . R::LABEL . '/domain/attach';
+        $attached = ['attached' => true, 'verified' => false, 'records' => [], 'note' => null];
+        yield 'Retry domain attach' => ['signnet_retryDomainAttach', [['domainSetup' => $attached]], [$attach]];
+        yield 'Check again, for an address that is not attached yet' => [
+            'signnet_checkDomain',
+            [R::label(['domainSetup' => ['attached' => false] + $attached]), ['domainSetup' => $attached]],
+            [self::READ, $attach],
+        ];
+    }
+
+    /**
+     * @param callable-string $command
+     * @param list<array<string, mixed>> $answers Sign.net's to the command.
+     * @param list<string> $calls The command's.
+     */
+    #[Test]
+    #[DataProvider('commandsThatChangeThePortal')]
+    public function theNextPageReadsAgainAPortalACommandChanged(string $command, array $answers, array $calls): void
+    {
+        $this->queueToken();
+        foreach ([R::label(), ...$answers, R::label()] as $answer) {
+            $this->transport->queueData($answer);
+        }
+        $this->clientArea();
+
+        self::assertSame('success', $command($this->params()));
+
+        self::assertFalse($this->clientArea()['loadFailed']);
+        self::assertSame([...self::FIRST_CALLS, self::READ, ...$calls, self::READ], $this->calls());
     }
 
     #[Test]
@@ -264,16 +339,15 @@ final class PortalCacheTest extends ModuleTestCase
         $this->clientArea();
         $this->transport->queueData(R::labels([R::TENANT_ID => R::HOST]));
         $this->transport->queueData(R::label());
-        $this->transport->queueData(R::label());
 
         self::assertSame('success', signnet_unlinkPortal($this->params()));
         self::assertSame('success', signnet_linkPortal($this->params(['username' => R::TENANT_ID])));
 
         self::assertFalse($this->clientArea()['loadFailed']);
         self::assertSame(
-            [...self::FIRST_CALLS, self::READ, 'GET ' . R::LABELS, self::READ, self::READ],
+            [...self::FIRST_CALLS, self::READ, 'GET ' . R::LABELS, self::READ],
             $this->calls(),
-            'Linking reads the portal to name its owner, and the next view reads it again.',
+            'Linking reads the portal to name its owner, and the next view shows what it read.',
         );
     }
 
