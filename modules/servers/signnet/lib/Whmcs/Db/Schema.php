@@ -33,9 +33,15 @@ final class Schema
 
     public static function install(): void
     {
-        $schema = Capsule::schema();
+        self::installServices();
+        self::installTokens();
+        self::installCache();
+    }
 
-        if (!$schema->hasTable(self::SERVICES)) {
+    /** Each table is made as the first version made it; what later versions added is written once, below it. */
+    private static function installServices(): void
+    {
+        if (!Capsule::schema()->hasTable(self::SERVICES)) {
             self::createTable(self::SERVICES, static function (Blueprint $table): void {
                 $table->unsignedInteger('service_id')->primary();
                 $table->unsignedInteger('server_id');
@@ -53,15 +59,6 @@ final class Schema
                 $table->text('last_error')->nullable();
                 $table->unsignedInteger('created_at');
                 $table->unsignedInteger('updated_at');
-                $table->unsignedInteger('suspended_outside_at')->nullable();
-                $table->integer('order_id')->nullable();
-                $table->unsignedInteger('suspend_attempt_at')->nullable();
-                $table->unsignedBigInteger('whmcs_suspended_at')->nullable();
-                $table->text('held_excess')->nullable();
-                $table->unsignedInteger('deletion_allowed_at')->nullable();
-                $table->unsignedInteger('owner_not_emailed_at')->nullable();
-                $table->string('registered_on', 10)->nullable();
-                $table->unsignedInteger('last_attempt_at')->nullable();
             });
         }
 
@@ -99,15 +96,16 @@ final class Schema
         self::addColumn(self::SERVICES, 'last_attempt_at', static function (Blueprint $table): void {
             $table->unsignedInteger('last_attempt_at')->nullable();
         });
+    }
 
-        if (!$schema->hasTable(self::TOKENS)) {
+    private static function installTokens(): void
+    {
+        if (!Capsule::schema()->hasTable(self::TOKENS)) {
             self::createTable(self::TOKENS, static function (Blueprint $table): void {
                 $table->string('fingerprint', 64)->primary();
                 $table->text('access_token')->nullable();
                 $table->text('scopes')->nullable();
                 $table->unsignedInteger('expires_at')->nullable();
-                $table->string('slug', 253)->nullable();
-                $table->string('base_host', 253)->nullable();
                 $table->unsignedInteger('blocked_until')->nullable();
                 $table->string('block_reason', 255)->nullable();
                 $table->unsignedInteger('updated_at');
@@ -122,8 +120,11 @@ final class Schema
         self::addColumn(self::TOKENS, 'base_host', static function (Blueprint $table): void {
             $table->string('base_host', 253)->nullable();
         });
+    }
 
-        if (!$schema->hasTable(self::CACHE)) {
+    private static function installCache(): void
+    {
+        if (!Capsule::schema()->hasTable(self::CACHE)) {
             self::createTable(self::CACHE, static function (Blueprint $table): void {
                 $table->string('cache_key', 191)->primary();
                 $table->mediumText('payload');
