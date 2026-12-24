@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SignNet\Whmcs\Provisioning;
 
 use SignNet\Whmcs\Db\ServiceLink;
+use SignNet\Whmcs\Db\WhmcsServices;
 use WHMCS\Database\Capsule;
 
 /**
@@ -63,8 +64,18 @@ final class TerminationGuard
         return max(0, (int) $link->deletionAllowedAt + self::ALLOWED_SECONDS - time());
     }
 
+    /**
+     * Whether the client asked to cancel this service. A request from before the service was registered is that
+     * of a deleted service, whose id WHMCS gave this one.
+     */
     private static function hasCancellationRequest(int $serviceId): bool
     {
-        return Capsule::table('tblcancelrequests')->where('relid', $serviceId)->exists();
+        $requests = Capsule::table('tblcancelrequests')->where('relid', $serviceId);
+        $registeredOn = WhmcsServices::identity($serviceId)?->registeredOn;
+        if ($registeredOn !== null) {
+            $requests->where('date', '>=', $registeredOn);
+        }
+
+        return $requests->exists();
     }
 }

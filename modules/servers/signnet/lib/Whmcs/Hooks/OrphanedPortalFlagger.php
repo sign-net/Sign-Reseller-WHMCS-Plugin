@@ -9,8 +9,9 @@ use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
 
 /**
- * Warns when a WHMCS service is deleted (ServiceDelete) while its portal is live, or may be because Sign.net never
- * answered the call that was to make it: nothing would bill or terminate it any more. The link is kept, and the
+ * Keeps the link of a WHMCS service that is deleted (ServiceDelete) as the deleted service's, so no newer
+ * service WHMCS gives the same id takes it for its own. Warns when its portal is still live, or may be because
+ * Sign.net never answered the call that was to make it: nothing would bill or terminate it any more, and the
  * dashboard lists it.
  */
 final class OrphanedPortalFlagger
@@ -22,13 +23,18 @@ final class OrphanedPortalFlagger
     {
         // A service can be deleted before any module call or addon page has made the tables.
         Schema::ensure();
+        $services = new ServiceRepository();
         $serviceId = $vars['serviceid'] ?? null;
-        $link = is_numeric($serviceId) ? (new ServiceRepository())->find((int) $serviceId) : null;
-        $warning = $link === null ? null : self::warning($link);
+        $link = is_numeric($serviceId) ? $services->find((int) $serviceId) : null;
+        if ($link === null) {
+            return;
+        }
+        $warning = self::warning($link);
         if ($warning !== null) {
             $clientId = $vars['userid'] ?? null;
             logActivity('Sign.net: ' . $warning, is_numeric($clientId) ? (int) $clientId : 0);
         }
+        $services->saveChanges($link, $link->with(['orderId' => ServiceLink::ORDER_OF_DELETED_SERVICE]));
     }
 
     private static function warning(ServiceLink $link): ?string

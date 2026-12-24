@@ -28,14 +28,27 @@ final class ServiceRepository
     public function forService(int $serviceId): ?ServiceLink
     {
         $link = $this->find($serviceId);
-        if ($link === null || $link->isForOrder(WhmcsServices::orderId($serviceId))) {
+        $service = WhmcsServices::identity($serviceId);
+        if ($link === null || $service === null) {
             return $link;
         }
+        if ($link->isFor($service)) {
+            return $this->withDateOf($service, $link);
+        }
         if ($link->isLive()) {
-            throw new OrphanedLinkException($link);
+            throw new OrphanedLinkException($link, $service);
         }
 
         return null;
+    }
+
+    /** Keeps the registration date the service has now: it tells the service from a newer one given its id. */
+    private function withDateOf(ServiceIdentity $service, ServiceLink $link): ServiceLink
+    {
+        $now = $link->with(['registeredOn' => $service->registeredOn ?? $link->registeredOn]);
+        $this->saveChanges($link, $now);
+
+        return $now;
     }
 
     public function findByTenant(string $tenantId): ?ServiceLink
@@ -74,16 +87,21 @@ final class ServiceRepository
     }
 
     /**
-     * Saves the link. A link saved for the first time records the WHMCS order of its service.
+     * Saves the link. A link saved for the first time records the WHMCS order and registration date of its
+     * service.
      */
     public function save(ServiceLink $link): ServiceLink
     {
         $now = time();
-        $saved = $link->createdAt > 0 ? $link->with(['updatedAt' => $now]) : $link->with([
-            'orderId' => $link->orderId ?? WhmcsServices::orderId($link->serviceId),
-            'createdAt' => $now,
-            'updatedAt' => $now,
-        ]);
+        if ($link->createdAt === 0) {
+            $service = WhmcsServices::identity($link->serviceId);
+            $link = $link->with([
+                'orderId' => $link->orderId ?? $service?->orderId,
+                'registeredOn' => $link->registeredOn ?? $service?->registeredOn,
+                'createdAt' => $now,
+            ]);
+        }
+        $saved = $link->with(['updatedAt' => $now]);
         Capsule::table(Schema::SERVICES)->updateOrInsert(
             ['service_id' => $saved->serviceId],
             $saved->toRow(),

@@ -62,6 +62,38 @@ final class TerminationServiceTest extends ModuleTestCase
         self::assertNull($this->link()->lastError);
     }
 
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function registrationDates(): iterable
+    {
+        yield 'registered before the client asked' => ['2026-01-15'];
+        yield 'registered the day the client asked' => ['2026-06-30'];
+        yield 'without a registration date' => ['0000-00-00'];
+    }
+
+    #[Test]
+    #[DataProvider('registrationDates')]
+    public function aRequestMadeSinceTheServiceWasRegisteredIsTheClients(string $registeredOn): void
+    {
+        $this->registerServiceAndAskToCancelIt($registeredOn, '2026-06-30 09:30:00');
+        $this->queueToken();
+        $this->transport->queueData(['status' => 'deprovisioned']);
+
+        self::assertSame('success', $this->service()->terminate($this->params()));
+    }
+
+    #[Test]
+    public function aRequestFromBeforeTheServiceWasRegisteredIsADeletedServicesWithTheSameId(): void
+    {
+        $this->registerServiceAndAskToCancelIt('2026-07-01', '2026-06-30 23:59:59');
+
+        $result = $this->service()->terminate($this->params());
+
+        self::assertStringStartsWith('Not deleted:', $result);
+        self::assertSame([], $this->calls());
+    }
+
     #[Test]
     public function anotherServicesCancellationRequestDeletesNothing(): void
     {
@@ -354,6 +386,14 @@ final class TerminationServiceTest extends ModuleTestCase
             lastError: 'Sign.net did not confirm that the portal was created.',
         ));
         Capsule::table(Schema::SERVICES)->update(['updated_at' => $lastCallAt ?? $firstCallAt]);
+    }
+
+    private function registerServiceAndAskToCancelIt(string $registeredOn, string $askedAt): void
+    {
+        $this->insertService(self::SERVICE_ID, 'Active');
+        Capsule::table('tblhosting')->where('id', self::SERVICE_ID)->update(['regdate' => $registeredOn]);
+        Capsule::table('tblcancelrequests')
+            ->insert(['relid' => self::SERVICE_ID, 'date' => $askedAt, 'reason' => 'Moving on']);
     }
 
     private function service(): TerminationService

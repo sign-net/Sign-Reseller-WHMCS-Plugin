@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SignNet\Whmcs\Admin\Dashboard\Problems;
 
 use SignNet\Whmcs\Admin\Dashboard\AttentionItem;
+use SignNet\Whmcs\Db\OrphanedLinkException;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Provisioning\UnansweredCall;
 
@@ -35,9 +36,10 @@ final class OrphanProblems
         return sprintf(
             'WHMCS has given the deleted service\'s id to a newer service, which leaves this portal alone. Note its '
             . 'tenant id, %2$s, before you click "Unlink (keeps the portal)" on service #%1$d: after that, WHMCS '
-            . 'lists the portal nowhere. Then terminate the portal in Sign.net, or link it to another service.',
+            . 'lists the portal nowhere. Then terminate the portal in Sign.net, or link it to another service.%3$s',
             $case->link->serviceId,
             (string) $case->link->tenantId,
+            OrphanedLinkException::ifOnlyTheDateChanged($case->link, $case->service),
         );
     }
 

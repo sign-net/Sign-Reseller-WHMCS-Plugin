@@ -6,7 +6,9 @@ namespace SignNet\Tests\Unit\Whmcs\Db;
 
 use PHPUnit\Framework\Attributes\Test;
 use SignNet\ResellerApi\Auth\AccessToken;
+use SignNet\ResellerApi\Exception\TransportException;
 use SignNet\Tests\Support\DatabaseTestCase;
+use SignNet\Tests\Support\FakeMysqlConnection;
 use SignNet\Whmcs\Db\DbTokenStore;
 use SignNet\Whmcs\Db\Schema;
 use WHMCS\Database\Capsule;
@@ -114,5 +116,38 @@ final class DbTokenStoreTest extends DatabaseTestCase
     public function itRunsWorkUnderItsLockAndReturnsTheResult(): void
     {
         self::assertSame('done', (new DbTokenStore())->withLock(self::FINGERPRINT, static fn (): string => 'done'));
+    }
+
+    #[Test]
+    public function itWaitsForAnotherRequestAsLongAsItIsTold(): void
+    {
+        $server = FakeMysqlConnection::open('whmcs', new \ArrayObject());
+
+        (new DbTokenStore(5))->withLock(self::FINGERPRINT, static fn (): bool => true);
+
+        self::assertSame([5], $server->lockWaits);
+    }
+
+    #[Test]
+    public function aCallThatWaitedInVainForAnotherRequestsTokenNeverLeft(): void
+    {
+        $store = new DbTokenStore();
+        /** @var \ArrayObject<string, FakeMysqlConnection> $heldLocks */
+        $heldLocks = new \ArrayObject();
+        FakeMysqlConnection::open('whmcs', $heldLocks);
+
+        $failure = $store->withLock(self::FINGERPRINT, static function () use ($store, $heldLocks): ?\Throwable {
+            FakeMysqlConnection::open('whmcs', $heldLocks);
+            try {
+                $store->withLock(self::FINGERPRINT, static fn (): string => 'ran without the lock');
+            } catch (\Throwable $exception) {
+                return $exception;
+            }
+
+            return null;
+        });
+
+        self::assertInstanceOf(TransportException::class, $failure);
+        self::assertFalse($failure->requestSent);
     }
 }

@@ -63,7 +63,7 @@ Use these values, so the messages you see match this guide.
 |---|---|
 | Your own packages | `QA1-START` “QA Starter”: Monthly, base price 19.00, Documents 100, Seats 5, Templates 3.<br>`QA1-PRO` “QA Pro”: Monthly, base price 49.00, Documents 500, Seats 20, Templates 10, Notarisations 20.<br>`QA1-YEAR` “QA Yearly”: Annually, base price 190.00, Documents 100, Seats 5 (B13). |
 | Add-ons | `QA1-SEATS` “5 extra seats”: Monthly, 5.00 per unit, grants Seats 5.<br>`QA1-TAGS`, named `<i>QA</i> & "tags" &amp;`: Monthly, 1.00 per unit, grants Seats 1 (B10).<br>`QA1.DOT` “QA dot”: Monthly, 1.00 per unit, grants Seats 1 (B11).<br>`QA1-ONCE` “QA once”: One time, 20.00 per unit, grants Documents 50 (B14). |
-| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p17.qa1.example.com`, as each case says. Only p01 needs DNS; from its fourth day the Dashboard lists an active portal without it (C13). |
+| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p20.qa1.example.com`, as each case says. Only p01 needs DNS; from its fourth day the Dashboard lists an active portal without it (C13). |
 
 ### On Sign.net staging
 
@@ -1251,7 +1251,9 @@ changes the order the plugin recorded for a service, which looks the same to it.
     deleted service's id to a newer service, which leaves this portal alone. Note its tenant id, <id>, before you
     click "Unlink (keeps the portal)" on service #<id>: after that, WHMCS lists the portal nowhere. Then terminate
     the portal in Sign.net, or link it to another service.”;
-  - the client area shows “Setting up”, and not p12's address.
+  - the client area shows “Unavailable”, and not p12's address;
+  - the activity log has one entry for these pages, however often they are opened within an hour: “Sign.net: the
+    service page could not show the portal of service #<id>:”, then the same message.
 - [ ] In step 6, both succeed. The service's Sign.net fields show p12 again, and the Dashboard no longer lists it.
 - [ ] Step 7 deletes p12.
 
@@ -1302,6 +1304,46 @@ so this case changes what the plugin recorded for a service, which looks the sam
   manages (tenant <id>): terminate it in Sign.net, or link it to another service.”
 - [ ] In step 4, the Dashboard no longer lists it.
 - [ ] In step 5, checkout accepts the address, and the new portal is made.
+
+**G12 · normal · A deleted service's id, when neither service has an order**
+
+A service that an import or a script added may have no order. The plugin tells such services apart by their
+registration date, so this case takes the order off a service and changes its registration date, which looks the
+same to it.
+
+1. Order and pay QA Starter on `p18.qa1.example.com`, and note the service's id.
+2. In WHMCS's database, run:
+
+   ```sql
+   UPDATE tblhosting SET orderid = 0 WHERE id = <id>;
+   UPDATE mod_signnet_services SET order_id = 0 WHERE service_id = <id>;
+   ```
+
+3. Set the service's Registration Date a week back and save. Click “Refresh from Sign.net”.
+4. Empty the service's Username, set its Registration Date back another week, and save. Click “Refresh from
+   Sign.net” again, and look at the addon's Dashboard.
+5. Put p18's tenant id, which the message of step 4 gives, in the service's Username and save. Click “Refresh from
+   Sign.net”, then terminate p18.
+
+- [ ] In step 3, the refresh succeeds: the service's Username still names its portal.
+- [ ] In step 4, the refresh is refused with G9's message, for p18. It ends “If #<id> is still the same service and
+  only its registration date was changed, put the tenant id in its Username and save it instead.” The Dashboard
+  lists “WHMCS service deleted, portal still live” against “#<id>”, and its text ends the same.
+- [ ] In step 5, both succeed.
+
+**G13 · normal · A cancellation request older than the service**
+
+WHMCS may still hold the cancellation request of a deleted service when it gives its id to a new one. The plugin
+counts only a request made on or after the service's registration date, so this case moves that date past the
+request, which looks the same to it.
+
+1. Order and pay QA Starter on `p19.qa1.example.com`. As the client, request its cancellation, choosing Immediate.
+2. Set the service's Registration Date to tomorrow and save. Run WHMCS's cron, or wait for its daily run.
+3. Set the Registration Date back and save. Run “Terminate” from the admin area.
+
+- [ ] After step 2, p19 still exists, and the module's answer to the cron's Terminate, in WHMCS's module queue,
+  starts “Not deleted:”.
+- [ ] Step 3 deletes p19.
 
 ### H. The allowance
 
@@ -1458,6 +1500,42 @@ secret).
 - [ ] Note whether the settings from A5 are still there. That is up to WHMCS, which does not document it. If they are
   gone, set them again.
 
+**I4 · normal · When Sign.net cannot be reached**
+
+1. Order and pay QA Starter on `p20.qa1.example.com`, and note the service's id.
+2. In the server from A2, change the Hostname to `192.0.2.1`, an address where nothing answers. Click “Test
+   Connection”, then save.
+3. A minute later, open the service as the test client, and reload the page twice.
+4. Open the service in the admin area.
+5. Open the addon's Dashboard.
+6. Put the server's Hostname back and save. On the service, click “Refresh from Sign.net”, then terminate p20.
+
+- [ ] In step 2, Test Connection says “Could not reach Sign.net: …” within ten seconds.
+- [ ] In step 3, the page opens within ten seconds, and each reload at once. It says “We could not load your
+  portal's details right now. Please try again later.” It shows Status “Unavailable”, and p20's address as
+  plain text.
+- [ ] The activity log has one entry for step 3: “Sign.net: the client area could not show the portal of service
+  #<id>: Could not reach Sign.net: …”.
+- [ ] In step 4, “Sign.net portal” still links to the address, and “Portal status” reads “Unavailable” with the
+  same reason.
+- [ ] In step 5, the page opens within ten seconds, and says “Could not reach Sign.net: …” in place of the
+  allowance.
+- [ ] In step 6, both succeed.
+
+**I5 · normal · The server module's folder is missing**
+
+1. Move the folder `modules/servers/signnet/` out of WHMCS.
+2. Open the shop's home page and the admin area's home page.
+3. Open Addons → Sign.net Reseller, then System Settings → Addon Modules.
+4. Put the folder back, and open Addons → Sign.net Reseller again.
+
+- [ ] In step 2, both pages open.
+- [ ] In step 3, the addon's page and its description in Addon Modules both say “Sign.net Reseller cannot run: the
+  folder modules/servers/signnet is missing or incomplete. Upload it again from the plugin's zip file. To remove
+  the plugin instead, deactivate this addon (System Settings > Addon Modules), then delete the folder
+  modules/addons/signnet_reseller.”
+- [ ] After step 4, the addon opens its Dashboard, and the settings from A5 are kept.
+
 ### J. WHMCS 8.13
 
 1. On the WHMCS 8.13 install, do the [In WHMCS](#in-whmcs) setup steps.
@@ -1493,6 +1571,9 @@ fails, the assumption is probably what broke.
 | WHMCS keeps the reason it suspended a service for in `tblhosting.suspendreason`, as it passed it to the module | D9 step 3: the Dashboard does not list the service |
 | Moving a service to another client keeps its `tblhosting.orderid` | G9 step 2: the refresh succeeds |
 | A module command is given the service's Username and Domain as the database holds them, also once the plugin has changed them | F4: after step 1 empties Username, steps 2, 3 and 5 find each portal by its address in Domain |
+| WHMCS keeps a service's Registration Date in `tblhosting.regdate` | G12 step 4: the refresh is refused |
+| WHMCS keeps the day of a cancellation request in `tblcancelrequests.date` | G6: the cron deletes p04 the day it was ordered. G13 step 2: it leaves p19 alone |
+| WHMCS keeps an addon's settings while its configuration names none | I5: the settings from A5 are kept |
 
 It also checks what the plugin assumes of Sign.net's reseller console, which it calls with the API key:
 

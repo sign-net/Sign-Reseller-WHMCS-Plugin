@@ -36,7 +36,7 @@ final class Schema
         $schema = Capsule::schema();
 
         if (!$schema->hasTable(self::SERVICES)) {
-            $schema->create(self::SERVICES, static function (Blueprint $table): void {
+            self::createTable(self::SERVICES, static function (Blueprint $table): void {
                 $table->unsignedInteger('service_id')->primary();
                 $table->unsignedInteger('server_id');
                 $table->string('tenant_id', 32)->nullable()->unique();
@@ -60,6 +60,7 @@ final class Schema
                 $table->text('held_excess')->nullable();
                 $table->unsignedInteger('deletion_allowed_at')->nullable();
                 $table->unsignedInteger('owner_not_emailed_at')->nullable();
+                $table->string('registered_on', 10)->nullable();
                 $table->index(['server_id', 'hostname']);
             });
         }
@@ -90,9 +91,13 @@ final class Schema
         self::addColumn(self::SERVICES, 'owner_not_emailed_at', static function (Blueprint $table): void {
             $table->unsignedInteger('owner_not_emailed_at')->nullable();
         });
+        // The registration date of the service each link was made for, which tells services without an order apart.
+        self::addColumn(self::SERVICES, 'registered_on', static function (Blueprint $table): void {
+            $table->string('registered_on', 10)->nullable();
+        });
 
         if (!$schema->hasTable(self::TOKENS)) {
-            $schema->create(self::TOKENS, static function (Blueprint $table): void {
+            self::createTable(self::TOKENS, static function (Blueprint $table): void {
                 $table->string('fingerprint', 64)->primary();
                 $table->text('access_token')->nullable();
                 $table->text('scopes')->nullable();
@@ -115,7 +120,7 @@ final class Schema
         });
 
         if (!$schema->hasTable(self::CACHE)) {
-            $schema->create(self::CACHE, static function (Blueprint $table): void {
+            self::createTable(self::CACHE, static function (Blueprint $table): void {
                 $table->string('cache_key', 191)->primary();
                 $table->mediumText('payload');
                 $table->unsignedInteger('expires_at');
@@ -165,8 +170,24 @@ final class Schema
     }
 
     /**
-     * Adds a column to a table an earlier version created. Two processes may both find it missing;
-     * the loser's error is harmless once the column exists.
+     * Creates a table that was missing. Two processes may both find it missing; the loser's error is
+     * harmless once the table exists.
+     *
+     * @param \Closure(Blueprint): void $define
+     */
+    private static function createTable(string $table, \Closure $define): void
+    {
+        try {
+            Capsule::schema()->create($table, $define);
+        } catch (QueryException $exception) {
+            if (!Capsule::schema()->hasTable($table)) {
+                throw $exception;
+            }
+        }
+    }
+
+    /**
+     * Adds a column to a table an earlier version created. The same two processes may find it missing.
      *
      * @param \Closure(Blueprint): void $define
      */

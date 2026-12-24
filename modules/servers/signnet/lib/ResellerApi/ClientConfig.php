@@ -25,6 +25,8 @@ final class ClientConfig
      * @param int $timeout Seconds allowed for a whole call.
      * @param int $provisionTimeout Seconds allowed for provisioning, which seeds files and
      *     attaches the hostname before it answers.
+     * @param bool $retriesTimeouts Whether a call that timed out may be sent again, as one that failed
+     *     otherwise may. Without it, nobody waits a second time for what was just too slow.
      *
      * @throws \InvalidArgumentException
      */
@@ -36,6 +38,7 @@ final class ClientConfig
         public readonly int $connectTimeout = 10,
         public readonly int $timeout = 30,
         public readonly int $provisionTimeout = 90,
+        public readonly bool $retriesTimeouts = true,
     ) {
         $this->baseUrl = self::normalizeBaseUrl($baseUrl);
         $this->apiKey = $apiKey instanceof ApiKey ? $apiKey : ApiKey::parse($apiKey);

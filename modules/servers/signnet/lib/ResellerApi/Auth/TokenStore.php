@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace SignNet\ResellerApi\Auth;
 
+use SignNet\ResellerApi\Exception\TransportException;
+
 /**
  * Where access tokens and minting pauses live between PHP processes, keyed by
  * ClientConfig::fingerprint(): one entry per key and API address. A pause for every key at an address
@@ -35,14 +37,16 @@ interface TokenStore
 
     /**
      * Runs $callback while holding a lock on this key that excludes every other process using
-     * the same store, and returns its result. Release the lock however $callback ends; when the
-     * lock cannot be taken in reasonable time, throw rather than run $callback unlocked.
+     * the same store, and returns its result. Release the lock however $callback ends.
      *
      * @template T
      *
      * @param callable(): T $callback
      *
      * @return T
+     *
+     * @throws TransportException With nothing sent, when the lock cannot be taken in reasonable time: $callback
+     *     never runs without it.
      */
     public function withLock(string $fingerprint, callable $callback): mixed;
 }

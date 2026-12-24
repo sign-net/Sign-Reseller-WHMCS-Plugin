@@ -139,6 +139,7 @@ final class CurlTransportTest extends TestCase
             self::fail('A request to a closed port succeeded.');
         } catch (TransportException $exception) {
             self::assertFalse($exception->requestSent);
+            self::assertFalse($exception->timedOut);
             self::assertSame('request-2', $exception->requestId);
             self::assertNull($exception->httpStatus);
         }
@@ -152,6 +153,7 @@ final class CurlTransportTest extends TestCase
             self::fail('The request did not time out.');
         } catch (TransportException $exception) {
             self::assertTrue($exception->requestSent);
+            self::assertTrue($exception->timedOut);
         }
     }
 

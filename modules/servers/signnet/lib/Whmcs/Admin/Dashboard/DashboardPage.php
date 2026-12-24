@@ -34,7 +34,7 @@ final class DashboardPage implements Page
     private function allowance(): string
     {
         try {
-            $quota = $this->server->client()->getQuota();
+            $quota = $this->server->pageClient()->getQuota();
         } catch (\Exception $error) {
             return AdminHtml::alert('danger', ErrorText::describe($error));
         }
@@ -50,7 +50,7 @@ final class DashboardPage implements Page
             return AdminHtml::alert('danger', ErrorText::describe($error));
         }
         try {
-            $scopes = $this->server->client()->grantedScopes();
+            $scopes = $this->server->pageClient()->grantedScopes();
         } catch (\Exception $error) {
             return ApiKeyView::render($environment, null) . AdminHtml::alert('danger', ErrorText::describe($error));
         }
@@ -67,8 +67,9 @@ final class DashboardPage implements Page
         $failures = '';
         $labels = [];
         foreach (SignNetServers::active() as $serverId => $name) {
+            $server = $serverId === $this->server->serverId ? $this->server : new SignNetServer($serverId);
             try {
-                $labels[$serverId] = (new SignNetServer($serverId))->client()->listPrivateLabels();
+                $labels[$serverId] = $server->pageClient()->listPrivateLabels();
             } catch (\Exception $error) {
                 $failures .= AdminHtml::alert('danger', sprintf(
                     'Portals on the server %s were not compared with Sign.net: %s',

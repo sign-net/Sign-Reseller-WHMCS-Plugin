@@ -132,6 +132,8 @@ final class CurlTransport implements Transport
             ),
             $this->requestSent($handle, $errorNumber, $request),
             $request->header('X-Request-Id'),
+            null,
+            $errorNumber === CURLE_OPERATION_TIMEDOUT,
         );
     }
 

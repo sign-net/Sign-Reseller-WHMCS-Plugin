@@ -81,8 +81,9 @@ final class HostnameClaims
     /** Whether WHMCS has deleted the service, and perhaps given its id to a newer one. */
     private static function wasDeleted(ServiceLink $link): bool
     {
-        return WhmcsServices::status($link->serviceId) === null
-            || !$link->isForOrder(WhmcsServices::orderId($link->serviceId));
+        $service = WhmcsServices::identity($link->serviceId);
+
+        return $service === null || !$link->isFor($service);
     }
 
     private static function isKeptByItsPortal(ServiceLink $link): bool

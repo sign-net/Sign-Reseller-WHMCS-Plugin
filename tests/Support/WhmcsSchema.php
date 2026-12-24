@@ -22,6 +22,7 @@ final class WhmcsSchema
             $table->unsignedInteger('orderid')->nullable()->default(0);
             $table->unsignedInteger('packageid')->default(0);
             $table->unsignedInteger('server')->default(0);
+            $table->date('regdate')->nullable();
             $table->string('domain')->default('');
             $table->string('username')->default('');
             $table->string('domainstatus')->default('Pending');
@@ -48,6 +49,7 @@ final class WhmcsSchema
 
         $schema->create('tblcancelrequests', static function (Blueprint $table): void {
             $table->increments('id');
+            $table->dateTime('date')->nullable();
             $table->unsignedInteger('relid');
             $table->string('type')->default('End of Billing Period');
             $table->text('reason');

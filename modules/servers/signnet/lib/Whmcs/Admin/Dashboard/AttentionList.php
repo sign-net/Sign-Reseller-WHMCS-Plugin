@@ -16,6 +16,7 @@ use SignNet\Whmcs\Admin\Dashboard\Problems\ServiceCase;
 use SignNet\Whmcs\Admin\Dashboard\Problems\StatusProblems;
 use SignNet\Whmcs\Db\Rows;
 use SignNet\Whmcs\Db\Schema;
+use SignNet\Whmcs\Db\ServiceIdentity;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Provisioning\ProductSettings;
 use SignNet\Whmcs\Support\Settings;
@@ -59,7 +60,7 @@ final class AttentionList
      */
     private static function problems(ServiceCase $case): array
     {
-        if ($case->hasLostItsService) {
+        if ($case->hasLostItsService()) {
             return OrphanProblems::of($case);
         }
 
@@ -96,7 +97,8 @@ final class AttentionList
     private static function serviceCase(array $row, array $portals): ServiceCase
     {
         $link = ServiceLink::fromRow($row);
-        $isItsService = $row['hosting_id'] !== null && $link->isForOrder((int) $row['hosting_orderid']);
+        $service = ServiceIdentity::fromRow($row, 'hosting_');
+        $isItsService = $row['hosting_id'] !== null && $link->isFor($service);
         // A newer service with a deleted one's id may be on another server than the portal it left behind.
         $server = $isItsService ? (int) $row['hosting_server'] : $link->serverId;
 
@@ -104,14 +106,14 @@ final class AttentionList
             $link,
             $row['hosting_id'] === null ? null : (int) $row['hosting_userid'],
             (string) $row['hosting_status'],
-            !$isItsService,
+            $service,
             $row['product_module'] === Version::MODULE ? ProductSettings::fromParams($row)->packageId : null,
             $portals[$server] ?? null,
         );
     }
 
     /**
-     * Every portal link with its WHMCS service's client, status, order and product (null columns when the service
+     * Every portal link with its WHMCS service's client, status, identity and product (null columns when the service
      * is gone).
      *
      * @return list<array<string, mixed>>
@@ -123,8 +125,9 @@ final class AttentionList
                 ->leftJoin('tblhosting as hosting', 'hosting.id', '=', 'links.service_id')
                 ->leftJoin('tblproducts as products', 'products.id', '=', 'hosting.packageid')
                 ->select('links.*', 'hosting.id as hosting_id', 'hosting.userid as hosting_userid')
-                ->addSelect('hosting.domainstatus as hosting_status', 'hosting.orderid as hosting_orderid')
-                ->addSelect('hosting.server as hosting_server')
+                ->addSelect('hosting.domainstatus as hosting_status', 'hosting.server as hosting_server')
+                ->addSelect('hosting.orderid as hosting_orderid', 'hosting.regdate as hosting_regdate')
+                ->addSelect('hosting.username as hosting_username')
                 ->addSelect('products.servertype as product_module', 'products.configoption1')
                 ->orderBy('links.service_id'),
         );

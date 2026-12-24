@@ -58,7 +58,6 @@ final class LinkActions
         $link = ManagedPortal::link($this->links->find((int) $params['serviceid']));
         WhmcsServices::forgetPortal($link);
         $this->links->save($link->unlinked());
-        PortalCache::forget((string) $link->tenantId);
         logActivity(sprintf(
             'Sign.net: service #%d unlinked from the portal %s (tenant %s); the portal itself was not changed.',
             $link->serviceId,

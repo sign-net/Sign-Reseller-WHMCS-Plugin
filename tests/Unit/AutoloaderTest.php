@@ -6,6 +6,7 @@ namespace SignNet\Tests\Unit;
 
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use SignNet\Tests\Support\PhpProcess;
 
 /**
  * Runs the plugin's own autoloader in a fresh PHP process, without Composer.
@@ -30,20 +31,7 @@ final class AutoloaderTest extends TestCase
     public function itLoadsThePluginClassesAndRegistersOnlyOnce(): void
     {
         $autoload = dirname(__DIR__, 2) . '/modules/servers/signnet/lib/autoload.php';
-        $process = proc_open(
-            [PHP_BINARY, '-r', self::SCRIPT, $autoload],
-            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
-            $pipes,
-        );
-        if (!is_resource($process)) {
-            self::fail('Could not start a PHP process.');
-        }
-        $output = (string) stream_get_contents($pipes[1]);
-        $errors = (string) stream_get_contents($pipes[2]);
-        fclose($pipes[1]);
-        fclose($pipes[2]);
 
-        self::assertSame(0, proc_close($process), $errors);
         self::assertSame(
             [
                 'registered' => 1,
@@ -53,7 +41,7 @@ final class AutoloaderTest extends TestCase
                 'missing' => false,
                 'foreign' => false,
             ],
-            json_decode($output, true, 512, JSON_THROW_ON_ERROR),
+            PhpProcess::run(self::SCRIPT, $autoload),
         );
     }
 }

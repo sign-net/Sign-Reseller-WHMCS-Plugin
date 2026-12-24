@@ -14,7 +14,16 @@ if (!defined('WHMCS')) {
     die('This file cannot be accessed directly');
 }
 
-require_once __DIR__ . '/../../servers/signnet/lib/autoload.php';
+$signnetAutoload = __DIR__ . '/../../servers/signnet/lib/autoload.php';
+if (is_file($signnetAutoload)) {
+    require_once $signnetAutoload;
+}
+
+// The classes are in the server module's folder. When it is missing or incomplete, WHMCS's pages must still
+// open, so nothing is hooked; the addon's page says what is wrong.
+if (!class_exists(\SignNet\Whmcs\Hooks\HookGuard::class)) {
+    return;
+}
 
 add_hook('ShoppingCartValidateCheckout', 1, static function (): array {
     return \SignNet\Whmcs\Hooks\HookGuard::run(

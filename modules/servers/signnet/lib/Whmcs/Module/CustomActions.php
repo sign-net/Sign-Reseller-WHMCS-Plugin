@@ -32,9 +32,13 @@ final class CustomActions
 
     private const DNS_CHECK_INTERVAL_SECONDS = 60;
 
+    /**
+     * @param PortalCache $portals What was read of the server's portals.
+     */
     public function __construct(
         private readonly ResellerClient $client,
         private readonly ServiceRepository $links,
+        private readonly PortalCache $portals,
     ) {
     }
 
@@ -50,7 +54,7 @@ final class CustomActions
     public function refresh(array $params): string
     {
         $link = $this->linked($params);
-        $label = PortalCache::get($this->client, $link, true);
+        $label = $this->portals->read($this->client, (string) $link->tenantId);
         // Two saves, so that a page that saved the domain meanwhile does not keep the suspension from being recorded.
         $this->links->saveChanges($link, WhmcsSuspension::observe($link, PortalSuspension::of($label)));
         $this->saveDomain($link, $label->domainSetup);
@@ -72,7 +76,7 @@ final class CustomActions
         $link = $this->linked($params);
         $setup = $this->client->attachDomain((string) $link->tenantId);
         $this->saveDomain($link, $setup);
-        PortalCache::forget((string) $link->tenantId);
+        $this->portals->forget((string) $link->tenantId);
         if (!$setup->attached) {
             return sprintf(
                 'Sign.net could not attach %s yet%s',
@@ -96,7 +100,7 @@ final class CustomActions
     public function resendOwnerInvite(array $params): string
     {
         $link = $this->linked($params);
-        $owner = PortalCache::get($this->client, $link)->owner;
+        $owner = $this->portals->read($this->client, (string) $link->tenantId)->owner;
         if ($owner === null) {
             return 'The portal has no owner to invite. If it has no users at all, click "Unlink (keeps the portal)", '
                 . 'then "Link existing portal", which makes the client its owner. Otherwise ask Sign.net to make one '
@@ -168,10 +172,10 @@ final class CustomActions
             return self::CHECK_LATER;
         }
         $link = $this->linked($params);
-        $setup = PortalCache::get($this->client, $link, true)->domainSetup;
+        $setup = $this->portals->read($this->client, (string) $link->tenantId)->domainSetup;
         if (!$setup->attached && !DomainState::isReady($link->domainSetup)) {
             $setup = $this->client->attachDomain((string) $link->tenantId);
-            PortalCache::forget((string) $link->tenantId);
+            $this->portals->forget((string) $link->tenantId);
         }
         $this->saveDomain($link, $setup);
 
@@ -195,10 +199,12 @@ final class CustomActions
         ?ServiceLink $deletedServices,
         array $params,
     ): void {
-        $portal = $this->client->getPrivateLabel($label->tenantId);
-        $ownerEmail = $portal->owner === null && $portal->memberCount === 0
-            ? (new MissingOwner($this->client))->add($portal, $params)
-            : $portal->owner->email ?? '';
+        $portal = $this->portals->read($this->client, $label->tenantId);
+        $ownerEmail = $portal->owner->email ?? '';
+        if ($portal->owner === null && $portal->memberCount === 0) {
+            $ownerEmail = (new MissingOwner($this->client))->add($portal, $params);
+            $this->portals->forget($label->tenantId);
+        }
         // Every field, an empty one too: the link may still hold those of a portal it named before, or of an
         // order that was held.
         $link = WhmcsSuspension::observe($link, PortalSuspension::of($portal))->with([

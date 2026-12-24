@@ -10,6 +10,7 @@ use SignNet\ResellerApi\Exception\AuthenticationException;
 use SignNet\ResellerApi\Exception\ErrorCode;
 use SignNet\ResellerApi\Exception\ForbiddenException;
 use SignNet\ResellerApi\Exception\RateLimitedException;
+use SignNet\ResellerApi\Exception\TransportException;
 use SignNet\ResellerApi\Http\Transport;
 use SignNet\ResellerApi\Internal\ErrorMapper;
 use SignNet\ResellerApi\Internal\Exchange;
@@ -30,7 +31,8 @@ use SignNet\ResellerApi\Support\SystemSleeper;
  * The token endpoint allows five calls per 15 minutes per IP, whichever keys they are for. So minting
  * pauses for five minutes for a key that is refused (invalid_client, or access_denied when it may not be
  * used from this address), and for every key after a 429, until the Retry-After time. While paused, minting
- * throws without calling the network.
+ * throws without calling the network. A client that does not retry timeouts asks for no other token once
+ * minting timed out.
  */
 final class TokenProvider
 {
@@ -47,6 +49,7 @@ final class TokenProvider
     private readonly Clock $clock;
     private readonly RequestFactory $requests;
     private readonly RequestSender $sender;
+    private ?TransportException $timeout = null;
 
     public function __construct(
         private readonly ClientConfig $config,
@@ -63,6 +66,7 @@ final class TokenProvider
             $transport,
             new ErrorMapper($this->clock),
             $sleeper ?? new SystemSleeper(),
+            $config->retriesTimeouts,
         );
     }
 
@@ -134,6 +138,9 @@ final class TokenProvider
 
     private function mint(): AccessToken
     {
+        if ($this->timeout !== null) {
+            throw $this->timeout;
+        }
         $this->assertMintingAllowed();
         $request = $this->requests->create(
             'POST',
@@ -160,6 +167,11 @@ final class TokenProvider
                 $this->clock->now() + ($exception->retryAfterSeconds ?? self::TOKEN_RATE_LIMIT_WINDOW_SECONDS),
                 self::BLOCK_REASON_RATE_LIMITED,
             );
+            throw $exception;
+        } catch (TransportException $exception) {
+            if ($exception->timedOut && !$this->config->retriesTimeouts) {
+                $this->timeout = $exception;
+            }
             throw $exception;
         }
 

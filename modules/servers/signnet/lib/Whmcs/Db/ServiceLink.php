@@ -33,7 +33,7 @@ final class ServiceLink
     public const PACKAGE_HELD = 'held';
     public const PACKAGE_FAILED = 'failed';
 
-    /** The order of a link whose service was already deleted when the plugin first recorded orders. */
+    /** The order of a link whose service the plugin knows to be deleted: no other service has it. */
     public const ORDER_OF_DELETED_SERVICE = -1;
 
     /**
@@ -58,6 +58,8 @@ final class ServiceLink
      *     portal, whatever the product's setting says; null once that portal is no longer the service's.
      * @param int|null                    $ownerNotEmailedAt When Sign.net made the portal but could not send its
      *     owner the set-password email; null once it has sent one.
+     * @param string|null                 $registeredOn The registration date (YYYY-MM-DD) the service had when the
+     *     plugin last read its link; null when it had none, or it is not recorded yet.
      */
     public function __construct(
         public readonly int $serviceId,
@@ -83,6 +85,7 @@ final class ServiceLink
         public readonly ?array $heldExcess = null,
         public readonly ?int $deletionAllowedAt = null,
         public readonly ?int $ownerNotEmailedAt = null,
+        public readonly ?string $registeredOn = null,
     ) {
     }
 
@@ -98,14 +101,31 @@ final class ServiceLink
     }
 
     /**
-     * Whether the link was made for the service that now has its service id, which WHMCS made with
-     * order $orderId (null when no service has the id). WHMCS can give a deleted service's id to a
-     * newer service, and a link the deleted service left is not the newer one's. A link whose order
-     * is not recorded yet is taken to be its service's until the upgrade records it.
+     * Whether the link was made for the service that now has its service id (null when no service has
+     * the id). WHMCS can give a deleted service's id to a newer service, and a link the deleted service
+     * left is not the newer one's. A link whose order is not recorded yet is taken to be its service's
+     * until the upgrade records it.
      */
-    public function isForOrder(?int $orderId): bool
+    public function isFor(?ServiceIdentity $service): bool
     {
-        return $orderId === null || $this->orderId === null || $this->orderId === $orderId;
+        if ($service === null || $this->orderId === null) {
+            return true;
+        }
+
+        return $this->orderId === $service->orderId && ($this->orderId !== 0 || $this->fitsDateOf($service));
+    }
+
+    /**
+     * Services made without an order all have order 0, so the day each was registered tells them apart, as
+     * far as both days are known. An administrator can change that day, so a service whose Username still
+     * names the link's portal is the link's own whatever the day.
+     */
+    private function fitsDateOf(ServiceIdentity $service): bool
+    {
+        return $this->registeredOn === null
+            || $service->registeredOn === null
+            || $this->registeredOn === $service->registeredOn
+            || $this->tenantId === $service->username;
     }
 
     /**
@@ -247,6 +267,7 @@ final class ServiceLink
             'held_excess' => $this->heldExcess === null ? null : json_encode($this->heldExcess),
             'deletion_allowed_at' => $this->deletionAllowedAt,
             'owner_not_emailed_at' => $this->ownerNotEmailedAt,
+            'registered_on' => $this->registeredOn,
         ];
     }
 
@@ -255,7 +276,7 @@ final class ServiceLink
      */
     public static function fromRow(array $row): self
     {
-        return new self(
+        $link = new self(
             serviceId: (int) $row['service_id'],
             serverId: (int) $row['server_id'],
             tenantId: self::nullableString($row['tenant_id']),
@@ -280,7 +301,24 @@ final class ServiceLink
             heldExcess: self::intMap($row['held_excess'] ?? null),
             deletionAllowedAt: self::nullableInt($row['deletion_allowed_at'] ?? null),
             ownerNotEmailedAt: self::nullableInt($row['owner_not_emailed_at'] ?? null),
+            registeredOn: self::nullableString($row['registered_on'] ?? null),
         );
+
+        return $link->isLinked() && $link->awaitsNewPortal() ? $link->forNewPortal() : $link;
+    }
+
+    /**
+     * Whether a call for a new portal failed or went unanswered since the portal the link names was deleted.
+     * Version 1.1.0 kept that portal's id on such a link, and marked it terminated again when Terminate ran
+     * after an unanswered call.
+     */
+    private function awaitsNewPortal(): bool
+    {
+        return match ($this->state) {
+            self::STATE_PENDING => $this->attemptState !== self::ATTEMPT_NONE,
+            self::STATE_TERMINATED => $this->attemptState === self::ATTEMPT_UNKNOWN,
+            default => false,
+        };
     }
 
     private static function nullableString(mixed $value): ?string

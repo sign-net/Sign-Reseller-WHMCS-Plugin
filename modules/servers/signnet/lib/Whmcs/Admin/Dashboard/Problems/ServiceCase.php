@@ -6,6 +6,7 @@ namespace SignNet\Whmcs\Admin\Dashboard\Problems;
 
 use SignNet\ResellerApi\Model\PrivateLabelSummary;
 use SignNet\Whmcs\Admin\Dashboard\AttentionItem;
+use SignNet\Whmcs\Db\ServiceIdentity;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\WhmcsServices;
 
@@ -18,8 +19,7 @@ final class ServiceCase
     /**
      * @param int|null $clientId The client of the WHMCS service that has the link's service id; null when none has.
      * @param string $status That service's status in WHMCS.
-     * @param bool $hasLostItsService Whether WHMCS has deleted the service the link was made for, and perhaps given
-     *     its id to a newer one.
+     * @param ServiceIdentity $service What tells that service from another that had its id.
      * @param string|null $soldPackageId The Sign.net package that service's product sells; null when it sells none.
      * @param ServerPortals|null $portals Sign.net's portals on the server the link's portal is on; null when they
      *     could not be read.
@@ -28,16 +28,22 @@ final class ServiceCase
         public readonly ServiceLink $link,
         private readonly ?int $clientId,
         public readonly string $status,
-        public readonly bool $hasLostItsService,
+        public readonly ServiceIdentity $service,
         public readonly ?string $soldPackageId,
         public readonly ?ServerPortals $portals,
     ) {
     }
 
+    /** Whether WHMCS has deleted the service the link was made for, and perhaps given its id to a newer one. */
+    public function hasLostItsService(): bool
+    {
+        return $this->clientId === null || !$this->link->isFor($this->service);
+    }
+
     /** Whether WHMCS has given the deleted service's id to a newer service. */
     public function hasNewerService(): bool
     {
-        return $this->clientId !== null && $this->hasLostItsService;
+        return $this->clientId !== null && $this->hasLostItsService();
     }
 
     public function isBilled(): bool
