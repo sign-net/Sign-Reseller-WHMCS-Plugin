@@ -274,19 +274,30 @@ final class ServerModuleTest extends ModuleTestCase
     }
 
     #[Test]
-    public function theAdminTabSaysWhenWhmcsHasEndedAServiceWhosePortalIsLive(): void
+    #[DataProvider('statusesWhmcsNoLongerBills')]
+    public function theAdminTabSaysWhenWhmcsNoLongerBillsAServiceWhosePortalIsLive(string $status, string $text): void
     {
-        $this->insertService(self::SERVICE_ID, 'Fraud');
+        $this->insertService(self::SERVICE_ID, $status);
         $this->linkPortal();
         $this->queueToken();
         $this->transport->queueData(R::label(self::ACTIVE));
 
         $fields = signnet_AdminServicesTabFields($this->params());
 
-        self::assertStringContainsString(
-            'WHMCS shows this service Fraud, but the portal still exists.',
-            $fields['Needs attention'],
-        );
+        self::assertStringContainsString($text, $fields['Needs attention']);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function statusesWhmcsNoLongerBills(): iterable
+    {
+        yield 'ended' => ['Fraud', 'WHMCS shows this service Fraud, but the portal still exists.'];
+        yield 'paid in full' => [
+            'Completed',
+            'WHMCS shows this service Completed, so it will not invoice the client for it again, but the portal is '
+                . 'live and you are still billed for its package.',
+        ];
     }
 
     #[Test]

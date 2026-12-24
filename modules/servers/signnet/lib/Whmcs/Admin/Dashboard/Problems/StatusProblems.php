@@ -7,6 +7,7 @@ namespace SignNet\Whmcs\Admin\Dashboard\Problems;
 use SignNet\ResellerApi\Model\PrivateLabelSummary;
 use SignNet\Whmcs\Admin\Dashboard\AttentionItem;
 use SignNet\Whmcs\Db\ServiceLink;
+use SignNet\Whmcs\Db\WhmcsServices;
 use SignNet\Whmcs\Provisioning\TerminationGuard;
 
 /**
@@ -58,6 +59,10 @@ final class StatusProblems
                     . 'unless it is suspended. To delete it, click "Allow deletion" on the service, then run '
                     . 'Terminate within an hour.'],
             ),
+            $case->status === WhmcsServices::COMPLETED => $case->item('Completed in WHMCS, live in Sign.net', [
+                'WHMCS will not invoice the client for this service again, and you are still billed for its package. '
+                    . 'To go on billing the client, set the service back to Active. To end the portal, run Terminate.',
+            ]),
             default => null,
         };
     }

@@ -317,6 +317,10 @@ Otherwise change the service's portal address first.
 - **A change of plan**: if Sign.net refuses part of it, the plugin puts back what the portal had, where it
   can, and the message says how the portal was left. Once what it names is settled, click **Apply plan**.
   The dashboard lists the portal until the plan is applied.
+- **"Completed in WHMCS, live in Sign.net"** on the dashboard: WHMCS sets a service *Completed* once it has
+  been invoiced as often as the product's *Recurring Cycles Limit* says. It invoices the client no more, but the
+  portal stays live and you are still billed for its package. Set the service back to *Active* to go on billing
+  it, or run **Terminate**. To avoid it, leave that limit at 0 on products that sell portals.
 - **A package changed in your Sign.net console**: the dashboard lists each *Active* or *Suspended* service
   whose portal holds no package there, or another than its product sells. **Apply plan** gives the portal what
   the service sells. It compares packages only: the service page shows a portal's add-ons.

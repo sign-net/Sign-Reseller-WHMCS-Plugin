@@ -63,7 +63,7 @@ Use these values, so the messages you see match this guide.
 |---|---|
 | Your own packages | `QA1-START` “QA Starter”: Monthly, base price 19.00, Documents 100, Seats 5, Templates 3.<br>`QA1-PRO` “QA Pro”: Monthly, base price 49.00, Documents 500, Seats 20, Templates 10, Notarisations 20.<br>`QA1-YEAR` “QA Yearly”: Annually, base price 190.00, Documents 100, Seats 5 (B13). |
 | Add-ons | `QA1-SEATS` “5 extra seats”: Monthly, 5.00 per unit, grants Seats 5.<br>`QA1-TAGS`, named `<i>QA</i> & "tags" &amp;`: Monthly, 1.00 per unit, grants Seats 1 (B10).<br>`QA1.DOT` “QA dot”: Monthly, 1.00 per unit, grants Seats 1 (B11).<br>`QA1-ONCE` “QA once”: One time, 20.00 per unit, grants Documents 50 (B14). |
-| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p20.qa1.example.com`, as each case says. Only p01 needs DNS; from its fourth day the Dashboard lists an active portal without it (C13). |
+| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p21.qa1.example.com`, as each case says. Only p01 needs DNS; from its fourth day the Dashboard lists an active portal without it (C13). |
 
 ### On Sign.net staging
 
@@ -1360,6 +1360,22 @@ request, which looks the same to it.
 - [ ] After step 2, p19 still exists, and the module's answer to the cron's Terminate, in WHMCS's module queue,
   starts “Not deleted:”.
 - [ ] Step 3 deletes p19.
+
+**G14 · normal · A service WHMCS has finished billing**
+
+1. Order and pay QA Starter on `p21.qa1.example.com`.
+2. On its service page, set Status to “Completed” and save.
+3. Open Addons → Sign.net Reseller → Dashboard.
+4. As the test client, open the service.
+5. Run Module Commands → “Terminate”, after “Allow deletion”.
+
+- [ ] After step 2, the service's “Needs attention” says “WHMCS shows this service Completed, so it will not
+  invoice the client for it again, but the portal is live and you are still billed for its package.”
+- [ ] After step 3, “Needs attention” lists “Completed in WHMCS, live in Sign.net”, with “WHMCS will not invoice
+  the client for this service again, and you are still billed for its package. To go on billing the client, set
+  the service back to Active. To end the portal, run Terminate.”
+- [ ] In step 4 the portal reads “DNS pending” with its DNS record, as for an Active service.
+- [ ] Step 5 deletes the portal, and the Dashboard no longer lists the service.
 
 ### H. The allowance
 

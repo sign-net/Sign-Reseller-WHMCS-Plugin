@@ -16,6 +16,9 @@ final class WhmcsServices
     /** WHMCS's statuses for a service it has set up and goes on billing. */
     public const BILLED_STATUSES = ['Active', 'Suspended'];
 
+    /** WHMCS's status for a service that is paid in full: the client keeps it, and WHMCS invoices it no more. */
+    public const COMPLETED = 'Completed';
+
     /** WHMCS's statuses for a service it has ended and no longer bills. */
     public const ENDED_STATUSES = ['Cancelled', 'Terminated', 'Fraud'];
 

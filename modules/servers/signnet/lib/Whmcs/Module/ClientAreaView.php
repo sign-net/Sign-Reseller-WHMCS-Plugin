@@ -65,7 +65,8 @@ final class ClientAreaView
             'hostname' => $shown->hostname ?? '',
             'portalUrl' => $portalUrl,
             'organisationUrl' => $portalUrl === null ? null : $portalUrl . '/organisation',
-            'showLinks' => $state === self::ACTIVE && $whmcsStatus === 'Active',
+            'showLinks' => $state === self::ACTIVE
+                && in_array($whmcsStatus, ['Active', WhmcsServices::COMPLETED], true),
             'packageName' => $label?->package?->name,
             'addons' => self::addons($label),
             'allocated' => self::allocated($label),

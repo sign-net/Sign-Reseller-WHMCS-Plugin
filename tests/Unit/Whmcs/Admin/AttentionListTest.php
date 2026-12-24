@@ -405,6 +405,22 @@ final class AttentionListTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function itListsLivePortalsWhmcsWillNotInvoiceAgain(): void
+    {
+        $this->service(115, 'Completed', self::live('t-115'));
+        $this->service(116, 'Completed', self::live('t-116', ['state' => ServiceLink::STATE_TERMINATED]));
+
+        $items = (new AttentionList())->build(self::listed(self::label('t-115', TenantStatus::ACTIVE)), []);
+
+        self::assertSame(['#115 Completed in WHMCS, live in Sign.net'], self::summaries($items));
+        self::assertSame(
+            ['WHMCS will not invoice the client for this service again, and you are still billed for its package. To '
+                . 'go on billing the client, set the service back to Active. To end the portal, run Terminate.'],
+            $items[0]->details,
+        );
+    }
+
+    #[Test]
     public function itListsPortalsATerminationLeftAlone(): void
     {
         $refused = ['lastError' => 'Not deleted: deleting a portal is permanent, and this product …'];

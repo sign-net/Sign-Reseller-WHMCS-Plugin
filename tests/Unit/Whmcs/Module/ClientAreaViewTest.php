@@ -135,6 +135,29 @@ final class ClientAreaViewTest extends TestCase
     }
 
     #[Test]
+    #[DataProvider('statusesOfALivePortal')]
+    public function aClientReachesTheirPortalWhileWhmcsSaysTheServiceIsTheirs(string $whmcsStatus, bool $isShown): void
+    {
+        $setup = ['attached' => true, 'verified' => true, 'records' => [], 'note' => null];
+        $label = PrivateLabel::fromArray(['domainSetup' => $setup, ...self::ACTIVE] + ApiFixtures::privateLabel());
+        $link = new ServiceLink(7, 1, 'tenant-1', hostname: 'sign.acme.test', state: ServiceLink::STATE_ACTIVE);
+
+        $view = ClientAreaView::variables(7, $link, $label, false, $whmcsStatus);
+
+        self::assertSame(['active', $isShown], [$view['state'], $view['showLinks']]);
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function statusesOfALivePortal(): iterable
+    {
+        yield 'billed' => ['Active', true];
+        yield 'paid in full' => ['Completed', true];
+        yield 'ended' => ['Cancelled', false];
+    }
+
+    #[Test]
     public function aLivePortalAsksForNothing(): void
     {
         $live = [
