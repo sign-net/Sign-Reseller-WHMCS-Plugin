@@ -222,6 +222,10 @@ Otherwise change the service's portal address first.
 - **A package changed in your Sign.net console**: the dashboard lists each *Active* or *Suspended* service
   whose portal holds no package there, or another than its product sells. **Apply plan** gives the portal what
   the service sells. It compares packages only: the service page shows a portal's add-ons.
+- **“Portal address never connected”** on the dashboard: more than three days after the portal was made,
+  Sign.net still has no record of its address pointing to it. Open the service, which makes Sign.net check
+  the address again. If the page lists DNS records, the client still has to add them, and nobody can open
+  the portal until then. If its domain reads *Live*, the address works, and the dashboard stops listing it.
 - **Module log**: with module debug logging on (**System Logs → Module Log**), every call to
   Sign.net is logged, with the key and tokens masked. A failure's message ends with “(request <id>)”,
   and the same id marks that call in the module log.

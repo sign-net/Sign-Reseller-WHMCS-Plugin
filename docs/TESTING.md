@@ -61,7 +61,7 @@ Use these values, so the messages you see match this guide.
 |---|---|
 | Your own packages | `QA1-START` “QA Starter”: Monthly, base price 19.00, Documents 100, Seats 5, Templates 3.<br>`QA1-PRO` “QA Pro”: Monthly, base price 49.00, Documents 500, Seats 20, Templates 10, Notarisations 20. |
 | Add-ons | `QA1-SEATS` “5 extra seats”: Monthly, 5.00 per unit, grants Seats 5.<br>`QA1-TAGS`, named `<i>QA</i> & "tags" &amp;`: Monthly, 1.00 per unit, grants Seats 1 (B10).<br>`QA1.DOT` “QA dot”: Monthly, 1.00 per unit, grants Seats 1 (B11). |
-| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p14.qa1.example.com`, as each case says. Only p01 needs DNS. |
+| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p15.qa1.example.com`, as each case says. Only p01 needs DNS; from its fourth day the Dashboard lists an active portal without it (C13). |
 
 ### On Sign.net staging
 
@@ -497,6 +497,20 @@ As the test client, order QA Starter again with Portal address `p01.qa1-dns.exam
   repeats it, and the module log has no new call.
 - [ ] In step 3 the Dashboard lists “Provisioning failed” against the service, with the same message. In step 4 it
   no longer does.
+
+**C13 · normal · An address the client never connects**
+
+Needs an active portal made more than three days ago whose DNS record was never added, such as p02 after G4. Skip
+it if your run is shorter.
+
+1. Open Addons → Sign.net Reseller → Dashboard.
+2. Add the DNS record its service page shows. When it resolves, open the service, then the Dashboard again.
+
+- [ ] In step 1, “Needs attention” lists “Portal address never connected” against the service, with “Sign.net has no
+  record that <the address> ever pointed to the portal, so its people may be unable to open it. Open the service:
+  Sign.net then checks the address again, and the page shows any DNS record the client still has to add.”
+- [ ] After step 2 the Dashboard no longer lists it.
+- [ ] A portal less than three days old is not listed, nor is p01, which has its DNS.
 
 ### D. Suspension
 

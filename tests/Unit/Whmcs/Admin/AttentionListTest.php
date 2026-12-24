@@ -208,6 +208,55 @@ final class AttentionListTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function itListsPortalsWhoseAddressTheClientNeverConnected(): void
+    {
+        $domainSetup = ['attached' => true, 'verified' => false];
+        $this->service(140, 'Active', self::live('t-140', ['domainSetup' => $domainSetup]));
+
+        $items = (new AttentionList())->build(self::listed(self::unconnected(4)), []);
+
+        self::assertSame(['#140 Portal address never connected'], self::summaries($items));
+        self::assertSame(
+            ['Sign.net has no record that portal140.acme.test ever pointed to the portal, so its people may be unable '
+                . 'to open it. Open the service: Sign.net then checks the address again, and the page shows any DNS '
+                . 'record the client still has to add.'],
+            $items[0]->details,
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $domainSetup What the plugin last recorded of the address.
+     */
+    #[Test]
+    #[DataProvider('addressesThatNeedNothing')]
+    public function itLeavesAnAddressOutThatNeedsNothing(
+        PrivateLabelSummary $portal,
+        string $whmcsStatus = 'Active',
+        array $domainSetup = ['attached' => true, 'verified' => false],
+    ): void {
+        $this->service(140, $whmcsStatus, self::live('t-140', ['domainSetup' => $domainSetup]));
+
+        $items = (new AttentionList())->build(self::listed($portal), []);
+
+        self::assertStringNotContainsString('never connected', implode(' ', self::summaries($items)));
+    }
+
+    /**
+     * @return iterable<string, array{0: PrivateLabelSummary, 1?: string, 2?: array<string, mixed>}>
+     */
+    public static function addressesThatNeedNothing(): iterable
+    {
+        yield 'Sign.net recorded that it works' => [self::unconnected(4, isHostVerified: true)];
+        yield 'an answer that does not say' => [self::unconnected(4, isHostVerified: null)];
+        yield 'a portal made two days ago' => [self::unconnected(2)];
+        yield 'a suspended service' => [self::unconnected(4), 'Suspended'];
+        yield 'a suspended portal' => [self::unconnected(4, TenantStatus::SUSPENDED)];
+        yield 'an ended service' => [self::unconnected(4), 'Terminated'];
+        yield 'the plugin saw it work' => [self::unconnected(4), 'Active', ['attached' => true, 'verified' => true]];
+        yield 'listed as not attached' => [self::unconnected(4), 'Active', ['attached' => false]];
+    }
+
+    #[Test]
     public function itListsPortalsWhmcsAndSignNetDisagreeAbout(): void
     {
         $this->service(101, 'Active', self::live('t-101'));
@@ -543,6 +592,23 @@ final class AttentionListTest extends DatabaseTestCase
         string $status = TenantStatus::ACTIVE,
     ): PrivateLabelSummary {
         return new PrivateLabelSummary('t-139', 'a.acme.test', $status, $package, $hasPackage);
+    }
+
+    /**
+     * Service 140's portal, made $days days ago, as Sign.net lists it.
+     */
+    private static function unconnected(
+        int $days,
+        string $status = TenantStatus::ACTIVE,
+        ?bool $isHostVerified = false,
+    ): PrivateLabelSummary {
+        return new PrivateLabelSummary(
+            't-140',
+            'portal140.acme.test',
+            $status,
+            createdAt: (time() - $days * 86400) * 1000,
+            isHostVerified: $isHostVerified,
+        );
     }
 
     private static function label(string $tenantId, string $status): PrivateLabelSummary

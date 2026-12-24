@@ -176,7 +176,26 @@ final class ResponseParsingTest extends ClientTestCase
         self::assertSame('one.acme.test', $active->primaryHost);
         self::assertFalse($active->isSuspended());
         self::assertTrue($suspended->isSuspended());
-        self::assertSame([null, null], [$active->package, $active->hasPackage], 'The answer says nothing of it.');
+        self::assertSame(
+            [null, null, null, null],
+            [$active->package, $active->hasPackage, $active->createdAt, $active->isHostVerified],
+            'The answer says nothing of these.',
+        );
+    }
+
+    #[Test]
+    public function itReadsWhetherAListedPrivateLabelsHostWasEverVerified(): void
+    {
+        $row = ['status' => 'Active', 'createdAt' => ApiFixtures::CREATED_AT];
+        $this->transport->queueData(['privateLabels' => [
+            $row + ['tenantId' => 't-1', 'primaryHost' => 'one.acme.test', 'hostVerifiedAt' => ApiFixtures::CREATED_AT],
+            $row + ['tenantId' => 't-2', 'primaryHost' => 'two.acme.test', 'hostVerifiedAt' => null],
+        ]]);
+
+        [$verified, $never] = $this->client->listPrivateLabels();
+
+        self::assertSame([true, false], [$verified->isHostVerified, $never->isHostVerified]);
+        self::assertSame(ApiFixtures::CREATED_AT, $never->createdAt);
     }
 
     /**
