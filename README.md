@@ -4,7 +4,7 @@
 [![Latest release](https://img.shields.io/github/v/release/sign-net/Sign-Reseller-WHMCS-Plugin)](https://github.com/sign-net/Sign-Reseller-WHMCS-Plugin/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![PHP 8.1+](https://img.shields.io/badge/PHP-8.1%2B-777bb4.svg)
-![WHMCS 8.13 | 9.0](https://img.shields.io/badge/WHMCS-8.13%20%7C%209.0-0b6e4f.svg)
+![WHMCS 8.13 | 9.0 | 9.1](https://img.shields.io/badge/WHMCS-8.13%20%7C%209.0%20%7C%209.1-0b6e4f.svg)
 
 Sell Sign.net private-label signing portals from WHMCS. Each WHMCS service is one portal, on the
 customer's own hostname, holding one of your Sign.net packages. WHMCS creates, suspends and
@@ -47,7 +47,7 @@ What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Requirements
 
-- WHMCS 8.13 LTS (PHP 8.1–8.3) or WHMCS 9.0 (PHP 8.2+).
+- WHMCS 8.13 (PHP 8.1 to 8.3), 9.0 (PHP 8.2 or 8.3) or 9.1 (PHP 8.2 to 8.4).
 - PHP extensions `curl` and `json`. `intl` is optional; it converts internationalised portal
   addresses (`bücher.example`) to their `xn--` form.
 - A Sign.net reseller account on a Sign.net plan, and an API key (`snk_live_…`) with the scopes
@@ -101,7 +101,7 @@ vendor/bin/phpstan analyse --memory-limit=1G
 vendor/bin/phpcs          # PSR-12
 ```
 
-CI runs these and the rest of the checks in [CONTRIBUTING.md](CONTRIBUTING.md) on PHP 8.1, 8.2 and 8.3.
+CI runs these and the rest of the checks in [CONTRIBUTING.md](CONTRIBUTING.md) on PHP 8.1 to 8.4.
 
 | Path | Namespace | |
 |---|---|---|

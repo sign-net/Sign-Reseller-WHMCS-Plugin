@@ -1,7 +1,7 @@
 # Installing and running Sign.net Reseller for WHMCS
 
 This guide takes you from a fresh WHMCS to selling your first Sign.net portal, then covers
-day-to-day operation. It assumes WHMCS 8.13 LTS or 9.0.
+day-to-day operation. It assumes WHMCS 8.13, 9.0 or 9.1.
 
 **Before you start**, have these from Sign.net:
 
@@ -251,7 +251,7 @@ portal from Sign.net, it takes the portal's suspension as WHMCS's only if it car
 WHMCS recorded for suspending the service; otherwise the suspension was made outside WHMCS, and
 WHMCS no longer lifts it on its own.
 
-## WHMCS 8.13 and 9.0
+## WHMCS and PHP versions
 
-The plugin supports both. WHMCS 9.0 needs PHP 8.2 or later; 8.13 runs on PHP 8.1 to 8.3. Its
-templates use only Smarty features WHMCS 9's Smarty 4 still supports.
+The plugin runs on WHMCS 8.13 (PHP 8.1 to 8.3), 9.0 (PHP 8.2 or 8.3) and 9.1 (PHP 8.2 to 8.4). Its
+templates use only Smarty features that both WHMCS 8's Smarty 3 and WHMCS 9's Smarty 4 support.

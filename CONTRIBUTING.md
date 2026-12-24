@@ -33,7 +33,7 @@ real WHMCS, follow [docs/INSTALL.md](docs/INSTALL.md).
 
 ## Checks
 
-Every change must pass these. CI runs them on PHP 8.1, 8.2 and 8.3:
+Every change must pass these. CI runs them on PHP 8.1 to 8.4:
 
 ```bash
 vendor/bin/phpunit
@@ -59,8 +59,9 @@ committed, in the files or in any commit a change adds.
 
 ## Rules
 
-- **PHP 8.1 is the floor** (WHMCS 8.13 LTS), and the code must also run on WHMCS 9.0: no readonly
-  classes, `true`/DNF types or typed class constants. PHPStan enforces `phpVersion: 80100`.
+- **PHP 8.1 is the floor** (WHMCS 8.13), and the code must also run on WHMCS 9.0 and 9.1, up to PHP 8.4: no
+  readonly classes, `true`/DNF types or typed class constants, and nothing PHP 8.4 deprecates. PHPStan enforces
+  `phpVersion: 80100`, and a deprecation fails the tests.
 - **No Composer at runtime.** WHMCS ships its own vendor directory, so `lib/autoload.php` loads the
   plugin's classes. Dev tools only in `composer.json`.
 - **Entry points never let an exception reach WHMCS.** Module functions answer `"success"` or a

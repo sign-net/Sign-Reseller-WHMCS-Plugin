@@ -7,7 +7,8 @@ The automated tests (see [Development](../README.md#development)) run with WHMCS
 that the plugin works inside a real WHMCS. This run can. It also checks the WHMCS behaviours the plugin had to
 assume: [What this run proves](#what-this-run-proves) lists them.
 
-Run it on WHMCS 8.13 first. Then repeat the critical cases on WHMCS 9.0 ([J](#j-whmcs-90)).
+Run it on WHMCS 9.1 first, the version WHMCS recommends. Then repeat the critical cases on WHMCS 8.13, the oldest
+the plugin supports ([J](#j-whmcs-813)).
 
 ## Before you start
 
@@ -44,8 +45,8 @@ Run it on WHMCS 8.13 first. Then repeat the critical cases on WHMCS 9.0 ([J](#j-
 
 | | |
 |---|---|
-| **WHMCS 8.13** | A licensed install you may test on. It needs PHP 8.1, 8.2 or 8.3 with the `curl` and `json` extensions, HTTPS access to the Sign.net staging API, and a working cron. |
-| **WHMCS 9.0** | A second install on PHP 8.2 or later, for [J](#j-whmcs-90). |
+| **WHMCS 9.1** | A licensed install you may test on. It needs PHP 8.2, 8.3 or 8.4 with the `curl` and `json` extensions, HTTPS access to the Sign.net staging API, and a working cron. |
+| **WHMCS 8.13** | A second install on PHP 8.1, 8.2 or 8.3, for [J](#j-whmcs-813). |
 | **A test reseller on Sign.net staging** | Ask Sign.net for one, set up as [On Sign.net staging](#on-signnet-staging) says, and for the staging API host. You use its reseller console and the portals this run creates. |
 | **A domain you control** | For the test portals' addresses. Each run adds one DNS record, in C8. This guide writes `example.com`: use your own domain instead. |
 | **Two mailboxes** | One for the test reseller's console owner. One for the WHMCS test client, who owns every test portal and so gets Sign.net's set-password emails. |
@@ -1025,14 +1026,14 @@ secret).
 - [ ] After activating, the services keep their Sign.net fields (G1's still reads “Deleted”), and the
   settings from A5 are kept.
 
-### J. WHMCS 9.0
+### J. WHMCS 8.13
 
-1. On the WHMCS 9.0 install, do the [In WHMCS](#in-whmcs) setup steps.
+1. On the WHMCS 8.13 install, do the [In WHMCS](#in-whmcs) setup steps.
 2. Run every **critical** case again, in order, with the next run number: codes `QA2-…`, and addresses
    `p01.qa2-dns.example.com` and `p06.qa2.example.com`. The same test reseller and full key can be used.
    - Add three cases the critical ones rely on: A5 step 2 (for C9's colour), B7 (for B9's second product) and
      E3 (for G1's figures).
-   - Run B10 too: it checks how WHMCS 9.0's order form shows an add-on's name.
+   - Run B10 too: it checks how WHMCS 8.13's order form shows an add-on's name.
    - C8 needs the DNS record for `p01.qa2-dns.example.com`.
 3. Finish with H3, so the reseller gets its allowance back.
 
