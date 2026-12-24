@@ -186,11 +186,10 @@ final class ErrorText
         if ($sentence === '') {
             return '';
         }
-        $tooLong = sprintf('/^(.{%d}).{2,}$/u', self::MAX_SENTENCE_LENGTH - 1);
 
         return sprintf(
             ' Sign.net says: "%s"',
-            preg_replace($tooLong, '$1…', strtr($sentence, ['<' => '‹', '>' => '›'])),
+            Excerpt::of(strtr($sentence, ['<' => '‹', '>' => '›']), self::MAX_SENTENCE_LENGTH),
         );
     }
 

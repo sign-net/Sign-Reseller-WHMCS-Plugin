@@ -171,16 +171,25 @@ final class CartValidatorTest extends DatabaseTestCase
     }
 
     #[Test]
-    public function itEscapesWhatTheCustomerTypedWithoutEncodingItTwice(): void
+    public function itQuotesOnlyWhatAnAddressCouldHold(): void
     {
         $errors = (new CartValidator())->validate([
-            $this->portal('<b>x</b>'),
+            $this->portal('&lt;b&gt;x&lt;/b&gt;'),
             $this->portal('a&amp;b'),
         ]);
 
-        self::assertStringContainsString('&lt;b&gt;x&lt;/b&gt;', $errors[0]);
-        self::assertStringContainsString('a&amp;b', $errors[1]);
-        self::assertStringNotContainsString('&amp;amp;', $errors[1]);
+        self::assertStringStartsWith('Sign.net Starter: &quot;?b?x?/b?&quot; is not a valid', $errors[0]);
+        self::assertStringStartsWith('Sign.net Starter: &quot;a?b&quot; is not a valid', $errors[1]);
+    }
+
+    #[Test]
+    public function itEscapesAProductsNameWithoutEncodingItTwice(): void
+    {
+        $productId = WhmcsCatalogueSchema::insertProduct('Sign &amp; <b>Go</b>', 'signnet');
+
+        $errors = (new CartValidator())->validate([['pid' => $productId, 'domain' => 'acme']]);
+
+        self::assertStringStartsWith('Sign &amp; &lt;b&gt;Go&lt;/b&gt;: ', $errors[0]);
     }
 
     #[Test]

@@ -79,8 +79,8 @@ final class CartValidator
     }
 
     /**
-     * The portal address field's value, or the product's domain when that field is missing or blank,
-     * which is also how the module reads it.
+     * The portal address field's value, as the customer typed it before WHMCS encoded it as HTML, or the
+     * product's domain when that field is missing or blank. OrderDetails reads it the same way for Create.
      *
      * @param CartProduct $product
      * @param list<int> $hostFieldIds
@@ -90,7 +90,7 @@ final class CartValidator
         foreach ($hostFieldIds as $fieldId) {
             $value = $product['customfields'][$fieldId] ?? null;
             if (is_string($value) && trim($value) !== '') {
-                return $value;
+                return html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
             }
         }
 

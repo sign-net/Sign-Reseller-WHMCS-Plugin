@@ -1167,6 +1167,17 @@ final class ProvisionServiceTest extends ModuleTestCase
     }
 
     #[Test]
+    public function itQuotesOnlyWhatAnAddressCouldHold(): void
+    {
+        $order = $this->params(['customfields' => ['Portal address' => '&lt;acme&gt;']]);
+
+        self::assertStringStartsWith(
+            '"?acme?" is not a valid portal address.',
+            $this->service()->create($order),
+        );
+    }
+
+    #[Test]
     public function changingPackageSwapsItAndReattachesTheManagedAddons(): void
     {
         $this->links->save(new ServiceLink(self::SERVICE_ID, $this->serverId, R::TENANT_ID, 'sign.acme.test'));

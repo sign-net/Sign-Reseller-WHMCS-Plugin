@@ -380,12 +380,15 @@ On QA1-SEATS, click “Configurable option”, set “Maximum quantity” to 0, 
    and complete the order.
 2. Empty the cart. Add QA Starter twice, both times with Portal address `p08.qa1.example.com`, and complete
    the order.
-3. Empty the cart.
+3. Empty the cart. Add QA Starter with Portal address `<b>qa1</b>`, and complete the order.
+4. Empty the cart.
 
 - [ ] Step 1 is refused: “QA Starter: "not a host" is not a valid portal address. Use a hostname such as
   sign.example.com: letters, digits and hyphens, with at least one dot.”
 - [ ] Step 2 is refused: “p08.qa1.example.com is in your cart more than once. Each portal needs its own
   address.”
+- [ ] Step 3 is refused as step 1 is, with “?” for what no address holds: “QA Starter: "?b?qa1?/b?" is not a
+  valid portal address. …”
 
 **C2 · critical · Order and pay**
 
