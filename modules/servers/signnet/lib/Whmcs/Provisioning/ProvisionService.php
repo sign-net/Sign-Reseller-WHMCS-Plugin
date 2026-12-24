@@ -430,9 +430,10 @@ final class ProvisionService
         if ($found !== UnansweredCall::NONE) {
             return $this->hostnameTaken($link);
         }
-        // Sign.net answered in full, and its list has no such portal, so none was made. A call that
-        // timed out may still be running there, so that one stays in doubt.
-        if ($exception instanceof ServerException) {
+        // Sign.net itself said that the call failed, with a code, and its list has no such portal, so none was made.
+        // A call that timed out, or that a gateway in front of Sign.net gave up on, may still be running there, so
+        // it stays in doubt.
+        if ($exception instanceof ServerException && $exception->errorCode !== null) {
             return $this->fail($link->with(['attemptState' => ServiceLink::ATTEMPT_FAILED]), sprintf(
                 'Sign.net failed while creating the portal, and no portal was made. Running Create again tries '
                 . 'again. Details: %s',

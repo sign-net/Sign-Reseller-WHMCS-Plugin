@@ -873,6 +873,32 @@ final class ProvisionServiceTest extends ModuleTestCase
         self::assertSame(ServiceLink::ATTEMPT_FAILED, $this->link()->attemptState);
     }
 
+    /**
+     * Sign.net may go on making the portal after a gateway in front of it has stopped waiting.
+     */
+    #[Test]
+    public function aGatewaysErrorPageLeavesTheCallInDoubt(): void
+    {
+        $this->queueToken();
+        $this->transport->queueData(R::quota());
+        $this->transport->queueData(R::package());
+        $this->transport->queue(new Response(504, ['Content-Type' => 'text/html'], '<h1>504 Gateway Time-out</h1>'));
+        $this->transport->queueData(R::labels());
+
+        $result = $this->service()->create($this->params());
+
+        self::assertStringStartsWith('Sign.net did not confirm that the portal was created.', $result);
+        self::assertSame(ServiceLink::ATTEMPT_UNKNOWN, $this->link()->attemptState);
+
+        $this->transport->queueData(R::labels([R::TENANT_ID => R::HOST]));
+        $this->transport->queueData(R::labelCreatedAt(time()));
+        $this->transport->queueData(R::assignment());
+
+        self::assertSame('success', $this->service()->create($this->params()));
+        self::assertSame(R::TENANT_ID, $this->link()->tenantId);
+        self::assertCount(1, $this->requestsTo(R::PROVISION_CALL), 'No second portal.');
+    }
+
     #[Test]
     public function aRequestThatNeverLeftIsNotInDoubt(): void
     {
