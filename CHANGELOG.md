@@ -16,9 +16,13 @@ Notable changes to the plugin, newest first. The format follows
 - **Link existing portal** names the linked portal's owner in the activity log, so you can check
   that it is the client's.
 - While Sign.net is rate limiting, failing or out of reach, the service page and the client area
-  wait before asking about a portal again: a minute, or as long as Sign.net asks, up to an hour. A
-  portal deleted outside WHMCS is looked for again after a day. **Refresh from Sign.net** still asks
-  at once.
+  wait before asking about a portal again: a minute, or as long as Sign.net asks, up to an hour.
+  **Refresh from Sign.net** still asks at once.
+- Sign.net now frees the address of a deleted portal whose domain was never connected, so the plugin
+  no longer refuses such an address. It also lets go of the address of an order that was cancelled
+  before it got a portal.
+- **Create** on a service whose portal was deleted gives it a new portal, and **Link existing portal**
+  can link it to another.
 - A configurable option's maximum quantity must now be 1 or more, because WHMCS reads 0 as no
   limit. To stop selling an add-on, untick every product it is offered on.
 - An add-on whose code holds anything but the letters A to Z, digits, hyphens and underscores can no
@@ -34,8 +38,13 @@ Notable changes to the plugin, newest first. The format follows
 
 ### Fixed
 
+- A portal deleted in the Sign.net console is recognised again. Sign.net now answers for one in a way
+  earlier versions did not know, so Terminate failed every time and the service page showed only a
+  code. **Terminate** and **Suspend** succeed for such a portal, every other command says to run Create
+  or Terminate, and the dashboard lists the service while its client is still billed.
 - With several Sign.net servers, the dashboard compares each portal with its own server's list. It used
   to list every portal of the other servers as missing.
+- A portal Sign.net has moved to another reseller account is no longer reported as deleted.
 - 1.1.0's notes said that after a lost answer a portal is adopted only when Sign.net says its
   hostname is taken, which was not what the plugin did. A portal is now adopted only when it fits
   the lost call: it is on the address the call asked for, it was created after the call was sent,

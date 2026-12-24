@@ -7,6 +7,7 @@ namespace SignNet\Whmcs\Provisioning;
 use SignNet\ResellerApi\Exception\ApiException;
 use SignNet\ResellerApi\Exception\ConflictException;
 use SignNet\ResellerApi\Exception\ErrorCode;
+use SignNet\ResellerApi\Exception\PrivateLabelGoneException;
 use SignNet\ResellerApi\Exception\ServerException;
 use SignNet\ResellerApi\Exception\TransportException;
 use SignNet\ResellerApi\Exception\ValidationException;
@@ -47,6 +48,8 @@ final class ProvisionService
     private readonly AddonCatalogue $addons;
     private readonly PlanConverger $converger;
     private readonly UnansweredCall $unanswered;
+    private readonly HostnameClaims $claims;
+    private readonly PortalDeletion $deletion;
 
     public function __construct(
         private readonly ResellerClient $client,
@@ -56,6 +59,8 @@ final class ProvisionService
         $this->addons = new AddonCatalogue($client);
         $this->converger = new PlanConverger($client, $this->addons);
         $this->unanswered = new UnansweredCall($client, $links);
+        $this->claims = new HostnameClaims($links);
+        $this->deletion = new PortalDeletion($links);
     }
 
     /**
@@ -73,13 +78,13 @@ final class ProvisionService
             $order = OrderDetails::fromParams($params);
             $link = $this->links->forService((int) $params['serviceid'])
                 ?? new ServiceLink((int) $params['serviceid'], (int) ($params['serverid'] ?? 0));
-            if ($link->isLinked() && $link->state !== ServiceLink::STATE_TERMINATED) {
+            if ($link->isLive()) {
                 WhmcsServices::showPortal($link);
 
                 return $this->finish($link, $this->plan($product, $params), $product, $params);
             }
 
-            return $this->provision($link, $order, $product, $params);
+            return $this->provision($link->forNewPortal(), $order, $product, $params);
         });
     }
 
@@ -100,6 +105,9 @@ final class ProvisionService
             if ($link === null || !$link->isLinked()) {
                 return 'This service has no Sign.net portal yet.';
             }
+            if (!$link->isLive()) {
+                return PortalDeletion::MESSAGE;
+            }
 
             return $this->finish($link, $this->plan($product, $params), $product, $params);
         });
@@ -109,16 +117,19 @@ final class ProvisionService
      * Lets the service's next run go past the allowance. That run uses the approval up, whether it
      * succeeds, fails or is held again, so a later change of plan is never confirmed with it.
      *
+     * @return ServiceLink The approved service's link.
+     *
      * @throws PlanException
      * @throws OrphanedLinkException
      */
-    public function approveOverAllowance(int $serviceId): void
+    public function approveOverAllowance(int $serviceId): ServiceLink
     {
         $link = $this->links->forService($serviceId);
         if ($link === null) {
             throw new PlanException('This service has not been provisioned yet, so there is nothing to approve.');
         }
-        $this->links->save($link->with(['approvedAt' => time()]));
+
+        return $this->links->save($link->with(['approvedAt' => time()]));
     }
 
     /**
@@ -278,15 +289,12 @@ final class ProvisionService
      */
     private function refusal(ServiceLink $link, OrderDetails $order, ProductSettings $product, array $params): ?string
     {
-        $holder = $this->links->findOtherByHostname($link->serverId, $order->hostname, $link->serviceId);
+        $holder = $this->claims->holder($order->hostname, $link->serverId, $link->serviceId);
         if ($holder !== null) {
-            return $this->fail($link, $holder->state === ServiceLink::STATE_TERMINATED
-                ? sprintf(
-                    'Service #%d used %s for a portal since deleted, and a hostname can never be reused.',
-                    $holder->serviceId,
-                    $order->hostname,
-                )
-                : sprintf('Service #%d already uses %s.', $holder->serviceId, $order->hostname));
+            return $this->fail(
+                $link,
+                sprintf('Service #%d already uses %s.', $holder->serviceId, $order->hostname),
+            );
         }
         if ($this->confirms($link, $product)) {
             return null;
@@ -449,8 +457,9 @@ final class ProvisionService
     private function hostnameTaken(ServiceLink $link): string
     {
         return $this->fail($link->with(['attemptState' => ServiceLink::ATTEMPT_FAILED]), sprintf(
-            '%s is already in use on Sign.net, and a hostname can never be reused. Ask the customer for another '
-            . 'portal address, or use "Link existing portal" if the portal is already yours.',
+            '%s is already in use on Sign.net, by a live portal or by a deleted one whose domain was connected. Ask '
+            . 'the customer for another portal address, or use "Link existing portal" if a live portal of yours '
+            . 'has it.',
             $link->hostname,
         ));
     }
@@ -538,6 +547,10 @@ final class ProvisionService
                 : $this->converger->converge($tenantId, $plan, $confirm);
         } catch (PlanException $exception) {
             return $this->fail($link->with(['packageState' => ServiceLink::PACKAGE_FAILED]), $exception->getMessage());
+        } catch (PrivateLabelGoneException) {
+            $this->deletion->record($link, (int) ($params['userid'] ?? 0));
+
+            return PortalDeletion::MESSAGE;
         } catch (ApiException $exception) {
             return $this->fail(
                 $link->with(['packageState' => ServiceLink::PACKAGE_FAILED]),

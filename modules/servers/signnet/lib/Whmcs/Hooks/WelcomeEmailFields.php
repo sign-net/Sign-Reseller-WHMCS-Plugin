@@ -29,7 +29,7 @@ final class WelcomeEmailFields
         }
         $relatedId = $vars['relid'] ?? null;
         $link = is_numeric($relatedId) ? (new ServiceRepository())->forService((int) $relatedId) : null;
-        if ($link === null || !$link->isLinked()) {
+        if ($link === null || !$link->isLive()) {
             return [];
         }
         $records = array_map(

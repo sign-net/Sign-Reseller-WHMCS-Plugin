@@ -76,6 +76,45 @@ final class AttentionListTest extends DatabaseTestCase
             '#102 Suspended in WHMCS, active in Sign.net',
             '#103 Portal missing from Sign.net',
         ], self::summaries($items));
+        self::assertSame(
+            ['Sign.net no longer lists tenant t-103: it was deleted, or moved to another reseller account. Open the '
+                . 'service to see which.'],
+            $items[2]->details,
+        );
+    }
+
+    #[Test]
+    public function itListsServicesStillBilledForADeletedPortal(): void
+    {
+        $this->service(121, 'Active', self::deleted('t-121'));
+        $this->service(122, 'Suspended', self::deleted('t-122'));
+        $this->service(123, 'Cancelled', self::deleted('t-123'));
+
+        $items = (new AttentionList())->build([self::SERVER_ID => []], []);
+
+        self::assertSame(
+            ['#121 Portal deleted, Active in WHMCS', '#122 Portal deleted, Suspended in WHMCS'],
+            self::summaries($items),
+        );
+        self::assertSame(
+            ['The client is still billed for a portal that no longer exists. Run Create on the service to give it a '
+                . 'new one, or Terminate to end it.'],
+            $items[0]->details,
+        );
+    }
+
+    #[Test]
+    public function itListsAPortalRecordedAsDeletedThatSignNetStillHas(): void
+    {
+        $this->service(124, 'Terminated', self::deleted('t-124'));
+
+        $items = (new AttentionList())->build(self::listed(self::label('t-124', TenantStatus::ACTIVE)), []);
+
+        self::assertSame(['#124 Deleted in WHMCS, live in Sign.net'], self::summaries($items));
+        self::assertStringEndsWith(
+            'Click "Link existing portal" on the service, then run Terminate.',
+            $items[0]->details[0],
+        );
     }
 
     #[Test]
@@ -254,6 +293,14 @@ final class AttentionListTest extends DatabaseTestCase
     private static function live(string $tenantId, array $more = []): array
     {
         return $more + ['tenantId' => $tenantId, 'state' => ServiceLink::STATE_ACTIVE];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function deleted(string $tenantId): array
+    {
+        return ['tenantId' => $tenantId, 'state' => ServiceLink::STATE_TERMINATED];
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SignNet\Tests\Unit\Whmcs\Provisioning;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use SignNet\ResellerApi\Exception\TransportException;
 use SignNet\Tests\Support\ModuleTestCase;
@@ -14,11 +15,15 @@ use SignNet\Whmcs\ClientFactory;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
 use SignNet\Whmcs\Provisioning\LifecycleService;
+use SignNet\Whmcs\Provisioning\PortalDeletion;
 use SignNet\Whmcs\Provisioning\TerminationGuard;
 use WHMCS\Database\Capsule;
 
 final class LifecycleServiceTest extends ModuleTestCase
 {
+    private const FOUND_DELETED = 'Sign.net: portal sign.acme.test (tenant ' . R::TENANT_ID . ') of service #101 was '
+        . 'found already deleted in Sign.net.';
+
     private ServiceRepository $links;
 
     protected function setUp(): void
@@ -505,25 +510,75 @@ final class LifecycleServiceTest extends ModuleTestCase
     public function terminatingAPortalThatIsAlreadyGoneSucceeds(): void
     {
         $this->queueToken();
-        $this->transport->queueError(403, 'forbidden');
-        $this->transport->queueData(R::dashboard());
-        $this->transport->queueData(R::labels());
+        $this->transport->queueError(404, 'account_gone');
 
         self::assertSame('success', $this->service()->terminate($this->params(), new TerminationGuard(true)));
         self::assertSame(ServiceLink::STATE_TERMINATED, $this->link()->state);
+        self::assertSame([self::FOUND_DELETED], WhmcsFake::activityMessages());
     }
 
     #[Test]
-    public function aRefusedTerminateOfAListedPortalIsReported(): void
+    public function suspendingAPortalDeletedInSignNetSucceedsAndRecordsTheDeletion(): void
+    {
+        $this->queueToken();
+        $this->transport->queueError(404, 'account_gone');
+
+        self::assertSame('success', $this->service()->suspend($this->params()));
+
+        $link = $this->link();
+        self::assertSame(ServiceLink::STATE_TERMINATED, $link->state);
+        self::assertNull($link->suspendAttemptAt);
+        self::assertSame([self::FOUND_DELETED], WhmcsFake::activityMessages());
+    }
+
+    #[Test]
+    #[DataProvider('whoUnsuspends')]
+    public function unsuspendingAPortalDeletedInSignNetSaysTheServiceHasNone(bool $isAdministratorAction): void
+    {
+        $this->queueToken();
+        $this->transport->queueError(404, 'account_gone');
+
+        $first = $this->service()->unsuspend($this->params(), $isAdministratorAction);
+        $calls = $this->calls();
+        $second = $this->service()->unsuspend($this->params(), $isAdministratorAction);
+
+        self::assertSame([PortalDeletion::MESSAGE, PortalDeletion::MESSAGE], [$first, $second]);
+        self::assertSame($calls, $this->calls(), 'Sign.net is not asked about it again.');
+        self::assertSame([self::FOUND_DELETED], WhmcsFake::activityMessages());
+    }
+
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function whoUnsuspends(): iterable
+    {
+        yield 'an administrator' => [true];
+        yield 'WHMCS, once the client has paid' => [false];
+    }
+
+    #[Test]
+    public function aDeletedPortalHasNothingLeftToSuspendOrDelete(): void
+    {
+        $this->links->save($this->link()->withDeletedPortal());
+
+        self::assertSame('success', $this->service()->suspend($this->params()));
+        self::assertSame('success', $this->service()->terminate($this->params(), new TerminationGuard(true)));
+        self::assertSame([], $this->calls());
+    }
+
+    #[Test]
+    public function terminatingAPortalOfAnotherResellerIsReported(): void
     {
         $this->queueToken();
         $this->transport->queueError(403, 'forbidden');
         $this->transport->queueData(R::dashboard());
-        $this->transport->queueData(R::labels([R::TENANT_ID => 'sign.acme.test']));
 
         $result = $this->service()->terminate($this->params(), new TerminationGuard(true));
 
-        self::assertStringStartsWith('Sign.net refused: the portal is not one of yours', $result);
+        self::assertStringStartsWith(
+            'Sign.net refused: this is not in the reseller account the server\'s API key belongs to.',
+            $result,
+        );
         self::assertSame(ServiceLink::STATE_ACTIVE, $this->link()->state);
     }
 

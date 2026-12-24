@@ -14,8 +14,8 @@ Run it on WHMCS 8.13 first. Then repeat the critical cases on WHMCS 9.0 ([J](#j-
 - **Test on Sign.net staging, never production.** Sign.net has no sandbox: every portal this run creates is
   real. A key made in the staging console starts `snk_test_` and works only on staging; production's keys start
   `snk_live_`.
-- **A portal address can be used once, ever.** Deleting a portal does not free its address, so each case
-  below gives its portal a new one.
+- **Give every portal a new address.** Deleting a portal frees its address only when the domain was never
+  connected, so each case below uses a new one, except the two that test this (G3 and G4).
 - **Package and add-on codes are permanent too**, and a reseller can hold 100 of each, archived ones
   included. Start this run's codes with its run number (`QA1-…`, and `QA2-…` next time). Use a reseller that
   exists only for testing.
@@ -24,8 +24,8 @@ Run it on WHMCS 8.13 first. Then repeat the critical cases on WHMCS 9.0 ([J](#j-
   “Sign.net is rate limiting these requests; try again in <n> seconds.” or “Token minting for this Sign.net API
   key is paused until …” where the case does not expect it, wait that long. A3 expects the second.
 - **The service page's Sign.net fields can be up to a minute old.** While Sign.net is rate limiting, failing or
-  out of reach, they wait a minute before asking again, or longer when Sign.net asks, and for a portal deleted
-  outside WHMCS a day. After changing something outside WHMCS, click “Refresh from Sign.net”.
+  out of reach, they wait a minute before asking again, or longer when Sign.net asks. After changing something
+  outside WHMCS, click “Refresh from Sign.net”.
 - **Every case has an id and a priority:**
   - **critical** cases are the smoke test;
   - **high** cases cover the rest of the plugin's main job;
@@ -701,9 +701,9 @@ Click “Apply plan”.
    cannot see Sign.net's addresses, so checkout accepts it.
 
 - [ ] After step 2, the console says “Account provisioned: p02.qa1.example.com, on its package.”
-- [ ] The service stays Pending. Its Create failed with “p02.qa1.example.com is already in use on Sign.net, and a
-  hostname can never be reused. Ask the customer for another portal address, or use "Link existing portal" if
-  the portal is already yours.”
+- [ ] The service stays Pending. Its Create failed with “p02.qa1.example.com is already in use on Sign.net, by a
+  live portal or by a deleted one whose domain was connected. Ask the customer for another portal address, or use
+  "Link existing portal" if a live portal of yours has it.”
 - [ ] The Dashboard lists “Provisioning failed”, with the same message.
 
 **F2 · high · Link an existing portal**
@@ -758,13 +758,13 @@ On the p01 service, click “Retry domain attach”.
 
 On the p01 service, run Module Commands → “Terminate” and confirm.
 
-- [ ] “Portal status” reads “Deleted”, with “The portal was deleted, and its hostname can never be used again.”
+- [ ] “Portal status” reads “Deleted”, with “The portal was deleted. If its domain was ever connected, its address
+  can never be used again.”
 - [ ] The client area shows “Deleted” and “This portal has been deleted.”
 - [ ] The console no longer lists p01.
 - [ ] The Dashboard's “Allocated now” has dropped by what p01 held: QA Pro's quantities, plus the 5 seats of
   its add-on.
-- [ ] The activity log has “Sign.net: portal p01.qa1-dns.example.com deleted for service #<id>. Its hostname
-  can never be used again.”
+- [ ] The activity log has “Sign.net: portal p01.qa1-dns.example.com (tenant <id>) deleted for service #<id>.”
 
 **G2 · high · Terminating again is safe**
 
@@ -772,34 +772,45 @@ Run “Terminate” on the same service again.
 
 - [ ] It succeeds.
 
-**G3 · high · A deleted portal's address stays taken**
+**G3 · high · A deleted portal keeps an address whose domain was connected**
+
+p01's domain was connected in C8.
 
 1. In the admin area, create a QA Starter order (Orders → Add New Order) with its “Portal address” left blank,
    and leave it unpaid. Create reads “Portal address” first, so an address there would make a real portal.
 2. Set its service's Domain to `p01.qa1-dns.example.com`, save, and run “Create”.
 3. Cancel the order.
 
-- [ ] Create is refused: “Service #<id> used p01.qa1-dns.example.com for a portal since deleted, and a hostname can
-  never be reused.”
+- [ ] Create is refused: “p01.qa1-dns.example.com is already in use on Sign.net, by a live portal or by a deleted
+  one whose domain was connected. Ask the customer for another portal address, or use "Link existing portal" if a
+  live portal of yours has it.”
 
 **G4 · normal · A portal deleted outside WHMCS**
 
 1. As the test client, open the F2 service, which lists p02's DNS record, and keep the page open.
 2. On the console's Accounts list, click “Deprovision” on p02, which is linked to the F2 service, and confirm.
 3. On the client's open page, click “Check again”.
-4. In WHMCS, click “Refresh from Sign.net” on that service.
-5. Run “Terminate”.
+4. In WHMCS, open the service, then click “Refresh from Sign.net” on it.
+5. Run “Create”.
+6. Run “Terminate”.
 
 - [ ] Step 3 gives only “We could not check your portal's address right now. Please try again later.” The
-  activity log has “Sign.net: "Check again" on service #<id> failed: The portal p02.qa1.example.com no longer
-  exists in Sign.net; it was deleted outside WHMCS. Unlink it, or terminate the service.”
-- [ ] After step 4:
-  - “Portal status” reads “Unavailable”, with “The portal p02.qa1.example.com no longer exists in Sign.net; it was
-    deleted outside WHMCS. Unlink it, or terminate the service.”;
-  - the Dashboard lists “Portal missing from Sign.net”;
-  - reloading the service page, or the client's page, adds no call to the module log: a portal deleted outside
-    WHMCS is looked for again only after a day, or on “Refresh from Sign.net”.
-- [ ] After step 5, Terminate succeeds and “Portal status” reads “Deleted”.
+  activity log has “Sign.net: portal p02.qa1.example.com (tenant <id>) of service #<id> was found already deleted
+  in Sign.net.” and “Sign.net: "Check again" on service #<id> failed: This service's portal was deleted. Run
+  Create to give the service a new one, or Terminate to end it.”
+- [ ] In step 4:
+  - “Portal status” reads “Deleted”, with “The portal was deleted. If its domain was ever connected, its address
+    can never be used again.”;
+  - “Needs attention” says “WHMCS shows this service Active, but its portal was deleted. Run Create to give the
+    service a new one, or Terminate to end it.”;
+  - the client area shows “Deleted” and “This portal has been deleted.”;
+  - the Dashboard lists “Portal deleted, Active in WHMCS”;
+  - “Refresh from Sign.net” answers “This service's portal was deleted. Run Create to give the service a new one,
+    or Terminate to end it.”, and neither it nor reloading the pages adds a call to the module log.
+- [ ] Step 5 makes a new portal on p02.qa1.example.com, whose domain was never connected, so its address was free.
+  If Sign.net says the address is already in use, it could not read the domain when p02 was deleted: use another
+  address.
+- [ ] Step 6 deletes it.
 
 **G5 · normal · Deleting a WHMCS service whose portal is live**
 
@@ -1022,7 +1033,8 @@ It also checks what the plugin assumes of Sign.net's reseller console, which it 
 | The plugin assumes | Checked by |
 |---|---|
 | A key learns its reseller's console address (its primary host) only from `GET /console/dashboard` | A2, and I1: the log shows that call after each new token |
-| A deleted portal answers `403 FORBIDDEN` and leaves the reseller's list | G4: “…no longer exists in Sign.net; it was deleted outside WHMCS…” |
+| A deleted portal answers `404 ACCOUNT_GONE` and leaves the reseller's list | G4: “Portal status” reads “Deleted” |
+| Deleting a portal frees its address when the domain was never connected, and only then | G3 and G4 step 5 |
 | A taken address answers `HOST_TAKEN` | F1: “…is already in use on Sign.net…” |
 | A package that gives no notarisations leaves the portal notarising from the reseller's pool | C7: no Notarisations line |
 | Unassigning a package ends its add-ons, and they can be attached again straight away | H5: QA1-SEATS is back |
@@ -1045,7 +1057,7 @@ Report each failure with the
 
 ## Cleaning up
 
-- Terminate every test portal still live. Their addresses are spent either way.
+- Terminate every test portal still live.
 - Archive the QA packages and add-ons. They count towards the 100 whether or not they are archived.
 - Delete WHMCS test services only after their portals are gone (G5 shows why).
 - Keep the test reseller for the next run, with the next run number.

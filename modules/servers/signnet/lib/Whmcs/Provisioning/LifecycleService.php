@@ -7,7 +7,7 @@ namespace SignNet\Whmcs\Provisioning;
 use SignNet\ResellerApi\Exception\ApiException;
 use SignNet\ResellerApi\Exception\ConflictException;
 use SignNet\ResellerApi\Exception\ErrorCode;
-use SignNet\ResellerApi\Exception\ForbiddenException;
+use SignNet\ResellerApi\Exception\PrivateLabelGoneException;
 use SignNet\ResellerApi\Exception\ServerException;
 use SignNet\ResellerApi\Exception\TransportException;
 use SignNet\ResellerApi\Exception\ValidationException;
@@ -25,16 +25,23 @@ use SignNet\Whmcs\Support\ErrorText;
  * for it; deleting it is what ends that. On its own, WHMCS lifts only the suspension it made, which
  * it checks with Sign.net first: one made in the Sign.net console waits for an administrator, and
  * one made by Sign.net for Sign.net.
+ *
+ * A portal deleted in Sign.net already has nothing left to suspend or delete, so WHMCS may go on to
+ * mark its service so. Unsuspending such a service, which the client may just have paid for, is
+ * refused, so that an administrator learns it has no portal.
  */
 final class LifecycleService
 {
     /** How far Sign.net's clock may be behind WHMCS's. */
     private const CLOCK_SKEW_SECONDS = 600;
 
+    private readonly PortalDeletion $deletion;
+
     public function __construct(
         private readonly ResellerClient $client,
         private readonly ServiceRepository $links,
     ) {
+        $this->deletion = new PortalDeletion($links);
     }
 
     /**
@@ -49,7 +56,7 @@ final class LifecycleService
     public function suspend(array $params): string
     {
         $link = $this->links->forService((int) $params['serviceid']);
-        if ($link === null || !$link->isLinked()) {
+        if ($link === null || !$link->isLive()) {
             return self::withoutPortal($link);
         }
         $clientId = (int) ($params['userid'] ?? 0);
@@ -58,6 +65,10 @@ final class LifecycleService
         $this->links->save($link->with(['suspendAttemptAt' => $sentAt]));
         try {
             [$answer, $reasonGiven] = $this->suspendWithReason((string) $link->tenantId, $reason, $clientId);
+        } catch (PrivateLabelGoneException) {
+            $this->deletion->record($link, $clientId);
+
+            return ProvisionService::SUCCESS;
         } catch (ApiException $exception) {
             if (!self::mayHaveArrived($exception)) {
                 $this->links->save($link);
@@ -143,11 +154,16 @@ final class LifecycleService
         if ($link === null || !$link->isLinked()) {
             return self::withoutPortal($link);
         }
+        if (!$link->isLive()) {
+            return PortalDeletion::MESSAGE;
+        }
         if ($isAdministratorAction) {
             return $this->lift($link, $params);
         }
         try {
             $suspension = PortalSuspension::of($this->client->getPrivateLabel((string) $link->tenantId));
+        } catch (PrivateLabelGoneException) {
+            return $this->foundDeleted($link, $params);
         } catch (ApiException $exception) {
             return ErrorText::describe($exception);
         }
@@ -175,6 +191,8 @@ final class LifecycleService
     {
         try {
             $this->client->unsuspendPrivateLabel((string) $link->tenantId);
+        } catch (PrivateLabelGoneException) {
+            return $this->foundDeleted($link, $params);
         } catch (ConflictException $exception) {
             return $exception->errorCode === ErrorCode::SUSPENDED_BY_PLATFORM
                 ? $this->platformSuspension((string) $link->tenantId)
@@ -213,55 +231,48 @@ final class LifecycleService
 
     /**
      * @param array<string, mixed> $params WHMCS module parameters.
+     */
+    private function foundDeleted(ServiceLink $link, array $params): string
+    {
+        $this->deletion->record($link, (int) ($params['userid'] ?? 0));
+
+        return PortalDeletion::MESSAGE;
+    }
+
+    /**
+     * @param array<string, mixed> $params WHMCS module parameters.
      *
      * @throws OrphanedLinkException
      */
     public function terminate(array $params, TerminationGuard $guard): string
     {
         $link = $this->links->forService((int) $params['serviceid']);
-        if ($link === null || !$link->isLinked() || $link->state === ServiceLink::STATE_TERMINATED) {
+        if ($link === null || !$link->isLive()) {
             return self::withoutPortal($link);
         }
         $refusal = $guard->refusal($link->serviceId, ProductSettings::fromParams($params));
         if ($refusal !== null) {
             return $refusal;
         }
+        $clientId = (int) ($params['userid'] ?? 0);
         try {
-            $this->deprovision((string) $link->tenantId);
+            $this->client->deprovisionPrivateLabel((string) $link->tenantId);
+        } catch (PrivateLabelGoneException) {
+            $this->deletion->record($link, $clientId);
+
+            return ProvisionService::SUCCESS;
         } catch (ApiException $exception) {
             return ErrorText::describe($exception);
         }
-        $this->links->save($link->with(['state' => ServiceLink::STATE_TERMINATED, 'lastError' => null]));
+        $this->links->saveDeletion($link);
         logActivity(sprintf(
-            'Sign.net: portal %s deleted for service #%d. Its hostname can never be used again.',
+            'Sign.net: portal %s (tenant %s) deleted for service #%d.',
             $link->hostname,
+            (string) $link->tenantId,
             $link->serviceId,
-        ), (int) ($params['userid'] ?? 0));
+        ), $clientId);
 
         return ProvisionService::SUCCESS;
-    }
-
-    /**
-     * Deletes the portal. Sign.net answers a repeat with 403 forbidden, because a deleted portal
-     * leaves the reseller's tenants, so that answer for a portal no longer listed means it is
-     * already gone.
-     *
-     * @throws ApiException
-     */
-    private function deprovision(string $tenantId): void
-    {
-        try {
-            $this->client->deprovisionPrivateLabel($tenantId);
-        } catch (ForbiddenException $exception) {
-            if ($exception->errorCode !== ErrorCode::FORBIDDEN) {
-                throw $exception;
-            }
-            foreach ($this->client->listPrivateLabels() as $label) {
-                if ($label->tenantId === $tenantId) {
-                    throw $exception;
-                }
-            }
-        }
     }
 
     private function platformSuspension(string $tenantId): string
@@ -284,12 +295,12 @@ final class LifecycleService
     }
 
     /**
-     * What to answer when the service has no portal: nothing to change, unless an earlier
-     * provisioning call may have made one that nobody linked.
+     * What to answer when the service has no portal, or a deleted one: nothing to change, unless an
+     * earlier provisioning call may have made one that nobody linked.
      */
     private static function withoutPortal(?ServiceLink $link): string
     {
-        if ($link !== null && !$link->isLinked() && $link->attemptState === ServiceLink::ATTEMPT_UNKNOWN) {
+        if ($link !== null && $link->attemptState === ServiceLink::ATTEMPT_UNKNOWN) {
             return 'An earlier provisioning call for this service was never answered, so a portal may exist. '
                 . 'Run Create first; it finds and links that portal.';
         }

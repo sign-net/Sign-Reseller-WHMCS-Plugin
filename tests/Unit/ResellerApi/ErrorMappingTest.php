@@ -12,6 +12,7 @@ use SignNet\ResellerApi\Exception\ConflictException;
 use SignNet\ResellerApi\Exception\EndpointNotAvailableException;
 use SignNet\ResellerApi\Exception\ForbiddenException;
 use SignNet\ResellerApi\Exception\NotFoundException;
+use SignNet\ResellerApi\Exception\PrivateLabelGoneException;
 use SignNet\ResellerApi\Exception\RateLimitedException;
 use SignNet\ResellerApi\Exception\ServerException;
 use SignNet\ResellerApi\Exception\ValidationException;
@@ -90,6 +91,13 @@ final class ErrorMappingTest extends ClientTestCase
             ForbiddenException::class,
             'session_required',
         ];
+        yield '404 ACCOUNT_GONE' => [
+            404,
+            $refusal('ACCOUNT_GONE'),
+            PrivateLabelGoneException::class,
+            'account_gone',
+        ];
+        yield '404 another code' => [404, $refusal('SOMETHING_ELSE'), NotFoundException::class, 'something_else'];
         yield '404 unknown route' => [
             404,
             $envelope('Err', 'NOT_FOUND', 'Invalid API Endpoint.'),

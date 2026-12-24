@@ -19,10 +19,6 @@ use WHMCS\Database\Capsule;
 final class PortalCacheTest extends ModuleTestCase
 {
     private const READ = 'GET ' . R::LABEL;
-    private const GONE_CALLS = [self::READ, R::DASHBOARD_CALL, 'GET ' . R::LABELS];
-    private const GONE = 'The portal sign.acme.test no longer exists in Sign.net; it was deleted outside WHMCS. '
-        . 'Unlink it, or terminate the service.';
-    private const DAY = 86_400;
 
     public static function setUpBeforeClass(): void
     {
@@ -37,24 +33,44 @@ final class PortalCacheTest extends ModuleTestCase
     }
 
     #[Test]
-    public function aPortalDeletedOutsideWhmcsIsLookedForOnceADay(): void
+    public function aPortalDeletedOutsideWhmcsIsAskedAboutOnce(): void
     {
         $this->queueToken();
-        $this->queueGone();
+        $this->transport->queueError(404, 'account_gone');
 
         $this->openThePagesAgainAndAgain();
-        $this->secondsPass(self::DAY - 10);
+
+        self::assertSame([...self::FIRST_CALLS, self::READ], $this->calls());
+        self::assertSame(['deleted', false], [$this->clientArea()['state'], $this->clientArea()['loadFailed']]);
+        self::assertStringContainsString(
+            'Deleted',
+            signnet_AdminServicesTabFields($this->params())['Portal status'],
+        );
+    }
+
+    #[Test]
+    public function aPortalOfAnotherResellerIsNotAskedAboutAgainForAMinute(): void
+    {
+        $this->queueToken();
+        $this->transport->queueError(403, 'forbidden');
+        $this->transport->queueData(R::dashboard());
+
+        $this->openThePagesAgainAndAgain();
+        $this->secondsPass(50);
         $this->openThePagesAgainAndAgain();
 
-        self::assertSame([...self::FIRST_CALLS, ...self::GONE_CALLS], $this->calls());
-        self::assertTrue($this->clientArea()['loadFailed']);
-        self::assertStringContainsString(self::GONE, signnet_AdminServicesTabFields($this->params())['Portal status']);
+        self::assertSame([...self::FIRST_CALLS, self::READ, R::DASHBOARD_CALL], $this->calls());
+        self::assertStringContainsString(
+            'unlink it from its service',
+            signnet_AdminServicesTabFields($this->params())['Portal status'],
+        );
+        self::assertSame('unavailable', $this->clientArea()['state'], 'Its customer is not told it was deleted.');
 
         $this->secondsPass(20);
-        $this->queueGone();
+        $this->transport->queueData(R::label());
         $this->openThePagesAgainAndAgain();
 
-        self::assertSame([...self::FIRST_CALLS, ...self::GONE_CALLS, ...self::GONE_CALLS], $this->calls());
+        self::assertFalse($this->clientArea()['loadFailed'], 'The key was put right.');
     }
 
     /**
@@ -156,7 +172,7 @@ final class PortalCacheTest extends ModuleTestCase
     public function refreshFromSignNetAsksAtOnceAndForgetsTheFailure(): void
     {
         $this->queueToken();
-        $this->queueGone();
+        $this->transport->queueError(429, 'too_many_requests', ['Retry-After' => '600']);
         $this->clientArea();
         $this->transport->queueData(R::label());
         $this->transport->queueData(R::label());
@@ -164,7 +180,7 @@ final class PortalCacheTest extends ModuleTestCase
         self::assertSame('success', signnet_refresh($this->params()));
 
         self::assertFalse($this->clientArea()['loadFailed']);
-        self::assertSame([...self::FIRST_CALLS, ...self::GONE_CALLS, self::READ, self::READ], $this->calls());
+        self::assertSame([...self::FIRST_CALLS, self::READ, self::READ, self::READ], $this->calls());
     }
 
     #[Test]
@@ -198,13 +214,6 @@ final class PortalCacheTest extends ModuleTestCase
 
         self::assertSame('success', signnet_checkDomain($this->params()));
         self::assertSame([...self::FIRST_CALLS, self::READ, self::READ], $this->calls());
-    }
-
-    private function queueGone(): void
-    {
-        $this->transport->queueError(403, 'forbidden');
-        $this->transport->queueData(R::dashboard());
-        $this->transport->queueData(R::labels());
     }
 
     /**

@@ -7,6 +7,7 @@ namespace SignNet\Whmcs\Module;
 use SignNet\ResellerApi\Exception\ApiException;
 use SignNet\ResellerApi\Exception\ErrorCode;
 use SignNet\ResellerApi\Exception\ForbiddenException;
+use SignNet\ResellerApi\Exception\PrivateLabelGoneException;
 use SignNet\ResellerApi\Exception\RateLimitedException;
 use SignNet\ResellerApi\Exception\ServerException;
 use SignNet\ResellerApi\Exception\TransportException;
@@ -24,37 +25,35 @@ use SignNet\Whmcs\Support\ErrorText;
  * area are opened far more often than a portal changes.
  *
  * Some failed reads are remembered too, so a page opened again and again does not spend the rate
- * limits every order shares: a portal Sign.net no longer has, for a day, since it stays gone; and
- * Sign.net rate limiting, failing or out of reach, for a minute or as long as Sign.net asks. Other
- * refusals, such as a key that lacks a scope, are for an administrator to fix and are asked about
- * again on the next view. Reading fresh, as "Refresh from Sign.net" does, asks Sign.net anyway.
+ * limits every order shares: Sign.net rate limiting, failing, out of reach, or saying the portal is
+ * not this reseller's, for a minute or as long as Sign.net asks. Other refusals, such as a key that
+ * lacks a scope, are for an administrator to fix and are asked about again on the next view. Reading
+ * fresh, as "Refresh from Sign.net" does, asks Sign.net anyway.
  */
 final class PortalCache
 {
     private const TTL_SECONDS = 60;
     private const UNAVAILABLE_TTL_SECONDS = 60;
     private const RATE_LIMITED_MAX_TTL_SECONDS = 3_600;
-    private const GONE_TTL_SECONDS = 86_400;
 
     /**
-     * @throws PortalGoneException When Sign.net no longer has the portal.
+     * @throws PrivateLabelGoneException When the portal was deleted.
      * @throws PortalUnavailableException When a recent read failed, until it is tried again.
      * @throws ApiException
      */
     public static function get(ResellerClient $client, ServiceLink $link, bool $fresh = false): PrivateLabel
     {
         $key = self::key((string) $link->tenantId);
-        $cached = $fresh ? null : self::remembered(Cache::get($key), $link);
+        $cached = $fresh ? null : self::remembered(Cache::get($key));
         if ($cached !== null) {
             return $cached;
         }
         try {
-            $label = self::read($client, $link);
-        } catch (PortalGoneException $exception) {
-            Cache::put($key, ['gone' => true], self::GONE_TTL_SECONDS);
-            throw $exception;
-        } catch (RateLimitedException | ServerException | TransportException $exception) {
-            Cache::put($key, ['unavailable' => ErrorText::describe($exception)], self::unavailableTtl($exception));
+            $label = $client->getPrivateLabel((string) $link->tenantId);
+        } catch (ApiException $exception) {
+            if (self::isRemembered($exception)) {
+                Cache::put($key, ['unavailable' => ErrorText::describe($exception)], self::unavailableTtl($exception));
+            }
             throw $exception;
         }
         Cache::put($key, self::toArray($label), self::TTL_SECONDS);
@@ -65,16 +64,12 @@ final class PortalCache
     /**
      * @param array<mixed>|null $cached
      *
-     * @throws PortalGoneException
      * @throws PortalUnavailableException
      */
-    private static function remembered(?array $cached, ServiceLink $link): ?PrivateLabel
+    private static function remembered(?array $cached): ?PrivateLabel
     {
         if ($cached === null) {
             return null;
-        }
-        if (isset($cached['gone'])) {
-            throw new PortalGoneException($link->hostname);
         }
         if (isset($cached['unavailable'])) {
             throw new PortalUnavailableException(is_string($cached['unavailable']) ? $cached['unavailable'] : '');
@@ -87,6 +82,14 @@ final class PortalCache
         }
     }
 
+    private static function isRemembered(ApiException $exception): bool
+    {
+        return $exception instanceof RateLimitedException
+            || $exception instanceof ServerException
+            || $exception instanceof TransportException
+            || ($exception instanceof ForbiddenException && $exception->errorCode === ErrorCode::FORBIDDEN);
+    }
+
     /**
      * A minute, or as long as Sign.net asks when it is rate limiting, up to an hour.
      */
@@ -95,30 +98,6 @@ final class PortalCache
         $retryAfter = $exception instanceof RateLimitedException ? (int) $exception->retryAfterSeconds : 0;
 
         return min(max(self::UNAVAILABLE_TTL_SECONDS, $retryAfter), self::RATE_LIMITED_MAX_TTL_SECONDS);
-    }
-
-    /**
-     * Sign.net answers a deleted portal with 403 forbidden, because it has left the reseller's
-     * tenants; that answer for a portal it still lists is a real refusal.
-     *
-     * @throws PortalGoneException
-     * @throws ApiException
-     */
-    private static function read(ResellerClient $client, ServiceLink $link): PrivateLabel
-    {
-        try {
-            return $client->getPrivateLabel((string) $link->tenantId);
-        } catch (ForbiddenException $exception) {
-            if ($exception->errorCode !== ErrorCode::FORBIDDEN) {
-                throw $exception;
-            }
-            foreach ($client->listPrivateLabels() as $label) {
-                if ($label->tenantId === $link->tenantId) {
-                    throw $exception;
-                }
-            }
-            throw new PortalGoneException($link->hostname);
-        }
     }
 
     public static function forget(string $tenantId): void

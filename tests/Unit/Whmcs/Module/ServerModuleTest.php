@@ -14,6 +14,7 @@ use SignNet\Whmcs\Admin\Dashboard\AttentionList;
 use SignNet\Whmcs\Db\Cache;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
+use SignNet\Whmcs\Provisioning\PortalDeletion;
 use WHMCS\Database\Capsule;
 
 /**
@@ -278,7 +279,8 @@ final class ServerModuleTest extends ModuleTestCase
         self::assertStringContainsString('Deleted', $fields['Portal status']);
         self::assertSame('deleted', $view['state']);
         self::assertSame([], $this->calls());
-        self::assertSame('This service\'s portal was deleted.', signnet_refresh($this->params()));
+        self::assertSame(PortalDeletion::MESSAGE, signnet_refresh($this->params()));
+        self::assertArrayNotHasKey('Needs attention', $fields);
     }
 
     #[Test]
@@ -287,13 +289,17 @@ final class ServerModuleTest extends ModuleTestCase
         $this->insertService(self::SERVICE_ID, 'Active');
         $this->linkPortal();
         $this->queueToken();
-        $this->transport->queueError(403, 'forbidden');
-        $this->transport->queueData(R::dashboard());
-        $this->transport->queueData(R::labels());
+        $this->transport->queueError(404, 'account_gone');
 
         $fields = signnet_AdminServicesTabFields($this->params());
 
-        self::assertStringContainsString('no longer exists in Sign.net', $fields['Portal status']);
+        self::assertStringContainsString('The portal was deleted.', $fields['Portal status']);
+        self::assertStringContainsString(
+            'WHMCS shows this service Active, but its portal was deleted. Run Create to give the service a new one, or '
+                . 'Terminate to end it.',
+            $fields['Needs attention'],
+        );
+        self::assertSame(ServiceLink::STATE_TERMINATED, $this->links->find(self::SERVICE_ID)?->state);
     }
 
     #[Test]

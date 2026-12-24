@@ -13,6 +13,7 @@ use SignNet\Tests\Support\WhmcsFake;
 use SignNet\Whmcs\Db\Schema;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
+use SignNet\Whmcs\Provisioning\PortalDeletion;
 use WHMCS\Database\Capsule;
 
 /**
@@ -117,16 +118,18 @@ final class CheckAgainTest extends ModuleTestCase
     public function aPortalDeletedOutsideWhmcsIsToldInPlainWords(): void
     {
         $this->queueToken();
-        $this->transport->queueError(403, 'forbidden');
-        $this->transport->queueData(R::dashboard());
-        $this->transport->queueData(R::labels());
+        $this->transport->queueError(404, 'account_gone');
 
         self::assertSame(self::CHECK_FAILED, signnet_checkDomain($this->params()));
         self::assertSame(
-            [self::LOGGED . 'The portal sign.acme.test no longer exists in Sign.net; it was deleted outside WHMCS. '
-                . 'Unlink it, or terminate the service.'],
+            [
+                'Sign.net: portal sign.acme.test (tenant ' . R::TENANT_ID . ') of service #101 was found already '
+                    . 'deleted in Sign.net.',
+                self::LOGGED . PortalDeletion::MESSAGE,
+            ],
             WhmcsFake::activityMessages(),
         );
+        self::assertSame(ServiceLink::STATE_TERMINATED, (new ServiceRepository())->find(self::SERVICE_ID)?->state);
     }
 
     #[Test]

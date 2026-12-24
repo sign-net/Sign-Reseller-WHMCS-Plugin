@@ -81,10 +81,10 @@ final class ServiceLink
         return $this->tenantId !== null;
     }
 
-    /** The link manages a portal that WHMCS has not deleted. */
+    /** The link manages a portal that, as far as the plugin knows, has not been deleted. */
     public function isLive(): bool
     {
-        return $this->isLinked() && in_array($this->state, [self::STATE_ACTIVE, self::STATE_SUSPENDED], true);
+        return $this->isLinked() && $this->state !== self::STATE_TERMINATED;
     }
 
     /**
@@ -125,6 +125,28 @@ final class ServiceLink
             'suspendedOutsideAt' => $this->suspendedOutsideAt ?? time(),
             'whmcsSuspendedAt' => null,
         ]);
+    }
+
+    /**
+     * The link once its portal was deleted. It still names the portal, and keeps what is known of its domain,
+     * since a deleted portal keeps an address whose domain was connected.
+     */
+    public function withDeletedPortal(): self
+    {
+        return $this->withoutSuspension()->with([
+            'state' => self::STATE_TERMINATED,
+            'packageState' => self::PACKAGE_NONE,
+            'heldWarnings' => [],
+            'approvedAt' => null,
+            'lastError' => null,
+            'suspendAttemptAt' => null,
+        ]);
+    }
+
+    /** The link of a service that is to be given a portal: it names none, not even a deleted one. */
+    public function forNewPortal(): self
+    {
+        return $this->with(['tenantId' => null, 'state' => self::STATE_PENDING, 'domainSetup' => null]);
     }
 
     /**

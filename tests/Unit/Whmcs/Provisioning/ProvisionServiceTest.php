@@ -33,8 +33,9 @@ final class ProvisionServiceTest extends ModuleTestCase
     /** A product that confirms past the allowance, so the provisioning call is the run's first. */
     private const AUTO_CONFIRM = ['configoption2' => 'auto'];
 
-    private const TAKEN = 'sign.acme.test is already in use on Sign.net, and a hostname can never be reused. Ask the '
-        . 'customer for another portal address, or use "Link existing portal" if the portal is already yours.';
+    private const TAKEN = 'sign.acme.test is already in use on Sign.net, by a live portal or by a deleted one whose '
+        . 'domain was connected. Ask the customer for another portal address, or use "Link existing portal" if a live '
+        . 'portal of yours has it.';
 
     /** The client's email address once changed since an earlier call gave ada@acme.test. */
     private const NEW_EMAIL = ['clientsdetails' => ['email' => 'ada.new@acme.test']];
@@ -964,22 +965,37 @@ final class ProvisionServiceTest extends ModuleTestCase
     }
 
     #[Test]
-    public function itExplainsThatADeletedPortalsHostnameCannotBeReused(): void
+    public function itAsksSignNetForAHostnameADeletedPortalHad(): void
     {
         $this->links->save(new ServiceLink(
             202,
             $this->serverId,
-            R::TENANT_ID,
+            'tenant-old',
             'sign.acme.test',
             state: ServiceLink::STATE_TERMINATED,
         ));
+        $this->queueSuccessfulCreate();
 
-        $result = $this->service()->create($this->params());
+        self::assertSame('success', $this->service()->create($this->params()));
+        self::assertSame(R::TENANT_ID, $this->link()->tenantId, 'Its domain was never connected, so it is free.');
+    }
 
-        self::assertSame(
-            'Service #202 used sign.acme.test for a portal since deleted, and a hostname can never be reused.',
-            $result,
-        );
+    #[Test]
+    public function itSaysWhyAHostnameWhoseDomainWasConnectedStaysTaken(): void
+    {
+        $this->links->save(new ServiceLink(
+            202,
+            $this->serverId,
+            'tenant-old',
+            'sign.acme.test',
+            state: ServiceLink::STATE_TERMINATED,
+        ));
+        $this->queueToken();
+        $this->transport->queueData(R::quota());
+        $this->transport->queueData(R::package());
+        $this->transport->queueError(400, 'host_taken');
+
+        self::assertSame(self::TAKEN, $this->service()->create($this->params()));
     }
 
     #[Test]

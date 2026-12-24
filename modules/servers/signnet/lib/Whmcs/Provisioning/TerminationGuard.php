@@ -8,9 +8,9 @@ use SignNet\Whmcs\Support\RequestOrigin;
 use WHMCS\Database\Capsule;
 
 /**
- * Whether a termination may delete the portal. Deleting cannot be undone and its hostname can
- * never be used again, so automation (the cron's overdue and cancellation runs) follows the
- * product's setting, while an administrator's own Terminate always goes ahead.
+ * Whether a termination may delete the portal. Deleting cannot be undone, and an address whose
+ * domain was connected can never be used again, so automation (the cron's overdue and cancellation
+ * runs) follows the product's setting, while an administrator's own Terminate always goes ahead.
  */
 final class TerminationGuard
 {

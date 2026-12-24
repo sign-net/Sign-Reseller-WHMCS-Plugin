@@ -17,9 +17,9 @@ use WHMCS\Database\Capsule;
 /**
  * What needs an administrator: orders held over the allowance, provisioning that failed or is in
  * doubt, portal addresses not attached, WHMCS and Sign.net disagreeing about a portal (a service
- * WHMCS has ended among them), suspensions made outside WHMCS on services it has suspended, live
- * portals whose WHMCS service is gone (also where WHMCS has given its id to a newer service), and
- * addon settings new portals ignore.
+ * WHMCS has ended among them), services WHMCS goes on billing though their portal was deleted,
+ * suspensions made outside WHMCS on services it has suspended, live portals whose WHMCS service is
+ * gone (also where WHMCS has given its id to a newer service), and addon settings new portals ignore.
  *
  * @phpstan-type Service array{clientId: int, status: string, orderId: int}
  * @phpstan-type Statuses array<array-key, string>
@@ -66,17 +66,49 @@ final class AttentionList
 
             return $orphan === null ? [] : [$orphan];
         }
-        if (in_array($link->state, [ServiceLink::STATE_TERMINATED, ServiceLink::STATE_UNLINKED], true)) {
-            return [];
-        }
 
-        return array_values(array_filter([
-            self::held($link, $service),
-            self::provisioning($link, $service),
-            self::domainNotAttached($link, $service),
-            self::statusMismatch($link, $service, $statuses),
-            self::suspendedOutside($link, $service, $statuses),
-        ]));
+        return array_values(array_filter(match ($link->state) {
+            ServiceLink::STATE_UNLINKED => [],
+            ServiceLink::STATE_TERMINATED => [self::portalDeleted($link, $service, $statuses)],
+            default => [
+                self::held($link, $service),
+                self::provisioning($link, $service),
+                self::domainNotAttached($link, $service),
+                self::statusMismatch($link, $service, $statuses),
+                self::suspendedOutside($link, $service, $statuses),
+            ],
+        }));
+    }
+
+    /**
+     * A portal recorded as deleted: its client may still be billed for it, or Sign.net may still have it, as when
+     * its server's key was replaced with another reseller account's before it was terminated.
+     *
+     * @param Service $service
+     * @param Statuses|null $statuses
+     */
+    private static function portalDeleted(ServiceLink $link, array $service, ?array $statuses): ?AttentionItem
+    {
+        return match (true) {
+            isset($statuses[(string) $link->tenantId]) => self::item(
+                $link,
+                $service,
+                'Deleted in WHMCS, live in Sign.net',
+                [sprintf(
+                    'Sign.net still lists tenant %s, so you are still billed for its package, and its users can sign '
+                    . 'in unless it is suspended. Click "Link existing portal" on the service, then run Terminate.',
+                    (string) $link->tenantId,
+                )],
+            ),
+            in_array($service['status'], WhmcsServices::BILLED_STATUSES, true) => self::item(
+                $link,
+                $service,
+                sprintf('Portal deleted, %s in WHMCS', $service['status']),
+                ['The client is still billed for a portal that no longer exists. Run Create on the service to give '
+                    . 'it a new one, or Terminate to end it.'],
+            ),
+            default => null,
+        };
     }
 
     /**
@@ -160,7 +192,11 @@ final class AttentionList
         $tenantId = (string) $link->tenantId;
         if (!array_key_exists($tenantId, $statuses)) {
             return self::item($link, $service, 'Portal missing from Sign.net', [
-                sprintf('Sign.net no longer lists tenant %s: it was deleted outside WHMCS.', $tenantId),
+                sprintf(
+                    'Sign.net no longer lists tenant %s: it was deleted, or moved to another reseller account. Open '
+                    . 'the service to see which.',
+                    $tenantId,
+                ),
             ]);
         }
 

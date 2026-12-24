@@ -6,6 +6,7 @@ namespace SignNet\Whmcs\Module;
 
 use SignNet\ResellerApi\Auth\Scope;
 use SignNet\ResellerApi\Exception\ApiException;
+use SignNet\ResellerApi\Exception\PrivateLabelGoneException;
 use SignNet\ResellerApi\Model\PrivateLabel;
 use SignNet\ResellerApi\ResellerClient;
 use SignNet\Whmcs\ClientFactory;
@@ -18,6 +19,7 @@ use SignNet\Whmcs\Db\WhmcsServices;
 use SignNet\Whmcs\Provisioning\InvalidOrderException;
 use SignNet\Whmcs\Provisioning\LifecycleService;
 use SignNet\Whmcs\Provisioning\PlanException;
+use SignNet\Whmcs\Provisioning\PortalDeletion;
 use SignNet\Whmcs\Provisioning\ProductSettings;
 use SignNet\Whmcs\Provisioning\ProvisionService;
 use SignNet\Whmcs\Provisioning\TerminationGuard;
@@ -85,8 +87,9 @@ final class ServerModule
                 ],
                 'Default' => ProductSettings::TERMINATE_ON_CANCELLATION_REQUEST,
                 'SimpleMode' => true,
-                'Description' => 'When the cron may delete a portal. Deleting cannot be undone and the hostname '
-                    . 'can never be used again; an administrator can always terminate from the service page.',
+                'Description' => 'When the cron may delete a portal. Deleting cannot be undone, and an address whose '
+                    . 'domain was connected can never be used again; an administrator can always terminate from the '
+                    . 'service page.',
             ],
         ];
     }
@@ -249,11 +252,9 @@ final class ServerModule
     {
         try {
             Schema::ensure();
-            $serviceId = (int) $params['serviceid'];
-            $link = (new ServiceRepository())->forService($serviceId);
-            [$label, $error] = self::portal($params, $link);
+            [$link, $label, $error] = self::portal($params);
 
-            return AdminTab::fields($link, $label, $error, WhmcsServices::status($serviceId));
+            return AdminTab::fields($link, $label, $error, WhmcsServices::status((int) $params['serviceid']));
         } catch (\Throwable $exception) {
             return ['Sign.net portal' => 'Unavailable: ' . Html::escape(ErrorText::describe($exception))];
         }
@@ -269,8 +270,7 @@ final class ServerModule
         $serviceId = (int) $params['serviceid'];
         try {
             Schema::ensure();
-            $link = (new ServiceRepository())->forService($serviceId);
-            [$label, $error] = self::portal($params, $link);
+            [$link, $label, $error] = self::portal($params);
             $variables = ClientAreaView::variables(
                 $serviceId,
                 $link,
@@ -321,9 +321,9 @@ final class ServerModule
     }
 
     /**
-     * Lets the held service go past the allowance once, then runs it again: Create for a service
-     * still waiting to be set up (so WHMCS activates it and sends its welcome email), otherwise
-     * the plan.
+     * Lets the held service go past the allowance once, then runs it again: the plan for a service
+     * with a portal, and Create for one still waiting to be set up (so WHMCS activates it and sends
+     * its welcome email) or waiting for a new portal.
      *
      * @param array<string, mixed> $params
      */
@@ -331,8 +331,8 @@ final class ServerModule
     {
         $serviceId = (int) $params['serviceid'];
         $provisioning = self::provisioning($params);
-        $provisioning->approveOverAllowance($serviceId);
-        if (WhmcsServices::status($serviceId) !== 'Pending') {
+        $hasPortal = $provisioning->approveOverAllowance($serviceId)->isLive();
+        if ($hasPortal && WhmcsServices::status($serviceId) !== 'Pending') {
             return $provisioning->applyPlan($params);
         }
         $result = localAPI('ModuleCreate', ['serviceid' => $serviceId]);
@@ -352,10 +352,11 @@ final class ServerModule
             Schema::ensure();
             $result = $work();
         } catch (
-            PlanException | InvalidOrderException | PortalGoneException | PortalUnavailableException
-            | OrphanedLinkException $exception
+            PlanException | InvalidOrderException | PortalUnavailableException | OrphanedLinkException $exception
         ) {
             $result = $exception->getMessage();
+        } catch (PrivateLabelGoneException $exception) {
+            $result = self::portalGone($params, $exception);
         } catch (ApiException $exception) {
             // The transport already put the failed call in the module log.
             $result = ErrorText::describe($exception);
@@ -376,24 +377,49 @@ final class ServerModule
     }
 
     /**
-     * The service's portal as Sign.net reports it; nothing to read for a service without one, or
+     * Records that the portal a command was about is deleted, and says what can be done. Linking may find it of a
+     * portal the service does not manage yet, which leaves the service as it was.
+     *
+     * @param array<string, mixed> $params
+     */
+    private static function portalGone(array $params, PrivateLabelGoneException $exception): string
+    {
+        $links = new ServiceRepository();
+        $link = $links->find((int) ($params['serviceid'] ?? 0));
+        if ($link === null || !$link->isLive()) {
+            return ErrorText::describe($exception);
+        }
+        (new PortalDeletion($links))->record($link, (int) ($params['userid'] ?? 0));
+
+        return PortalDeletion::MESSAGE;
+    }
+
+    /**
+     * The service's link, and its portal as Sign.net reports it: nothing to read for a service without one, or
      * whose portal was deleted.
      *
      * @param array<string, mixed> $params
      *
-     * @return array{PrivateLabel|null, string|null} The portal, or why it could not be read.
+     * @return array{ServiceLink|null, PrivateLabel|null, string|null} The link, the portal, and why the portal
+     *     could not be read.
+     *
+     * @throws OrphanedLinkException
      */
-    private static function portal(array $params, ?ServiceLink $link): array
+    private static function portal(array $params): array
     {
-        if ($link === null || !$link->isLinked() || $link->state === ServiceLink::STATE_TERMINATED) {
-            return [null, null];
+        $links = new ServiceRepository();
+        $link = $links->forService((int) $params['serviceid']);
+        if ($link === null || !$link->isLive()) {
+            return [$link, null, null];
         }
         try {
-            return [PortalCache::get(ClientFactory::fromParams($params), $link), null];
-        } catch (PortalGoneException | PortalUnavailableException $exception) {
-            return [null, $exception->getMessage()];
+            return [$link, PortalCache::get(ClientFactory::fromParams($params), $link), null];
+        } catch (PrivateLabelGoneException) {
+            return [(new PortalDeletion($links))->record($link, (int) ($params['userid'] ?? 0)), null, null];
+        } catch (PortalUnavailableException $exception) {
+            return [$link, null, $exception->getMessage()];
         } catch (ApiException | \InvalidArgumentException $exception) {
-            return [null, ErrorText::describe($exception)];
+            return [$link, null, ErrorText::describe($exception)];
         }
     }
 

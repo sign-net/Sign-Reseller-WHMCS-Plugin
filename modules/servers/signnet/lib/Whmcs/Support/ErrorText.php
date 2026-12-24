@@ -11,6 +11,7 @@ use SignNet\ResellerApi\Exception\EndpointNotAvailableException;
 use SignNet\ResellerApi\Exception\ErrorCode;
 use SignNet\ResellerApi\Exception\ForbiddenException;
 use SignNet\ResellerApi\Exception\NotFoundException;
+use SignNet\ResellerApi\Exception\PrivateLabelGoneException;
 use SignNet\ResellerApi\Exception\RateLimitedException;
 use SignNet\ResellerApi\Exception\ServerException;
 use SignNet\ResellerApi\Exception\TransportException;
@@ -34,6 +35,7 @@ final class ErrorText
             $error instanceof ValidationException => self::validation($error),
             $error instanceof NotFoundException => self::notFound($error),
             $error instanceof ConflictException => self::conflict($error),
+            $error instanceof PrivateLabelGoneException => 'That portal was deleted in Sign.net.',
             $error instanceof EndpointNotAvailableException => 'This Sign.net server does not offer that '
                 . 'endpoint yet; it may be older than this plugin.',
             $error instanceof TransportException => 'Could not reach Sign.net: ' . $error->getMessage(),
@@ -95,7 +97,9 @@ final class ErrorText
         return match ($error->errorCode) {
             ErrorCode::INSUFFICIENT_SCOPE => 'The Sign.net API key lacks a scope this needs. Use a key with '
                 . 'reseller:read, reseller:provision and reseller:packages.',
-            ErrorCode::FORBIDDEN => 'Sign.net refused: the portal is not one of yours, or it was deleted.',
+            ErrorCode::FORBIDDEN => 'Sign.net refused: this is not in the reseller account the server\'s API key '
+                . 'belongs to. Check that the server holds the right account\'s key. If Sign.net has moved the '
+                . 'portal to another account, unlink it from its service.',
             ErrorCode::SESSION_REQUIRED => 'Sign.net accepts this only from someone signed in to its reseller '
                 . 'console, not from an API key.',
             default => 'Sign.net refused this (' . self::code($error) . ').',

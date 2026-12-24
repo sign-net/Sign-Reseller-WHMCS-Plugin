@@ -142,8 +142,7 @@ add-ons, users, and the domain with any DNS records still missing. They also lis
 needs you, for example a held order, a failed call, or WHMCS saying *Active* while the portal is
 suspended. The fields refresh at most once a minute. While Sign.net is rate limiting, failing or out
 of reach, this page and the client area wait before asking again: a minute, or as long as Sign.net
-asks, up to an hour. For a portal deleted outside WHMCS they wait a day. **Refresh from Sign.net**
-reads them now.
+asks, up to an hour. **Refresh from Sign.net** reads them now.
 
 | Button | Use it when |
 |---|---|
@@ -178,6 +177,16 @@ The dashboard lists a suspended service whose portal holds such a suspension as 
 WHMCS*. To lift one made in your console, lift it there, or click **Unsuspend** on the service page:
 an administrator's Unsuspend lifts it, and so does the unsuspension WHMCS runs after a payment you
 record yourself in the admin area. Only Sign.net can lift one it made.
+
+### A portal deleted outside WHMCS
+
+Someone can delete a portal in your Sign.net console, and Sign.net never brings one back. Once Sign.net
+says a portal is deleted, the service page shows *Deleted* and the plugin stops asking about it. The
+dashboard lists such a service while WHMCS still shows it *Active* or *Suspended*, because its client is
+still being billed. Run **Create** to give the service a new portal, or **Terminate** to end it.
+
+A new portal can have the old one's address only if that address's domain was never connected.
+Otherwise change the service's portal address first.
 
 ### When something fails
 

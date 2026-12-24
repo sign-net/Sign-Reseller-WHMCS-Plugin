@@ -15,6 +15,7 @@ use SignNet\Whmcs\Db\WhmcsServices;
 use SignNet\Whmcs\Provisioning\DomainState;
 use SignNet\Whmcs\Provisioning\HostnameNormalizer;
 use SignNet\Whmcs\Provisioning\PlanException;
+use SignNet\Whmcs\Provisioning\PortalDeletion;
 use SignNet\Whmcs\Provisioning\PortalSuspension;
 use SignNet\Whmcs\Provisioning\ProvisionService;
 use SignNet\Whmcs\Provisioning\WhmcsSuspension;
@@ -121,7 +122,7 @@ final class CustomActions
         $serviceId = (int) $params['serviceid'];
         $link = $this->links->forService($serviceId)
             ?? new ServiceLink($serviceId, (int) ($params['serverid'] ?? 0));
-        if ($link->isLinked()) {
+        if ($link->isLive()) {
             return 'This service already manages a portal. Unlink it first.';
         }
         $label = $this->findPortal($params);
@@ -129,7 +130,7 @@ final class CustomActions
             return 'No portal of yours matches the tenant id in Username or the hostname in Domain.';
         }
         $holder = $this->links->findByTenant($label->tenantId);
-        if ($holder !== null) {
+        if ($holder !== null && $holder->serviceId !== $serviceId) {
             return sprintf('That portal is linked to service #%d.', $holder->serviceId);
         }
         $portal = $this->client->getPrivateLabel($label->tenantId);
@@ -232,8 +233,8 @@ final class CustomActions
         if ($link === null || !$link->isLinked()) {
             throw new PlanException('This service has no Sign.net portal.');
         }
-        if ($link->state === ServiceLink::STATE_TERMINATED) {
-            throw new PlanException('This service\'s portal was deleted.');
+        if (!$link->isLive()) {
+            throw new PlanException(PortalDeletion::MESSAGE);
         }
 
         return $link;

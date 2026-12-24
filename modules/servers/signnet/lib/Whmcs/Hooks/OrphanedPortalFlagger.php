@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace SignNet\Whmcs\Hooks;
 
 use SignNet\Whmcs\Db\Schema;
-use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
 
 /**
@@ -25,8 +24,7 @@ final class OrphanedPortalFlagger
         $services = new ServiceRepository();
         $serviceId = $vars['serviceid'] ?? null;
         $link = is_numeric($serviceId) ? $services->find((int) $serviceId) : null;
-        $live = [ServiceLink::STATE_ACTIVE, ServiceLink::STATE_SUSPENDED];
-        if ($link === null || !in_array($link->state, $live, true)) {
+        if ($link === null || !$link->isLive()) {
             return;
         }
         $warning = sprintf(

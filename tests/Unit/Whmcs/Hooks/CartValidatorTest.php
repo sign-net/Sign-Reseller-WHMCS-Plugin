@@ -58,18 +58,33 @@ final class CartValidatorTest extends DatabaseTestCase
     }
 
     #[Test]
-    public function itRefusesAnAddressAnotherServiceUsesInAnyState(): void
+    public function itRefusesAnAddressAnotherPortalHas(): void
     {
         (new ServiceRepository())->save(new ServiceLink(
             serviceId: 55,
             serverId: 1,
+            tenantId: 'tenant-55',
             hostname: 'sign.acme.test',
-            state: ServiceLink::STATE_TERMINATED,
+            state: ServiceLink::STATE_ACTIVE,
         ));
 
         $errors = (new CartValidator())->validate([$this->portal('sign.acme.test')]);
 
         self::assertSame(['sign.acme.test is already in use. Choose another portal address.'], $errors);
+    }
+
+    #[Test]
+    public function itAcceptsAnAddressWhosePortalWasDeletedBeforeItsDomainWasConnected(): void
+    {
+        (new ServiceRepository())->save(new ServiceLink(
+            serviceId: 55,
+            serverId: 1,
+            tenantId: 'tenant-55',
+            hostname: 'sign.acme.test',
+            state: ServiceLink::STATE_TERMINATED,
+        ));
+
+        self::assertSame([], (new CartValidator())->validate([$this->portal('sign.acme.test')]));
     }
 
     #[Test]

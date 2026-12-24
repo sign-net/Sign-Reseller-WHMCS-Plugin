@@ -11,6 +11,7 @@ use SignNet\ResellerApi\Exception\EndpointNotAvailableException;
 use SignNet\ResellerApi\Exception\ErrorCode;
 use SignNet\ResellerApi\Exception\ForbiddenException;
 use SignNet\ResellerApi\Exception\NotFoundException;
+use SignNet\ResellerApi\Exception\PrivateLabelGoneException;
 use SignNet\ResellerApi\Exception\RateLimitedException;
 use SignNet\ResellerApi\Exception\ServerException;
 use SignNet\ResellerApi\Exception\ValidationException;
@@ -100,7 +101,9 @@ final class ErrorMapper
             400 => self::refusal($message, $error->code, $requestId, $rateLimit),
             401 => new AuthenticationException($message, $status, $error->code, $requestId, $rateLimit),
             403 => new ForbiddenException($message, $status, $error->code, $requestId, $rateLimit),
-            404 => new NotFoundException($message, $status, $error->code, $requestId, $rateLimit),
+            404 => $error->code === ErrorCode::ACCOUNT_GONE
+                ? new PrivateLabelGoneException($message, $status, $error->code, $requestId, $rateLimit)
+                : new NotFoundException($message, $status, $error->code, $requestId, $rateLimit),
             409 => new ConflictException($message, $status, $error->code, $requestId, $rateLimit),
             default => new ServerException($message, $status, $error->code, $requestId, $rateLimit),
         };

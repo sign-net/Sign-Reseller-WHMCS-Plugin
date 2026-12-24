@@ -88,7 +88,8 @@ final class ProductForms
             . AdminHtml::field(
                 'Automated termination',
                 AdminHtml::select('termination', self::TERMINATION, $request->post('termination')),
-                'Terminating deletes the portal for good, and its address can never be used again.',
+                'Terminating deletes the portal for good, and an address whose domain was connected can never be '
+                    . 'used again.',
             );
     }
 

@@ -45,17 +45,13 @@ final class ServiceRepository
         return $row === null ? null : ServiceLink::fromRow($row);
     }
 
-    /** Another service of this server already using `$hostname`, in any state. */
-    public function findOtherByHostname(int $serverId, string $hostname, int $exceptServiceId): ?ServiceLink
+    /** @return list<ServiceLink> Every link that names $hostname, on any server and in any state. */
+    public function withHostname(string $hostname): array
     {
-        $row = Rows::first(
-            Capsule::table(Schema::SERVICES)
-                ->where('server_id', $serverId)
-                ->where('hostname', $hostname)
-                ->where('service_id', '!=', $exceptServiceId),
+        return array_map(
+            ServiceLink::fromRow(...),
+            Rows::all(Capsule::table(Schema::SERVICES)->where('hostname', $hostname)->orderBy('service_id')),
         );
-
-        return $row === null ? null : ServiceLink::fromRow($row);
     }
 
     /** Whether another service has a provisioning call in doubt for `$hostname`. */
@@ -66,11 +62,6 @@ final class ServiceRepository
             ->where('attempt_state', ServiceLink::ATTEMPT_UNKNOWN)
             ->where('service_id', '!=', $exceptServiceId)
             ->exists();
-    }
-
-    public function hostnameInUse(string $hostname): bool
-    {
-        return Capsule::table(Schema::SERVICES)->where('hostname', $hostname)->exists();
     }
 
     /** @return list<ServiceLink> */
@@ -99,5 +90,20 @@ final class ServiceRepository
         );
 
         return $saved;
+    }
+
+    /**
+     * Records that the link's portal was deleted. Only a link that still names that portal is changed: a page
+     * may have read the link before Create gave the service a new portal, and must not undo that.
+     *
+     * @return bool Whether this call recorded it, rather than one before it.
+     */
+    public function saveDeletion(ServiceLink $link): bool
+    {
+        return Capsule::table(Schema::SERVICES)
+            ->where('service_id', $link->serviceId)
+            ->where('tenant_id', $link->tenantId)
+            ->where('state', '!=', ServiceLink::STATE_TERMINATED)
+            ->update($link->withDeletedPortal()->with(['updatedAt' => time()])->toRow()) > 0;
     }
 }

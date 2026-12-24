@@ -12,6 +12,7 @@ use SignNet\ResellerApi\Exception\AuthenticationException;
 use SignNet\ResellerApi\Exception\ConflictException;
 use SignNet\ResellerApi\Exception\ForbiddenException;
 use SignNet\ResellerApi\Exception\NotFoundException;
+use SignNet\ResellerApi\Exception\PrivateLabelGoneException;
 use SignNet\ResellerApi\Exception\RateLimitedException;
 use SignNet\ResellerApi\Exception\ServerException;
 use SignNet\ResellerApi\Exception\TransportException;
@@ -41,7 +42,13 @@ final class ErrorTextTest extends TestCase
         ];
         yield 'portal not the reseller\'s' => [
             new ForbiddenException('x', 403, 'forbidden'),
-            'Sign.net refused: the portal is not one of yours, or it was deleted.',
+            'Sign.net refused: this is not in the reseller account the server\'s API key belongs to. Check that the '
+                . 'server holds the right account\'s key. If Sign.net has moved the portal to another account, unlink '
+                . 'it from its service.',
+        ];
+        yield 'a deleted portal' => [
+            new PrivateLabelGoneException('x', 404, 'account_gone'),
+            'That portal was deleted in Sign.net.',
         ];
         yield 'console session only' => [
             new ForbiddenException('x', 403, 'session_required'),

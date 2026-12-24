@@ -7,13 +7,13 @@ namespace SignNet\Whmcs\Hooks;
 use SignNet\Whmcs\Catalogue\PortalFields;
 use SignNet\Whmcs\Catalogue\WhmcsCatalogue;
 use SignNet\Whmcs\Db\ServiceRepository;
+use SignNet\Whmcs\Provisioning\HostnameClaims;
 use SignNet\Whmcs\Provisioning\HostnameNormalizer;
 use SignNet\Whmcs\Provisioning\InvalidOrderException;
 
 /**
  * Stops a checkout (ShoppingCartValidateCheckout) whose Sign.net portals could not be created: an
- * address that is not a hostname, the same address twice in the cart, or an address a service
- * already uses. Sign.net never lets a hostname be used twice, even after its portal is deleted.
+ * address that is not a hostname, the same address twice in the cart, or an address that is taken.
  *
  * @phpstan-type CartProduct array{pid: int, domain: string, customfields: array<array-key, mixed>}
  */
@@ -27,7 +27,7 @@ final class CartValidator
      */
     public function validate(mixed $cartProducts): array
     {
-        $services = new ServiceRepository();
+        $claims = new HostnameClaims(new ServiceRepository());
         $errors = [];
         $seen = [];
         foreach ($this->portalOrders(self::products($cartProducts)) as $order) {
@@ -39,7 +39,7 @@ final class CartValidator
             }
             if (isset($seen[$host])) {
                 $errors[] = sprintf('%s is in your cart more than once. Each portal needs its own address.', $host);
-            } elseif ($services->hostnameInUse($host)) {
+            } elseif ($claims->isTaken($host)) {
                 $errors[] = sprintf('%s is already in use. Choose another portal address.', $host);
             }
             $seen[$host] = true;

@@ -7,6 +7,7 @@ namespace SignNet\ResellerApi;
 use SignNet\ResellerApi\Auth\TokenProvider;
 use SignNet\ResellerApi\Auth\TokenStore;
 use SignNet\ResellerApi\Exception\ApiException;
+use SignNet\ResellerApi\Exception\PrivateLabelGoneException;
 use SignNet\ResellerApi\Http\Transport;
 use SignNet\ResellerApi\Internal\Assert;
 use SignNet\ResellerApi\Internal\AuthorizedSender;
@@ -128,9 +129,10 @@ final class ResellerClient
     }
 
     /**
-     * Soft-deletes the private label for good; its hostname can never be used again. Repeating
-     * the call answers 403, because a deleted label leaves the reseller's subtree.
+     * Deletes the private label for good. Its hostname becomes free again only when its domain was
+     * never connected; otherwise the deleted label keeps it.
      *
+     * @throws PrivateLabelGoneException When it was deleted before, as every other call about it answers too.
      * @throws ApiException
      * @throws \InvalidArgumentException When an argument is blank or unusable in a URL.
      */

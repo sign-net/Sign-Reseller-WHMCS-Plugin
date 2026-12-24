@@ -12,6 +12,9 @@ use WHMCS\Database\Capsule;
  */
 final class WhmcsServices
 {
+    /** WHMCS's statuses for a service it has set up and goes on billing. */
+    public const BILLED_STATUSES = ['Active', 'Suspended'];
+
     /** WHMCS's statuses for a service it has ended and no longer bills. */
     public const ENDED_STATUSES = ['Cancelled', 'Terminated', 'Fraud'];
 

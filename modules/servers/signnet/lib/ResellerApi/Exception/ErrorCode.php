@@ -41,6 +41,7 @@ final class ErrorCode
     public const CONFIRMATION_INVALID = 'confirmation_invalid';
     public const CONFIRMATION_EXPIRED = 'confirmation_expired';
     public const NOT_FOUND = 'not_found';
+    public const ACCOUNT_GONE = 'account_gone';
     public const USER_NOT_FOUND = 'user_not_found';
     public const PACKAGE_NOT_FOUND = 'package_not_found';
     public const ADDON_NOT_FOUND = 'addon_not_found';

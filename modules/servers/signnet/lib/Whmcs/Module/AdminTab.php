@@ -33,9 +33,9 @@ final class AdminTab
             return ['Sign.net portal' => self::notLinked($link)] + self::attention($link, null, $whmcsStatus);
         }
         $fields = ['Sign.net portal' => self::portal($link)];
-        if ($link->state === ServiceLink::STATE_TERMINATED) {
-            $fields['Portal status'] = '<span class="label label-default">Deleted</span> The portal was deleted, '
-                . 'and its hostname can never be used again.';
+        if (!$link->isLive()) {
+            $fields['Portal status'] = '<span class="label label-default">Deleted</span> The portal was deleted. If '
+                . 'its domain was ever connected, its address can never be used again.';
 
             return $fields + self::attention($link, null, $whmcsStatus);
         }
@@ -175,11 +175,14 @@ final class AdminTab
         if ($link !== null && $link->lastError !== null) {
             $items[] = $link->lastError;
         }
-        if ($label !== null && $whmcsStatus !== null) {
-            $mismatch = self::mismatch($label, $whmcsStatus);
-            if ($mismatch !== null) {
-                $items[] = $mismatch;
-            }
+        $mismatch = match (true) {
+            $whmcsStatus === null => null,
+            $label !== null => self::mismatch($label, $whmcsStatus),
+            $link?->state === ServiceLink::STATE_TERMINATED => self::outlivedPortal($whmcsStatus),
+            default => null,
+        };
+        if ($mismatch !== null) {
+            $items[] = $mismatch;
         }
         if ($items === []) {
             return [];
@@ -189,6 +192,18 @@ final class AdminTab
             static fn (string $item): string => '<span class="text-danger">' . Html::escape($item) . '</span>',
             $items,
         ))];
+    }
+
+    /**
+     * A service WHMCS goes on billing although its portal was deleted.
+     */
+    private static function outlivedPortal(string $whmcsStatus): ?string
+    {
+        return in_array($whmcsStatus, WhmcsServices::BILLED_STATUSES, true) ? sprintf(
+            'WHMCS shows this service %s, but its portal was deleted. Run Create to give the service a new one, or '
+            . 'Terminate to end it.',
+            $whmcsStatus,
+        ) : null;
     }
 
     private static function mismatch(PrivateLabel $label, string $whmcsStatus): ?string
