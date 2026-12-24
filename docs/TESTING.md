@@ -285,11 +285,14 @@ On QA1-PRO, click “Archive”, then “WHMCS product”. Go back to packages a
 
 **B7 · high · Link an existing product**
 
-1. Create a product by hand in your product group, named “QA Pro”, with no module and a Monthly price of 49.00.
+1. Create two products by hand in your product group: “QA Pro”, with no module and a Monthly price of 49.00, and
+   “QA Other”, with the module “Auto Release”.
 2. On QA1-PRO, click “WHMCS product”. Under “Or link an existing product”, choose “QA Pro (#<id>)” and
    click “Link product”.
 3. Open the product. Set its server group to the one from A2 (linking leaves this alone), and save.
+4. Delete QA Other.
 
+- [ ] The list in step 2 offers QA Starter and QA Pro, but not QA Other.
 - [ ] It says “WHMCS product #<id> now sells package QA1-PRO through Sign.net.”
 - [ ] The product now uses “Sign.net Private Label” with “QA Pro (QA1-PRO)” selected. It has gained the
   “Portal address” and “Portal name” fields, and its price is unchanged.
@@ -1163,6 +1166,7 @@ fails, the assumption is probably what broke.
 | Custom fields reach the module HTML-encoded, so it decodes them | C5 and C9: the typed `&amp;` survives. If WHMCS does not encode, it arrives as `&`. |
 | WHMCS keeps configurable option names HTML-encoded, and its order form and cart print them as stored | B10: the name shows exactly as typed. If WHMCS escaped what it prints, it would show `&lt;i&gt;` and `&amp;amp;`. |
 | Cart custom fields are keyed by field id | C1: the typed address is the one checked |
+| WHMCS keeps no value in `tblproducts.servertype` for a product with no module | B7: the list offers QA Pro |
 | `check_token('WHMCS.admin.default')` refuses a stale token | I2 |
 | The columns of `tblcustomfields`, `tblemailtemplates`, `tblproductconfig*` and `tblpricing` | A1 (the template), B6 and B7 (fields and pricing), B9 (the option group) |
 | `-1.00` marks a billing cycle a product does not offer | B6: only Monthly is offered |

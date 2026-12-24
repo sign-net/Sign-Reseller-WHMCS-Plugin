@@ -566,7 +566,7 @@ final class PackagesPageTest extends AdminPageTestCase
     #[Test]
     public function itLinksAnExistingProductToAPackage(): void
     {
-        $productId = WhmcsCatalogueSchema::insertProduct('Legacy plan', 'cpanel');
+        $productId = WhmcsCatalogueSchema::insertProduct('Legacy plan');
         $this->queueToken();
         $this->transport->queueData(ApiFixtures::package());
 
@@ -579,6 +579,32 @@ final class PackagesPageTest extends AdminPageTestCase
         self::assertNotNull($product);
         self::assertSame(['signnet', 'pkg-1'], [$product['servertype'], $product['configoption1']]);
         self::assertStringContainsString('now sells package STARTER through Sign.net.', $html);
+    }
+
+    #[Test]
+    public function itLinksNoProductOfAnotherModule(): void
+    {
+        WhmcsCatalogueSchema::insertProduct('Legacy plan');
+        WhmcsCatalogueSchema::insertProduct('Imported plan', '', ['servertype' => null]);
+        WhmcsCatalogueSchema::insertProduct('Starter portal', 'signnet');
+        $hostingId = WhmcsCatalogueSchema::insertProduct('Web hosting', 'cpanel');
+        $this->queueToken();
+        $this->transport->queueData(ApiFixtures::package());
+
+        $html = $this->post(
+            ['page' => 'packages', 'action' => 'link', 'id' => 'pkg-1'],
+            ['product_id' => (string) $hostingId],
+        );
+
+        self::assertStringContainsString(
+            '<div class="alert alert-danger">WHMCS product #4 uses the cpanel module, and linking it would replace '
+            . 'that module and its settings.',
+            $html,
+        );
+        self::assertStringContainsString('>Legacy plan (#1)</option>', $html);
+        self::assertStringContainsString('>Imported plan (#2)</option>', $html);
+        self::assertStringContainsString('>Starter portal (#3)</option>', $html);
+        self::assertStringNotContainsString('>Web hosting', $html);
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SignNet\Tests\Unit\Whmcs\Catalogue;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use SignNet\ResellerApi\Model\Package;
 use SignNet\Tests\Support\DatabaseTestCase;
@@ -148,9 +149,11 @@ final class ProductFactoryTest extends DatabaseTestCase
     }
 
     #[Test]
-    public function itDefaultsSettingsLeftByAnotherModule(): void
+    #[DataProvider('waysToHaveNoModule')]
+    public function itDefaultsSettingsLeftByAnotherModule(?string $module): void
     {
-        $productId = WhmcsCatalogueSchema::insertProduct('Hosting', 'cpanel', [
+        $productId = WhmcsCatalogueSchema::insertProduct('Hosting', '', [
+            'servertype' => $module,
             'configoption2' => 'Unlimited',
             'configoption3' => 'yes',
         ]);
@@ -162,10 +165,19 @@ final class ProductFactoryTest extends DatabaseTestCase
         self::assertSame(['hold', 'cancel_requests'], [$product['configoption2'], $product['configoption3']]);
     }
 
+    /**
+     * @return iterable<string, array{string|null}>
+     */
+    public static function waysToHaveNoModule(): iterable
+    {
+        yield 'an empty name' => [''];
+        yield 'no value' => [null];
+    }
+
     #[Test]
     public function itDefaultsAnotherModulesSettingsEvenWhenTheyLookLikeThisModules(): void
     {
-        $productId = WhmcsCatalogueSchema::insertProduct('Hosting', 'othermodule', [
+        $productId = WhmcsCatalogueSchema::insertProduct('Hosting', '', [
             'configoption2' => 'auto',
             'configoption3' => 'always',
         ]);
@@ -209,6 +221,26 @@ final class ProductFactoryTest extends DatabaseTestCase
         $this->expectExceptionMessage('WHMCS has no product #77.');
 
         (new ProductFactory())->link(77, 'pkg-1');
+    }
+
+    #[Test]
+    public function itRefusesToLinkAProductOfAnotherModule(): void
+    {
+        $productId = WhmcsCatalogueSchema::insertProduct('Hosting', 'cpanel', ['configoption1' => 'gold']);
+
+        try {
+            (new ProductFactory())->link($productId, 'pkg-1');
+            self::fail('The product was linked.');
+        } catch (CatalogueException $refusal) {
+            self::assertSame(
+                'WHMCS product #1 uses the cpanel module, and linking it would replace that module and its '
+                . 'settings. Choose another product, or take this one off that module in WHMCS first.',
+                $refusal->getMessage(),
+            );
+        }
+        $product = Rows::first(Capsule::table('tblproducts')->where('id', $productId));
+        self::assertSame(['cpanel', 'gold'], [$product['servertype'] ?? null, $product['configoption1'] ?? null]);
+        self::assertSame(0, Capsule::table('tblcustomfields')->count());
     }
 
     private static function package(): Package

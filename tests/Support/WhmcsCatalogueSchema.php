@@ -73,7 +73,7 @@ final class WhmcsCatalogueSchema
     }
 
     /**
-     * @param array<string, string|int> $columns More of its columns: configoption1..3, paytype, retired.
+     * @param array<string, string|int|null> $columns More of its columns, or other values for these.
      */
     public static function insertProduct(string $name, string $module = '', array $columns = []): int
     {

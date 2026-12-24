@@ -91,8 +91,9 @@ Open **Addons → Sign.net Reseller → Packages**.
    - is priced from the package;
    - asks the customer for **Portal address** (required) and **Portal name** on the order form.
 
-   Or choose one of your existing products and click **Link product** to turn it into a Sign.net
-   product.
+   Or choose one of your existing products and click **Link product** to make it sell the package.
+   The list holds your products with no module, and those already on this one. Linking replaces a
+   product's module and its settings, so take a product off any other module in WHMCS first.
 
 To set a product up by hand instead, open its **Module Settings** tab, choose *Sign.net Private
 Label*, and add two text custom fields: `Portal address` (required, shown on the order form) and

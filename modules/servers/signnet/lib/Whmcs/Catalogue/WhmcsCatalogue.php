@@ -15,12 +15,17 @@ use WHMCS\Database\Capsule;
  */
 final class WhmcsCatalogue
 {
+    /** The modules whose products can be made to sell a package: none, and this one. */
+    public const LINKABLE_MODULES = ['', Version::MODULE];
+
     /**
      * @return array<int, string>
      */
-    public static function products(): array
+    public static function linkableProducts(): array
     {
-        return self::names(Capsule::table('tblproducts'));
+        return self::names(
+            Capsule::table('tblproducts')->whereIn('servertype', self::LINKABLE_MODULES)->orWhereNull('servertype'),
+        );
     }
 
     /**
