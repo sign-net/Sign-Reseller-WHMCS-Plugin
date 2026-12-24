@@ -15,14 +15,17 @@ final class WelcomeEmailFieldsTest extends DatabaseTestCase
 {
     private const SERVICE_ID = 101;
 
+    private const RECORDS = [
+        ['type' => 'CNAME', 'name' => 'sign.acme.test', 'value' => 'first.example.net'],
+        ['type' => 'CNAME', 'name' => 'sign.acme.test', 'value' => 'second.example.net'],
+        ['type' => 'TXT', 'name' => '_verify.acme.test', 'value' => 'token'],
+        ['type' => 'A'],
+    ];
+
     #[Test]
     public function itFillsTheWelcomeEmailWithThePortalAndItsDnsRecords(): void
     {
-        $this->savePortal(['attached' => false, 'verified' => false, 'records' => [
-            ['type' => 'CNAME', 'name' => 'sign.acme.test', 'value' => 'cname.vercel-dns.com'],
-            ['type' => 'TXT', 'name' => '_vercel.acme.test', 'value' => 'vc-domain-verify=abc'],
-            ['type' => 'A'],
-        ]]);
+        $this->savePortal(['attached' => false, 'verified' => false, 'records' => self::RECORDS]);
 
         $fields = (new WelcomeEmailFields())->mergeFields(self::email());
 
@@ -31,21 +34,28 @@ final class WelcomeEmailFieldsTest extends DatabaseTestCase
             'signnet_portal_name' => 'Acme Sign',
             'signnet_portal_host' => 'sign.acme.test',
             'signnet_owner_email' => 'ada@acme.test',
-            'signnet_dns_records' => "CNAME sign.acme.test cname.vercel-dns.com\n"
-                . 'TXT _vercel.acme.test vc-domain-verify=abc',
+            'signnet_dns_records' => "CNAME sign.acme.test first.example.net\nTXT _verify.acme.test token",
             'signnet_domain_ready' => 'no',
-        ], $fields);
+        ], $fields, 'A name can hold only one CNAME, so the second is not listed.');
     }
 
     #[Test]
-    public function itSaysTheDomainIsReadyOnceSignNetAttachedIt(): void
+    public function itSaysTheDomainIsReadyAndListsNoRecordsOnceTheDnsIsVerified(): void
     {
-        $this->savePortal(['attached' => true, 'verified' => false, 'records' => []]);
+        $this->savePortal(['attached' => true, 'verified' => true, 'records' => self::RECORDS]);
 
         $fields = (new WelcomeEmailFields())->mergeFields(self::email());
 
         self::assertSame('yes', $fields['signnet_domain_ready']);
         self::assertSame('', $fields['signnet_dns_records']);
+    }
+
+    #[Test]
+    public function anAddressThatIsAttachedIsNotReadyUntilItsDnsIsVerified(): void
+    {
+        $this->savePortal(['attached' => true, 'verified' => false, 'records' => self::RECORDS]);
+
+        self::assertSame('no', (new WelcomeEmailFields())->mergeFields(self::email())['signnet_domain_ready']);
     }
 
     #[Test]

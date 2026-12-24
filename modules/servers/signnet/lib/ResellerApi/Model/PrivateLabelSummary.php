@@ -20,6 +20,8 @@ final class PrivateLabelSummary
      * @param bool|null $isHostVerified Whether Sign.net has ever recorded the DNS of $primaryHost as correct; null
      *     when the answer does not say. It records that only when something makes it read that DNS, such as
      *     getPrivateLabel(), so a host that works can still read false.
+     * @param string|null $appName The portal's name; null when Sign.net's answer leaves it out.
+     * @param string|null $customDomain A second hostname the portal opens at; null when it has none.
      */
     public function __construct(
         public readonly string $tenantId,
@@ -29,6 +31,8 @@ final class PrivateLabelSummary
         public readonly ?bool $hasPackage = null,
         public readonly ?int $createdAt = null,
         public readonly ?bool $isHostVerified = null,
+        public readonly ?string $appName = null,
+        public readonly ?string $customDomain = null,
     ) {
     }
 
@@ -50,6 +54,8 @@ final class PrivateLabelSummary
             $package !== null ? true : $payload->boolOrNull('assignedByAnotherReseller'),
             $payload->intOrNull('createdAt'),
             $payload->has('hostVerifiedAt') ? $payload->intOrNull('hostVerifiedAt') !== null : null,
+            $payload->stringOrNull('appName'),
+            $payload->stringOrNull('customDomain'),
         );
     }
 

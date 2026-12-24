@@ -38,7 +38,8 @@ final class ServiceLink
 
     /**
      * @param list<string>                $heldWarnings
-     * @param array<string, mixed>|null   $domainSetup
+     * @param array<string, mixed>|null   $domainSetup The furthest the portal's address has got, as
+     *     Provisioning\DomainState keeps it.
      * @param int|null                    $suspendedOutsideAt When the plugin learnt that the portal holds a
      *     suspension WHMCS did not make; null while it holds none. WHMCS never lifts such a suspension
      *     on its own.

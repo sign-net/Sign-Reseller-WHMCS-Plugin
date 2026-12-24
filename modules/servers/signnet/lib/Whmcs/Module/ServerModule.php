@@ -17,12 +17,15 @@ use SignNet\Whmcs\Db\Schema;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
 use SignNet\Whmcs\Db\WhmcsServices;
+use SignNet\Whmcs\Provisioning\DomainState;
 use SignNet\Whmcs\Provisioning\InvalidOrderException;
 use SignNet\Whmcs\Provisioning\LifecycleService;
 use SignNet\Whmcs\Provisioning\PlanException;
 use SignNet\Whmcs\Provisioning\PortalDeletion;
 use SignNet\Whmcs\Provisioning\ProductSettings;
 use SignNet\Whmcs\Provisioning\ProvisionService;
+use SignNet\Whmcs\Provisioning\ServiceBusyException;
+use SignNet\Whmcs\Provisioning\ServiceLock;
 use SignNet\Whmcs\Provisioning\TerminationService;
 use SignNet\Whmcs\Support\ErrorText;
 use SignNet\Whmcs\Support\Html;
@@ -39,6 +42,9 @@ final class ServerModule
 {
     private const REQUIRED_SCOPES = [Scope::READ, Scope::PROVISION, Scope::PACKAGES];
     private const CHECK_FAILED = 'We could not check your portal\'s address right now. Please try again later.';
+
+    /** The service page's buttons that wait for any other command on the service; the rest do so themselves. */
+    private const RUN_ALONE = ['allowDeletion', 'linkPortal', 'unlinkPortal'];
 
     /**
      * @return array<string, mixed>
@@ -192,7 +198,11 @@ final class ServerModule
      */
     public static function suspendAccount(array $params): string
     {
-        return self::run($params, 'SuspendAccount', static fn (): string => self::lifecycle($params)->suspend($params));
+        return self::runAlone(
+            $params,
+            'SuspendAccount',
+            static fn (): string => self::lifecycle($params)->suspend($params),
+        );
     }
 
     /**
@@ -200,7 +210,7 @@ final class ServerModule
      */
     public static function unsuspendAccount(array $params): string
     {
-        return self::run(
+        return self::runAlone(
             $params,
             'UnsuspendAccount',
             static fn (): string => self::lifecycle($params)->unsuspend(
@@ -215,7 +225,7 @@ final class ServerModule
      */
     public static function terminateAccount(array $params): string
     {
-        return self::run(
+        return self::runAlone(
             $params,
             'TerminateAccount',
             static fn (): string => (new TerminationService(
@@ -247,7 +257,7 @@ final class ServerModule
      */
     public static function customAction(array $params, string $action): string
     {
-        return self::run($params, $action, static fn (): string => match ($action) {
+        $work = static fn (): string => match ($action) {
             'applyPlan' => self::provisioning($params)->applyPlan($params),
             'approveOverAllowance' => self::approveOverAllowance($params),
             'refresh' => self::portalActions($params)->refresh($params),
@@ -257,7 +267,11 @@ final class ServerModule
             'linkPortal' => self::portalActions($params)->linkPortal($params),
             'unlinkPortal' => (new LinkActions(new ServiceRepository()))->unlinkPortal($params),
             default => throw new \InvalidArgumentException('Unknown Sign.net action ' . $action . '.'),
-        });
+        };
+
+        return in_array($action, self::RUN_ALONE, true)
+            ? self::runAlone($params, $action, $work)
+            : self::run($params, $action, $work);
     }
 
     /**
@@ -361,6 +375,21 @@ final class ServerModule
     }
 
     /**
+     * Runs a command that changes the service or its portal, once any other on that service is done.
+     *
+     * @param array<string, mixed> $params
+     * @param \Closure(): string $work
+     */
+    private static function runAlone(array $params, string $action, \Closure $work): string
+    {
+        return self::run(
+            $params,
+            $action,
+            static fn (): string => ServiceLock::run((int) $params['serviceid'], $work),
+        );
+    }
+
+    /**
      * @param array<string, mixed> $params
      * @param \Closure(): string $work
      */
@@ -370,7 +399,11 @@ final class ServerModule
             Schema::ensure();
             $result = $work();
         } catch (
-            PlanException | InvalidOrderException | PortalUnavailableException | OrphanedLinkException $exception
+            PlanException
+            | InvalidOrderException
+            | PortalUnavailableException
+            | OrphanedLinkException
+            | ServiceBusyException $exception
         ) {
             $result = $exception->getMessage();
         } catch (PrivateLabelGoneException $exception) {
@@ -431,7 +464,7 @@ final class ServerModule
 
     /**
      * The service's link, and its portal as Sign.net reports it: nothing to read for a service without one, or
-     * whose portal was deleted.
+     * whose portal was deleted. The link keeps what it learns of the portal's domain.
      *
      * @param array<string, mixed> $params
      *
@@ -448,13 +481,34 @@ final class ServerModule
             return [$link, null, null];
         }
         try {
-            return [$link, PortalCache::get(ClientFactory::fromParams($params), $link), null];
+            $label = PortalCache::get(ClientFactory::fromParams($params), $link);
+            self::storeDomain($links, $link, $label);
+
+            return [$link, $label, null];
         } catch (PrivateLabelGoneException) {
             return [(new PortalDeletion($links))->record($link, (int) ($params['userid'] ?? 0)), null, null];
         } catch (PortalUnavailableException $exception) {
             return [$link, null, $exception->getMessage()];
         } catch (ApiException | \InvalidArgumentException $exception) {
             return [$link, null, ErrorText::describe($exception)];
+        }
+    }
+
+    /**
+     * The page is shown whether or not this can be saved: the next one tries again.
+     */
+    private static function storeDomain(ServiceRepository $links, ServiceLink $link, PrivateLabel $label): void
+    {
+        $domain = DomainState::furthest($link->domainSetup, $label->domainSetup);
+        try {
+            $links->saveChanges($link, $link->with(['domainSetup' => $domain]));
+        } catch (\Throwable $exception) {
+            logModuleCall(
+                Version::MODULE,
+                'SaveDomainSetup',
+                'service #' . $link->serviceId,
+                $exception::class . ': ' . $exception->getMessage(),
+            );
         }
     }
 

@@ -9,6 +9,8 @@ use SignNet\ResellerApi\Model\ItemCode;
 use SignNet\ResellerApi\Model\PrivateLabel;
 use SignNet\Whmcs\Admin\CatalogueLabels;
 use SignNet\Whmcs\Db\ServiceLink;
+use SignNet\Whmcs\Db\WhmcsServices;
+use SignNet\Whmcs\Provisioning\DomainState;
 
 /**
  * What the customer sees on the service's Overview (templates/overview.tpl): their portal's
@@ -17,6 +19,7 @@ use SignNet\Whmcs\Db\ServiceLink;
 final class ClientAreaView
 {
     public const SETTING_UP = 'setting_up';
+    public const NO_PORTAL = 'no_portal';
     public const DNS_PENDING = 'dns_pending';
     public const ACTIVE = 'active';
     public const SUSPENDED = 'suspended';
@@ -25,6 +28,7 @@ final class ClientAreaView
 
     private const LABELS = [
         self::SETTING_UP => 'Setting up',
+        self::NO_PORTAL => 'No portal',
         self::DNS_PENDING => 'DNS pending',
         self::ACTIVE => 'Active',
         self::SUSPENDED => 'Suspended',
@@ -33,7 +37,7 @@ final class ClientAreaView
     ];
 
     /**
-     * @param PrivateLabel|null $label Null when the service has no portal yet, or Sign.net could not be read.
+     * @param PrivateLabel|null $label Null when the service has no portal, or Sign.net could not be read.
      * @param bool $loadFailed Sign.net could not be read.
      * @param string|null $whmcsStatus WHMCS's status for the service.
      *
@@ -46,21 +50,22 @@ final class ClientAreaView
         bool $loadFailed,
         ?string $whmcsStatus,
     ): array {
-        $state = self::state($link, $label, $loadFailed);
-        $portalUrl = $link === null || $link->hostname === '' ? null : 'https://' . $link->hostname;
+        $domain = $label === null ? null : DomainState::furthest($link?->domainSetup, $label->domainSetup);
+        $state = $label === null
+            ? self::stateWithoutLabel($link, $loadFailed, $whmcsStatus)
+            : self::stateOf($label, $domain);
+        // The link of a service without a portal may still hold the name and address of one it had, or asked for.
+        $shown = $state === self::NO_PORTAL ? null : $link;
+        $portalUrl = $shown === null || $shown->hostname === '' ? null : 'https://' . $shown->hostname;
 
         return [
             'state' => $state,
             'stateLabel' => self::LABELS[$state],
-            'portalName' => $link->portalName ?? '',
-            'hostname' => $link->hostname ?? '',
+            'portalName' => $shown->portalName ?? '',
+            'hostname' => $shown->hostname ?? '',
             'portalUrl' => $portalUrl,
             'organisationUrl' => $portalUrl === null ? null : $portalUrl . '/organisation',
             'showLinks' => $state === self::ACTIVE && $whmcsStatus === 'Active',
-            // Only a portal waiting on its DNS asks for records: a suspended one cannot be used either way.
-            'dnsRecords' => $state === self::DNS_PENDING && $label !== null ? self::dnsRecords($label) : [],
-            // Until the address is connected there may be no records yet; checking again is what connects it.
-            'canCheckAgain' => $state === self::DNS_PENDING,
             'packageName' => $label?->package?->name,
             'addons' => self::addons($label),
             'allocated' => self::allocated($label),
@@ -69,51 +74,59 @@ final class ClientAreaView
                 'clientarea.php?action=productdetails&id=%d&modop=custom&a=checkDomain',
                 $serviceId,
             ),
+        ] + self::dns($state, $label, $domain);
+    }
+
+    /**
+     * What to do about the portal's DNS: nothing for one that is live, nor for a suspended one, which cannot be
+     * used either way.
+     *
+     * @param array<string, mixed>|null $domain The furthest the portal's address has got.
+     *
+     * @return array<string, mixed>
+     */
+    private static function dns(string $state, ?PrivateLabel $label, ?array $domain): array
+    {
+        // Live before, and Sign.net does not say so now.
+        $isUnconfirmed = $state === self::ACTIVE && $label !== null
+            && !DomainState::isReady(DomainState::toArray($label->domainSetup));
+        $isOpen = $state === self::DNS_PENDING || $isUnconfirmed;
+
+        return [
+            'isDnsUnconfirmed' => $isUnconfirmed,
+            'dnsRecords' => $isOpen ? DomainState::records($domain) : [],
+            // Until the address is connected there may be no records yet; checking again is what connects it.
+            'canCheckAgain' => $isOpen,
         ];
     }
 
-    private static function state(?ServiceLink $link, ?PrivateLabel $label, bool $loadFailed): string
+    /**
+     * The state of a service whose portal was not read, because it has none or because Sign.net could not answer.
+     */
+    private static function stateWithoutLabel(?ServiceLink $link, bool $loadFailed, ?string $whmcsStatus): string
     {
-        if ($link !== null && $link->state === ServiceLink::STATE_TERMINATED) {
-            return self::DELETED;
-        }
-        if ($link === null || !$link->isLinked() || $label === null) {
-            if ($link !== null && $link->state === ServiceLink::STATE_SUSPENDED) {
-                return self::SUSPENDED;
-            }
+        $isEnded = in_array($whmcsStatus, WhmcsServices::ENDED_STATUSES, true);
 
+        return match (true) {
+            $link?->state === ServiceLink::STATE_TERMINATED => self::DELETED,
+            $link?->state === ServiceLink::STATE_SUSPENDED => self::SUSPENDED,
             // Whether the portal exists is not known, so it is not called one being set up.
-            return $loadFailed ? self::UNAVAILABLE : self::SETTING_UP;
-        }
+            $loadFailed => self::UNAVAILABLE,
+            $link?->state === ServiceLink::STATE_UNLINKED || $isEnded => self::NO_PORTAL,
+            default => self::SETTING_UP,
+        };
+    }
+
+    /**
+     * @param array<string, mixed>|null $domain The furthest the portal's address has got.
+     */
+    private static function stateOf(PrivateLabel $label, ?array $domain): string
+    {
         if ($label->isSuspended()) {
             return self::SUSPENDED;
         }
 
-        return $label->domainSetup->attached && $label->domainSetup->verified ? self::ACTIVE : self::DNS_PENDING;
-    }
-
-    /**
-     * The records to create. A name can hold only one CNAME, so where Sign.net lists several for a name they are
-     * alternatives in order of preference, and only the first is shown.
-     *
-     * @return list<array{type: string, name: string, value: string}>
-     */
-    private static function dnsRecords(PrivateLabel $label): array
-    {
-        $records = [];
-        $cnameNames = [];
-        foreach ($label->domainSetup->records as $record) {
-            if (strcasecmp($record->type, 'CNAME') === 0) {
-                $name = strtolower(rtrim($record->name, '.'));
-                if (isset($cnameNames[$name])) {
-                    continue;
-                }
-                $cnameNames[$name] = true;
-            }
-            $records[] = ['type' => $record->type, 'name' => $record->name, 'value' => $record->value];
-        }
-
-        return $records;
+        return DomainState::isReady($domain) ? self::ACTIVE : self::DNS_PENDING;
     }
 
     /**

@@ -560,7 +560,7 @@ Open the service in the admin area.
   names each item, such as “Seats 10”. Notarisations, if listed, read “Notarisations from your allowance”.
 - [ ] “Portal users” counts the portal's seats. For now that is 1: the owner.
 - [ ] “Domain” reads “DNS pending”, with a Type / Name / Value table. The table is usually one CNAME record for
-  p01.qa1-dns.example.com.
+  p01.qa1-dns.example.com, and never holds two CNAMEs for the same name.
 - [ ] There is no “Needs attention” row.
 
 **C4 · high · Resending the owner's invite**
@@ -583,7 +583,8 @@ Check the test client's mailbox, or the client's Emails tab in WHMCS.
 - [ ] WHMCS's “Your Sign.net portal is ready” names the portal `Tom & Jerry's "QA" <1> &amp;` exactly. The
   first `&` is a plain ampersand, and the typed `&amp;` is still `&amp;`, not `&`. It also gives:
   - the address https://p01.qa1-dns.example.com;
-  - the DNS record to create;
+  - that the portal does not open yet, and opens once its DNS records are in place;
+  - the DNS record to create, the same as the service page lists (C3);
   - that Sign.net emails the owner a link to set a password, which opens once the DNS records are in place and
     works for 24 hours, and what to do once it has expired: open the portal and choose “Forgot password?”.
 - [ ] Sign.net's own email with the set-password link has arrived too, from the portal's name.
@@ -600,7 +601,8 @@ As the test client, open the service.
 
 - [ ] The Overview is headed `Tom & Jerry's "QA" <1> &amp;` and shows Status “DNS pending”. The address shows
   as plain text, not a link.
-- [ ] “Point your domain at your portal” lists the record. Its “Copy” button changes to “Copied”.
+- [ ] “Point your domain at your portal” lists the same record as the service page. Its “Copy” button changes to
+  “Copied”.
 - [ ] “Your package: QA Starter” lists “Documents: 100”, “Seats: 10” and “Templates: 3”, with no Notarisations line
   (QA Starter gives none, so the portal notarises from your own allowance), and under “Add-ons:” shows “5 extra
   seats × 1”.
@@ -611,8 +613,7 @@ As the test client, open the service.
 
 **C8 · critical · Going live**
 
-1. Create the DNS record the service page shows. If it lists more than one CNAME for the same name, they are
-   alternatives: create only the first.
+1. Create the DNS record the service page shows.
 2. When it resolves, click “Check again” as the client. The browser may warn about the certificate for a few
    minutes while one is issued.
 
@@ -676,6 +677,23 @@ it if your run is shorter.
 As the test client, order QA Starter with Portal address `qa1.<staging's own domain>`.
 
 - [ ] Checkout refuses it: “QA Starter: Choose an address on a domain of your own, such as sign.example.com.”
+
+**C15 · normal · A live portal whose DNS Sign.net cannot confirm**
+
+1. Remove the DNS record you made in C8. When it no longer resolves, click “Refresh from Sign.net” on the p01
+   service.
+2. Open the service as the test client.
+3. Put the record back. When it resolves, click “Check again” as the client.
+
+- [ ] In step 1:
+  - “Domain” reads “Live before; Sign.net cannot confirm its DNS right now”, with “If the portal does not open,
+    check its DNS records, then use "Retry domain attach".” and the record you removed;
+  - the addon's Dashboard does not list the service.
+- [ ] In step 2:
+  - the Status is still “Active”, and “Open portal” and “Theme and people” are still there;
+  - “Your portal's DNS records” says “We could not confirm your portal's DNS records just now. If your portal does
+    not open, check that these records are still in place.”, and lists the record with “Check again” under it.
+- [ ] After step 3 the DNS records are gone from the page, and “Domain” reads “Live”.
 
 ### D. Suspension
 
@@ -828,6 +846,18 @@ WHMCS's suspension reason instead. This case clears that record, which looks the
 - [ ] In step 5, the Dashboard lists “Suspended outside WHMCS”: the console's reason is not WHMCS's.
 - [ ] Step 6 succeeds, and “Portal status” reads “Active”.
 
+**D10 · normal · Two commands at once**
+
+WHMCS can hold back a second request of the same browser session until the first is done, so this case needs two.
+
+1. Sign in to the admin area in a second browser too, and open the p01 service in both.
+2. In the first, run Module Commands → “Suspend”, and straight after it “Unsuspend” in the second.
+
+- [ ] Unsuspend waits for Suspend: both succeed, the activity log has “Sign.net: portal p01.qa1-dns.example.com
+  suspended for service #<id>.”, then “… unsuspended for service #<id>.”, and “Portal status” reads “Active”.
+- [ ] If Sign.net takes more than five seconds over Suspend, Unsuspend answers “Another command on this service is
+  still running. Try again in a minute.” and changes nothing. Run it again.
+
 ### E. Plan changes
 
 Also on the p01 service.
@@ -949,14 +979,15 @@ p01 holds QA Pro, as its product sells.
 
 **F2 · high · Link an existing portal**
 
-1. On the F1 service, set Domain to `p02.qa1.example.com` and save. Its Create failed, so WHMCS has not filled
-   the field in.
+1. On the F1 service, set Domain to `https://p02.qa1.example.com/`, as a browser shows the address, and save. Its
+   Create failed, so WHMCS has not filled the field in.
 2. Click “Link existing portal”.
 3. Click “Apply plan”.
 
 - [ ] Step 2 succeeds.
-- [ ] The Username becomes the console portal's tenant id.
+- [ ] The Username becomes the console portal's tenant id, and Domain reads `p02.qa1.example.com`.
 - [ ] The Sign.net fields show p02.
+- [ ] As the client, the service's page has the “App Name” you gave p02 in F1 as its heading.
 - [ ] The activity log has “Sign.net: service #<id> linked to the existing portal p02.qa1.example.com, owned by
   <owner>.”, where <owner> is the email address you gave the owner in F1.
 - [ ] Step 3 succeeds, and “Package” reads “QA Starter (QA1-START)”.
@@ -977,14 +1008,27 @@ p01 holds QA Pro, as its product sells.
 
 1. On the F2 service, click “Unlink (keeps the portal)”.
 2. Click “Link existing portal”.
+3. Click “Unlink (keeps the portal)” again. Set Domain to `p01.qa1-dns.example.com`, save, and click “Link existing
+   portal”.
+4. Set Domain back to `p02.qa1.example.com`, and Username to `00000000000000000000000000000000`, a tenant id no
+   portal has. Save, and click “Link existing portal”.
+5. Empty Username, save, and click “Link existing portal”.
 
 - [ ] After step 1:
   - “Sign.net portal” reads “Unlinked: this service no longer manages a portal. Portal address:
     p02.qa1.example.com”;
+  - the service's Username is empty, and its Domain still reads `p02.qa1.example.com`;
+  - the client area shows “No portal” and “This service has no portal. If you expected one, please contact us.”,
+    and not p02's address;
   - the console still lists p02;
   - the activity log has “Sign.net: service #<id> unlinked from the portal p02.qa1.example.com (tenant <id>); the
     portal itself was not changed.”
 - [ ] Step 2 links it again.
+- [ ] Step 3 says “That portal is linked to service #<id>.”, with the p01 service's id: the address in Domain says
+  which portal is meant.
+- [ ] Step 4 says “Username and Domain do not name the same portal. Correct or empty the wrong one, save, and try
+  again.”
+- [ ] Step 5 links p02 again.
 
 **F5 · normal · Retry domain attach**
 
@@ -1010,6 +1054,37 @@ You type the API key in again in step 5, so have it at hand.
 - [ ] Step 4 is refused with “The Sign.net server has no API key: enter the snk_ key in its Password field.”, and the
   Dashboard lists “Provisioning failed” against the service, with the same message.
 - [ ] Step 6 links the portal again, and the Dashboard no longer lists the service.
+
+**F7 · normal · The Dashboard follows an address attached later**
+
+Sign.net can attach a portal's address some time after it makes the portal. It attaches this run's addresses
+straight away, so this case writes the earlier state by hand.
+
+1. In WHMCS's database, run this for the p01 service:
+
+   ```sql
+   UPDATE mod_signnet_services
+   SET domain_json = '{"attached":false,"verified":false,"records":[],"note":null}' WHERE service_id = <id>;
+   ```
+
+2. Open the addon's Dashboard.
+3. Open the service in the admin area, then the Dashboard again.
+
+- [ ] In step 2, the Dashboard lists “Portal address not attached yet”, with “Sign.net has not attached
+  p01.qa1-dns.example.com to its hosting yet, so the portal does not open.”
+- [ ] In step 3, the Dashboard no longer lists it: opening the service page stored what Sign.net says now.
+
+**F8 · normal · Linking a portal nobody is on**
+
+1. On the F2 service, click “Unlink (keeps the portal)”.
+2. Ask Sign.net to remove p02's owner, so that nobody is on it.
+3. Click “Link existing portal”.
+
+- [ ] Step 3 succeeds, and “Owner” shows the client's name and email address.
+- [ ] The activity log has “Sign.net: the portal p02.qa1.example.com had no owner, so the client was made its owner
+  (<client's email>). Sign.net emails them a link to set their password.”, and that email arrives. If the owner you
+  gave p02 in F1 was the client, the entry ends instead with “Sign.net sent them no email: click "Resend owner
+  invite" if they have no password yet.”
 
 ### G. Deleting portals
 
@@ -1160,8 +1235,8 @@ changes the order the plugin recorded for a service, which looks the same to it.
 4. On the service, run Module Commands → “Suspend”, then click “Refresh from Sign.net”.
 5. Look at the service's Sign.net fields and the addon's Dashboard, and, as the test client, at the service in
    the client area.
-6. Click “Unlink (keeps the portal)”, then “Link existing portal”. The service's Username still holds p12's
-   tenant id.
+6. Click “Unlink (keeps the portal)”, then “Link existing portal”. The service's Domain still holds p12's
+   address.
 7. Terminate p12.
 
 - [ ] In step 2, “Refresh from Sign.net” succeeds: moving a service keeps the order it came from.
@@ -1338,6 +1413,18 @@ On the p06 service, click “Allow deletion”, then run “Terminate”.
 - [ ] After step 3, the service page has no “Needs attention” any more, and the Dashboard no longer lists the
   service.
 
+**H10 · normal · Linking a held order to a portal you have**
+
+1. As the test client, order QA Huge on `p24.qa1.example.com` and pay. It is held, as in H1.
+2. In the console, provision `p24.qa1.example.com` with QA Starter under “Starts on”, as in F1.
+3. On the service, set Domain to `p24.qa1.example.com`, save, and click “Link existing portal”.
+4. Terminate p24.
+
+- [ ] After step 1, the Dashboard lists “Order held: it would go over your Sign.net allowance”.
+- [ ] After step 3, “Package” reads “QA Starter (QA1-START)”, and the Dashboard no longer says that the order is
+  held.
+- [ ] Step 4 deletes p24.
+
 ### I. Logs and safety
 
 **I1 · high · No secrets in the module log**
@@ -1405,13 +1492,14 @@ fails, the assumption is probably what broke.
 | WHMCS keeps whether a product is retired in `tblproducts.retired`, 1 or 0 | B16: the warning goes when QA Pro is retired |
 | WHMCS keeps the reason it suspended a service for in `tblhosting.suspendreason`, as it passed it to the module | D9 step 3: the Dashboard does not list the service |
 | Moving a service to another client keeps its `tblhosting.orderid` | G9 step 2: the refresh succeeds |
+| A module command is given the service's Username and Domain as the database holds them, also once the plugin has changed them | F4: after step 1 empties Username, steps 2, 3 and 5 find each portal by its address in Domain |
 
 It also checks what the plugin assumes of Sign.net's reseller console, which it calls with the API key:
 
 | The plugin assumes | Checked by |
 |---|---|
 | A key learns its reseller's console address (its primary host) only from `GET /console/dashboard` | A2, and I1: the log shows that call after each new token |
-| The same answer names Sign.net's own domain, which no portal's address may be under | C12 |
+| The same answer names Sign.net's own domain, which no portal's address may be under | C14 |
 | A deleted portal answers `404 ACCOUNT_GONE` and leaves the reseller's list | G4: “Portal status” reads “Deleted” |
 | Deleting a portal frees its address when the domain was never connected, and only then | G3 and G4 step 5 |
 | A taken address answers `HOST_TAKEN` | F1: “…is already in use on Sign.net…” |

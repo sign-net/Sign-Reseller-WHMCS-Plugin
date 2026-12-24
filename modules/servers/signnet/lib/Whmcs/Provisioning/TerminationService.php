@@ -43,16 +43,14 @@ final class TerminationService
      */
     public function terminate(array $params): string
     {
-        return ServiceLock::run((int) $params['serviceid'], function () use ($params): string {
-            $link = $this->links->forService((int) $params['serviceid']);
-            if ($link !== null && $link->isLive()) {
-                return $this->delete($link, $params);
-            }
+        $link = $this->links->forService((int) $params['serviceid']);
+        if ($link !== null && $link->isLive()) {
+            return $this->delete($link, $params);
+        }
 
-            return $link?->attemptState === ServiceLink::ATTEMPT_UNKNOWN
-                ? $this->settleUnanswered($link->forNewPortal(), $params)
-                : ProvisionService::SUCCESS;
-        });
+        return $link?->attemptState === ServiceLink::ATTEMPT_UNKNOWN
+            ? $this->settleUnanswered($link->forNewPortal(), $params)
+            : ProvisionService::SUCCESS;
     }
 
     /**

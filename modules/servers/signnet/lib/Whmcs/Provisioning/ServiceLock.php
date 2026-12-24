@@ -7,20 +7,25 @@ namespace SignNet\Whmcs\Provisioning;
 use SignNet\Whmcs\Db\NamedLock;
 
 /**
- * Lets one command at a time make, change or delete a service's portal, whichever of WHMCS's processes runs it.
+ * Runs the commands on one service one after the other, whichever of WHMCS's requests they come from.
  */
 final class ServiceLock
 {
     private const WAIT_SECONDS = 5;
 
     /**
-     * @param \Closure(): string $work
+     * @template T of object|string
      *
-     * @return string What $work answers, or that another command is still running.
+     * @param \Closure(): T $work Reads the service's link itself: a command that had to wait works from what the
+     *     one before it saved.
+     *
+     * @return T
+     *
+     * @throws \Throwable What the work throws, or a ServiceBusyException when another command is still running.
      */
-    public static function run(int $serviceId, \Closure $work): string
+    public static function run(int $serviceId, \Closure $work): mixed
     {
         return NamedLock::run('provision:' . $serviceId, self::WAIT_SECONDS, $work)
-            ?? 'Another provisioning run for this service is still going. Try again in a minute.';
+            ?? throw new ServiceBusyException();
     }
 }

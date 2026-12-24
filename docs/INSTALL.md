@@ -155,8 +155,8 @@ use these merge fields:
 | `{$signnet_portal_name}` | The portal's name |
 | `{$signnet_portal_host}` | The portal address |
 | `{$signnet_owner_email}` | The owner's email, where Sign.net sends the set-password link |
-| `{$signnet_dns_records}` | The DNS records the customer still has to create, one per line |
-| `{$signnet_domain_ready}` | `yes` once the address is served, otherwise `no` |
+| `{$signnet_dns_records}` | The DNS records the customer still has to create, one per line. Empty once the DNS is verified |
+| `{$signnet_domain_ready}` | `yes` once the portal opens at its address: Sign.net has attached the address and verified its DNS. Until then `no` |
 
 Sign.net emails the portal's owner a link to set a password, in an email of its own from the portal's
 name. The link opens on the portal, so it works only once the DNS record is in place, and for 24 hours after
@@ -167,7 +167,16 @@ password?**, or you can click **Resend owner invite** on the service.
 
 On the service's Overview in the client area:
 
-- the portal's name, address and state: *Setting up*, *DNS pending*, *Active* or *Suspended*;
+- the portal's name, address and state:
+  - *Setting up*: there is no portal yet;
+  - *No portal*: there is none, and none is on its way. You unlinked the portal, or the service ended without
+    one;
+  - *DNS pending*: the portal is made, and opens once its DNS records are in place;
+  - *Active*: the portal opens at its address. A portal that has been live stays *Active* when Sign.net
+    cannot confirm its DNS for a while; the page then lists its DNS records to check;
+  - *Suspended*: nobody can sign in to the portal;
+  - *Deleted*: the portal has been deleted;
+  - *Unavailable*: Sign.net could not be asked just now, so the state is not known;
 - the DNS records to create with their DNS provider, each with a Copy button, and **Check again**
   (at most once a minute). A check that fails only tells the customer it could not be done; the
   reason goes to the activity log;
@@ -186,15 +195,20 @@ suspended. The fields refresh at most once a minute. While Sign.net is rate limi
 of reach, this page and the client area wait before asking again: a minute, or as long as Sign.net
 asks, up to an hour. **Refresh from Sign.net** reads them now.
 
+*Live before; Sign.net cannot confirm its DNS right now* beside the domain means that the portal has been
+live and Sign.net no longer says so. Its DNS may have changed, or Sign.net may only be unable to read its
+hosting for a moment. If the portal does not open, check that the DNS records shown there are still in
+place, then click **Retry domain attach**.
+
 | Button | Use it when |
 |---|---|
 | **Apply plan** | The portal's package or add-ons don't match the service, for example after changing the product's package. |
 | **Approve over-allowance & retry** | An order or a change of plan is held over your allowance and you want it to go ahead. The approval covers only the run it starts, and only the figures it was held with: if that run fails, or would go further past your allowance by then, approve again. |
-| **Retry domain attach** | The domain shows *Not attached*. |
+| **Retry domain attach** | The domain shows *Not attached*, or a portal that was live no longer opens although its DNS records are in place. |
 | **Resend owner invite** | The owner's set-password link expired, or the dashboard says *The owner was not emailed*: Sign.net made the portal but could not send its owner the link. Sign.net limits how often it emails a person the link; a refusal says how long to wait. |
 | **Allow deletion** | You want to delete a portal its product protects. It deletes nothing itself: run **Terminate** within an hour (see [Terminating](#terminating)). |
-| **Link existing portal** | The portal already exists in Sign.net, for example one you made in the reseller console, or one whose WHMCS service was deleted. Put its tenant id in the service's *Username* field, or its address in *Domain*, save, then click. The activity log names the portal's owner, so you can check it is the client's: linking does not change the owner. |
-| **Unlink (keeps the portal)** | This service should stop managing its portal. The portal itself is left as it is. Sign.net is not asked, so this works after you revoke the API key or delete the server too, and so does **Terminate** once the service has no portal. |
+| **Link existing portal** | The portal already exists in Sign.net, for example one you made in the reseller console, or one whose WHMCS service was deleted. Put its tenant id in the service's *Username* field, or its address or custom domain in *Domain*, save, then click. The client area and the welcome email then show the portal's own name, owner and DNS records. The activity log names the owner too, so you can check it is the client's: linking does not change the owner. A portal with no users at all has none, so the client becomes its owner, and Sign.net emails them a link to set their password. |
+| **Unlink (keeps the portal)** | This service should stop managing its portal, for example to manage another one. The portal itself is left as it is. The service's *Username* no longer holds its tenant id, which the activity log keeps. Sign.net is not asked, so this works after you revoke the API key or delete the server too, and so does **Terminate** once the service has no portal. |
 
 ### Your allowance
 
@@ -312,19 +326,23 @@ Otherwise change the service's portal address first.
   lost call: on the address the call asked for, created since the call, and owned by the email
   address the call gave (the client's at the time, even if it has changed since). A portal with no
   owner yet fits only on a later run than the call's, because right after the call it may be another
-  order's, whose owner is still to come. No portal fits while another service of this WHMCS has a
-  call in doubt for the same address. Any other portal on that address is reported as already in
-  use; if it is yours, link it with **Link existing portal**. Leave the portal address as it is
-  until that run. A run on a changed address still looks at the old one first: it links the portal
-  the call made there rather than make a second, and it keeps the new address waiting while the call
-  may still be running (ten minutes after it was sent), or while a portal created on the old address
-  since the call might be the call's. The message then says how to go on.
+  order's, whose owner is still to come. That run then makes the client its owner, so that somebody
+  can sign in to it. No portal fits while another service of this WHMCS has a call in doubt for the
+  same address. Any other portal on that address is reported as already in use; if it is yours, link
+  it with **Link existing portal**. Leave the portal address as it is until that run. A run on a
+  changed address still looks at the old one first: it links the portal the call made there rather
+  than make a second, and it keeps the new address waiting while the call may still be running (ten
+  minutes after it was sent), or while a portal created on the old address since the call might be
+  the call's. The message then says how to go on.
 - **Terminating after a lost answer** looks for the portal first too. If Sign.net made none, Terminate
   succeeds and nothing is left behind. If it made one, the service is linked to it, and Terminate goes on
   as for any other portal: the product's *Automated termination* setting decides. While the call may still
   be running, Terminate says when to run it again. Do not run **Create** for an order you are ending: with
   no portal there, it would make one. If you delete the WHMCS service instead, the dashboard lists its
   address for as long as Sign.net may have a portal on it that no service manages.
+- **"Another command on this service is still running…"**: the plugin runs the commands on one service
+  one after the other. This one waited five seconds for the one before it, then gave up, and has
+  changed nothing. Run it again in a minute.
 - **"…was made for a WHMCS service since deleted…"**: WHMCS gave this service the id of a deleted
   service whose portal is still live. MySQL 5.7 and MariaDB before 10.2.4 can reuse the newest id
   after a restart, and an import can too. The plugin knows each service by the WHMCS order it came
@@ -367,6 +385,14 @@ plugin now tells it from a suspension made outside WHMCS. So the first time the 
 portal from Sign.net, it takes the portal's suspension as WHMCS's only if it carries the reason
 WHMCS recorded for suspending the service; otherwise the suspension was made outside WHMCS, and
 WHMCS no longer lifts it on its own.
+
+Earlier versions did not keep the name and owner of a portal you linked with **Link existing portal**, so the
+client area shows none. Click **Unlink (keeps the portal)** on that service, then **Link existing portal**, to
+fill them in. Do not do this while the service is suspended: the plugin would then take the suspension as one made
+outside WHMCS, and WHMCS would not lift it when the client pays.
+
+A service you unlinked with an earlier version still has that portal's tenant id in its *Username*. Empty it
+before you link the service to another portal.
 
 The upgrade never changes the *Sign.net Portal Welcome* email, because you may have edited it. The one
 earlier versions installed tells customers that an expired link "can be resent from this service", which only

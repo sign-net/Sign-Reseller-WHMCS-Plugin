@@ -6,6 +6,7 @@ namespace SignNet\Whmcs\Module;
 
 use SignNet\Whmcs\Db\OrphanedLinkException;
 use SignNet\Whmcs\Db\ServiceRepository;
+use SignNet\Whmcs\Db\WhmcsServices;
 use SignNet\Whmcs\Provisioning\PlanException;
 use SignNet\Whmcs\Provisioning\ProvisionService;
 
@@ -55,6 +56,7 @@ final class LinkActions
     public function unlinkPortal(array $params): string
     {
         $link = ManagedPortal::link($this->links->find((int) $params['serviceid']));
+        WhmcsServices::forgetPortal($link);
         $this->links->save($link->unlinked());
         PortalCache::forget((string) $link->tenantId);
         logActivity(sprintf(

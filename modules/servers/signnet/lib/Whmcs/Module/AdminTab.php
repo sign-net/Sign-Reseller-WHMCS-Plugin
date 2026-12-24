@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace SignNet\Whmcs\Module;
 
 use SignNet\ResellerApi\Model\AssignedAddon;
-use SignNet\ResellerApi\Model\DnsRecord;
 use SignNet\ResellerApi\Model\ItemCode;
 use SignNet\ResellerApi\Model\PrivateLabel;
 use SignNet\ResellerApi\Model\TenantStatus;
 use SignNet\Whmcs\Admin\CatalogueLabels;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\WhmcsServices;
+use SignNet\Whmcs\Provisioning\DomainState;
 use SignNet\Whmcs\Provisioning\TerminationGuard;
 use SignNet\Whmcs\Support\Html;
 
@@ -52,7 +52,7 @@ final class AdminTab
             'Owner' => self::owner($label),
             'Package' => self::package($label),
             'Portal users' => Html::escape($label->memberCount),
-            'Domain' => self::domain($label),
+            'Domain' => self::domain($link, $label),
         ] + self::attention($link, $label, $whmcsStatus);
     }
 
@@ -140,28 +140,31 @@ final class AdminTab
         return implode('<br>', $parts);
     }
 
-    private static function domain(PrivateLabel $label): string
+    private static function domain(ServiceLink $link, PrivateLabel $label): string
     {
         $setup = $label->domainSetup;
+        if (DomainState::isReady(DomainState::toArray($setup))) {
+            return '<span class="label label-success">Live</span>';
+        }
+        $domain = DomainState::furthest($link->domainSetup, $setup);
         $state = match (true) {
-            $setup->attached && $setup->verified => '<span class="label label-success">Live</span>',
+            DomainState::isReady($domain) => '<span class="label label-warning">Live before; Sign.net cannot confirm '
+                . 'its DNS right now</span> If the portal does not open, check its DNS records, then use "Retry '
+                . 'domain attach".',
             $setup->attached => '<span class="label label-warning">DNS pending</span>',
             default => '<span class="label label-danger">Not attached</span> Use "Retry domain attach".',
         };
-        if ($setup->verified || $setup->records === []) {
-            return $state;
-        }
         $rows = array_map(
-            static fn (DnsRecord $record): array => [
-                Html::escape($record->type),
-                '<code>' . Html::escape($record->name) . '</code>',
-                '<code>' . Html::escape($record->value) . '</code>',
+            static fn (array $record): array => [
+                Html::escape($record['type']),
+                '<code>' . Html::escape($record['name']) . '</code>',
+                '<code>' . Html::escape($record['value']) . '</code>',
             ],
-            $setup->records,
+            DomainState::records($domain),
         );
 
         return $state . ($setup->note === null ? '' : ' ' . Html::escape($setup->note))
-            . Html::table(['Type', 'Name', 'Value'], $rows);
+            . ($rows === [] ? '' : Html::table(['Type', 'Name', 'Value'], $rows));
     }
 
     /**

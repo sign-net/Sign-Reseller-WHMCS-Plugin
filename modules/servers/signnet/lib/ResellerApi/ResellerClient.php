@@ -194,11 +194,19 @@ final class ResellerClient
     /**
      * Adds a member, or reuses the tenant's existing user with that email.
      *
+     * @param bool $isAdmin Makes them an administrator, someone already on the tenant included. False
+     *     leaves an administrator one.
+     *
      * @throws ApiException
      * @throws \InvalidArgumentException When an argument is blank or unusable in a URL.
      */
-    public function addUser(string $tenantId, string $email, string $firstName, string $lastName): AddUserResult
-    {
+    public function addUser(
+        string $tenantId,
+        string $email,
+        string $firstName,
+        string $lastName,
+        bool $isAdmin = false,
+    ): AddUserResult {
         Assert::notBlank('email', $email);
         Assert::notBlank('first name', $firstName);
         Assert::notBlank('last name', $lastName);
@@ -207,6 +215,7 @@ final class ResellerClient
             'email' => $email,
             'firstName' => $firstName,
             'lastName' => $lastName,
+            'isAdmin' => $isAdmin,
         ])->data(AddUserResult::fromArray(...));
     }
 

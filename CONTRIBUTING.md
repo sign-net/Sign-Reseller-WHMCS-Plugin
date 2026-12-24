@@ -71,6 +71,11 @@ committed, in the files or in any commit a change adds.
 - **Creating a portal must stay idempotent.** `ProvisionService` records an attempt before calling
   Sign.net and, after a lost answer, looks for the portal before trying again. A hostname Sign.net
   says is taken is adopted only when this service's own unanswered attempt explains it. Keep both.
+- **One command at a time on a service.** WHMCS runs the module from web requests, the cron and the
+  module queue at once. A command that changes the service or its portal runs under
+  `Provisioning\ServiceLock` and reads the service's link inside it. Never nest the lock: an approval
+  lets go of it before the run it starts. Whatever runs without it (pages, "Refresh from Sign.net",
+  "Check again", hooks) saves only what it learnt, with `ServiceRepository::saveChanges()`.
 - **Reseller calls go through `ConsoleSender`**, which puts the reseller's slug (its primary host) in
   the path. A key learns the slug only from `GET /console/dashboard`, so it is learnt once per access
   token and stored with it, and a 403 `FORBIDDEN` learns it again once in case the host was renamed.
@@ -103,7 +108,8 @@ committed, in the files or in any commit a change adds.
 - Every change needs tests. Glue tests run against an in-memory SQLite database standing in for
   WHMCS's (`DatabaseTestCase`), with a fake Sign.net behind every client the plugin builds
   (`ModuleTestCase`, `SignNetResponses`, the SDK's `FakeTransport`). `WhmcsFake` records what the
-  plugin told WHMCS (`logModuleCall`, `logActivity`, `localAPI`) and answers `localAPI`.
+  plugin told WHMCS (`logModuleCall`, `logActivity`, `localAPI`) and answers `localAPI`. SQLite has
+  no named locks, so the plugin runs unlocked there; `MysqlLocks` gives a test MySQL's.
 - `tests/bootstrap.php` defines the `WHMCS` constant, so tests can `require_once` entry files.
 - Test keys use the key id `0123456789abcdef0123456789abcdef`. CI fails on a key with any other id.
 - `docs/TESTING.md` quotes the plugin's screens and messages exactly. When one changes, update its case

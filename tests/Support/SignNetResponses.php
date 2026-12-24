@@ -29,6 +29,7 @@ final class SignNetResponses
     public const ADDONS_CALL = 'POST ' . self::API . '/billing/addons/search';
     public const CREATE_ADDON_CALL = 'POST ' . self::API . '/billing/addons';
     public const PROVISION_CALL = 'POST ' . self::LABELS;
+    public const ADD_USER_CALL = 'POST ' . self::LABEL . '/users';
 
     public static function packageCall(): string
     {
@@ -248,6 +249,7 @@ final class SignNetResponses
             $rows[] = [
                 'tenantId' => (string) $tenantId,
                 'primaryHost' => $host,
+                'appName' => 'Acme Sign',
                 'customDomain' => null,
                 'status' => $status,
             ];
@@ -289,6 +291,27 @@ final class SignNetResponses
                 'lastName' => 'Lovelace',
             ],
         ]);
+    }
+
+    /**
+     * Somebody added to a private label: POST …/private-labels/{tenantId}/users.
+     *
+     * @param string $outcome What adding them did, "created" or "restored" for instance.
+     *
+     * @return array<string, mixed>
+     */
+    public static function userAdded(string $outcome = 'created'): array
+    {
+        $isNew = $outcome === 'created';
+
+        return [
+            'status' => $isNew ? 'created' : 'added',
+            'userID' => 'u-added',
+            'created' => $isNew,
+            'outcome' => $outcome,
+            'emailed' => $isNew,
+            'dryRun' => false,
+        ];
     }
 
     /**

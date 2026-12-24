@@ -179,14 +179,22 @@ final class ResponseParsingTest extends ClientTestCase
     public function itListsPrivateLabels(): void
     {
         $this->transport->queueData(['privateLabels' => [
-            ['tenantId' => 't-1', 'primaryHost' => 'one.acme.test', 'customDomain' => null, 'status' => 'Active'],
-            ['tenantId' => 't-2', 'primaryHost' => 'two.acme.test', 'customDomain' => null, 'status' => 'Suspended'],
+            [
+                'tenantId' => 't-1',
+                'primaryHost' => 'one.acme.test',
+                'appName' => 'Acme Sign',
+                'customDomain' => 'portal.acme.test',
+                'status' => 'Active',
+            ],
+            ['tenantId' => 't-2', 'primaryHost' => 'two.acme.test', 'status' => 'Suspended'],
         ], 'provisionedCount' => 2, 'period' => '2026-07']);
 
         [$active, $suspended] = $this->client->listPrivateLabels();
 
         self::assertSame('t-1', $active->tenantId);
         self::assertSame('one.acme.test', $active->primaryHost);
+        self::assertSame(['Acme Sign', 'portal.acme.test'], [$active->appName, $active->customDomain]);
+        self::assertSame([null, null], [$suspended->appName, $suspended->customDomain], 'Older answers have neither.');
         self::assertFalse($active->isSuspended());
         self::assertTrue($suspended->isSuspended());
         self::assertSame(
@@ -285,10 +293,8 @@ final class ResponseParsingTest extends ClientTestCase
     {
         $owner = ['role' => 'owner', 'id' => 'u-owner', 'isOwner' => true] + ApiFixtures::user();
         $this->transport->queueData(['members' => [$owner, ApiFixtures::user()]]);
-        $this->transport->queueData(['status' => 'added', 'userID' => 'u-1', 'created' => false]);
 
         [$first, $second] = $this->client->listUsers(self::T);
-        $added = $this->client->addUser(self::T, 'member@acme.test', 'Bo', 'Chan');
 
         self::assertTrue($first->isOwner());
         self::assertSame(PortalUser::ROLE_MEMBER, $second->role);
@@ -298,8 +304,40 @@ final class ResponseParsingTest extends ClientTestCase
         self::assertSame('u-1', $second->userId);
         self::assertSame('Active', $second->status);
         self::assertSame(ApiFixtures::CREATED_AT, $second->createdAt);
-        self::assertSame('u-1', $added->userId);
-        self::assertFalse($added->created);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, array{string, bool, string|null, bool|null}}>
+     */
+    public static function answersToAddingAPerson(): iterable
+    {
+        yield 'a new account' => [
+            ['userID' => 'u-2', 'created' => true, 'outcome' => 'created', 'emailed' => true, 'dryRun' => false],
+            ['u-2', true, 'created', true],
+        ];
+        yield 'somebody removed before' => [
+            ['userID' => 'u-1', 'created' => false, 'outcome' => 'restored', 'emailed' => false],
+            ['u-1', false, 'restored', false],
+        ];
+        yield 'an answer without the outcome' => [
+            ['userID' => 'u-1', 'created' => false],
+            ['u-1', false, null, null],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $answer
+     * @param array{string, bool, string|null, bool|null} $read
+     */
+    #[Test]
+    #[DataProvider('answersToAddingAPerson')]
+    public function itReadsWhatAddingAPersonDid(array $answer, array $read): void
+    {
+        $this->transport->queueData($answer);
+
+        $added = $this->client->addUser(self::T, 'member@acme.test', 'Bo', 'Chan');
+
+        self::assertSame($read, [$added->userId, $added->created, $added->outcome, $added->emailed]);
     }
 
     #[Test]
