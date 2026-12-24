@@ -162,6 +162,9 @@ Notable changes to the plugin, newest first. The format follows
   after it was sent, and while a portal created on the old address since the call might be the call's; the
   message says how to link that portal or set it aside. The in-doubt message now says to keep the address until
   Create has looked.
+- Moving a service to another server while a provisioning call is in doubt no longer leaves behind a portal that
+  call made. Only the server the call was sent with can look for it, so Create and Terminate ask you to set the
+  service's Server back first.
 - When you delete a service whose provisioning call Sign.net never answered, the activity log says that a portal
   may exist, and the dashboard lists that portal if Sign.net has it. Its address can be ordered again ten
   minutes after the call, unless the call made a portal there.

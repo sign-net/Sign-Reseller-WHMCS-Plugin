@@ -48,9 +48,12 @@ final class TerminationService
             return $this->delete($link, $params);
         }
 
-        return $link?->attemptState === ServiceLink::ATTEMPT_UNKNOWN
-            ? $this->settleUnanswered($link->forNewPortal(), $params)
-            : ProvisionService::SUCCESS;
+        if ($link?->attemptState !== ServiceLink::ATTEMPT_UNKNOWN) {
+            return ProvisionService::SUCCESS;
+        }
+
+        return UnansweredCall::whyOutOfSight($link, (int) ($params['serverid'] ?? 0), 'Terminate')
+            ?? $this->settleUnanswered($link->forNewPortal(), $params);
     }
 
     /**

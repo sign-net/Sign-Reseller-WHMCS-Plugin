@@ -10,6 +10,7 @@ use SignNet\ResellerApi\ResellerClient;
 use SignNet\Tests\Support\ModuleTestCase;
 use SignNet\Tests\Support\SignNetResponses as R;
 use SignNet\Tests\Support\WhmcsFake;
+use SignNet\Tests\Support\WhmcsSchema;
 use SignNet\Whmcs\ClientFactory;
 use SignNet\Whmcs\Db\Schema;
 use SignNet\Whmcs\Db\ServiceLink;
@@ -341,6 +342,25 @@ final class TerminationServiceTest extends ModuleTestCase
     {
         yield 'one call' => [time() - 300, time() - 299];
         yield 'a second, long after the first' => [time() - 7200, time() - 299];
+    }
+
+    #[Test]
+    public function aCallSentWithAnotherServerKeepsTheServiceInDoubt(): void
+    {
+        $this->saveUnansweredCall(time() - 7200);
+
+        $result = $this->service()->terminate(
+            $this->params(['serverid' => WhmcsSchema::insertServer(self::API_KEY)]),
+        );
+
+        self::assertSame(
+            'An earlier provisioning call for this service was never answered, and it was sent with another server: '
+                . 'Sign.net. Set the service\'s Server back to that one and run Terminate again: it looks for the '
+                . 'portal that call may have made.',
+            $result,
+        );
+        self::assertSame([], $this->calls());
+        self::assertSame(ServiceLink::ATTEMPT_UNKNOWN, $this->link()->attemptState);
     }
 
     #[Test]

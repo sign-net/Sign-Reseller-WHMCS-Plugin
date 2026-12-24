@@ -13,6 +13,7 @@ use SignNet\ResellerApi\Http\Transport;
 use SignNet\Tests\Support\ModuleTestCase;
 use SignNet\Tests\Support\SignNetResponses as R;
 use SignNet\Tests\Support\WhmcsFake;
+use SignNet\Tests\Support\WhmcsSchema;
 use SignNet\Tests\Unit\ResellerApi\ApiFixtures;
 use SignNet\Tests\Unit\ResellerApi\Fake\FakeTransport;
 use SignNet\Whmcs\ClientFactory;
@@ -931,6 +932,48 @@ final class ProvisionServiceTest extends ModuleTestCase
 
         self::assertSame($firstSentAt, $this->link()->attemptAt, 'Either call may have made the portal.');
         self::assertGreaterThan(time() - 60, $this->link()->lastAttemptAt);
+    }
+
+    #[Test]
+    public function aCallSentWithAnotherServerIsLookedIntoWithThatOne(): void
+    {
+        $this->saveUnansweredAttempt(time() - 3600);
+        $moved = $this->params(['serverid' => WhmcsSchema::insertServer(self::API_KEY)]);
+
+        $refused = $this->service()->create($moved);
+
+        self::assertSame(
+            'An earlier provisioning call for this service was never answered, and it was sent with another server: '
+                . 'Sign.net. Set the service\'s Server back to that one and run Create again: it looks for the portal '
+                . 'that call may have made.',
+            $refused,
+        );
+        self::assertSame([], $this->calls());
+
+        $this->queueToken();
+        $this->transport->queueData(R::labels([R::TENANT_ID => R::HOST]));
+        $this->transport->queueData(R::labelCreatedAt(time() - 3000));
+        $this->transport->queueData(R::assignment());
+
+        self::assertSame('success', $this->service()->create($this->params()));
+        self::assertSame([R::TENANT_ID, $this->serverId], [$this->link()->tenantId, $this->link()->serverId]);
+    }
+
+    #[Test]
+    public function aCallSentWithAServerSinceDeletedIsLookedIntoWithTheNewOne(): void
+    {
+        $this->saveUnansweredAttempt(time() - 3600);
+        Capsule::table('tblservers')->where('id', $this->serverId)->delete();
+        $this->queueToken();
+        $this->transport->queueData(R::labels());
+        $this->transport->queueData(R::quota());
+        $this->transport->queueData(R::package());
+        $this->transport->queueData(R::provisioned(R::assigned()));
+
+        $result = $this->service()->create($this->params(['serverid' => $this->serverId + 1]));
+
+        self::assertSame('success', $result);
+        self::assertSame($this->serverId + 1, $this->link()->serverId);
     }
 
     #[Test]

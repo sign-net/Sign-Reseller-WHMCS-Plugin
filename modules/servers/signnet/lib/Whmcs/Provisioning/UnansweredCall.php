@@ -11,6 +11,8 @@ use SignNet\ResellerApi\ResellerClient;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
 use SignNet\Whmcs\Db\WhmcsServices;
+use SignNet\Whmcs\Version;
+use WHMCS\Database\Capsule;
 
 /**
  * Looks for the portal a service's unanswered provisioning call made, and links the service to it.
@@ -47,6 +49,33 @@ final class UnansweredCall
         private readonly ResellerClient $client,
         private readonly ServiceRepository $links,
     ) {
+    }
+
+    /**
+     * Why it cannot be told what became of the service's unanswered call: it was sent with another server than the
+     * service has now, and only that server's key lists the portal it may have made. Null when no such call is in
+     * doubt, or that server is gone.
+     *
+     * @param int $serverId The server the service has now.
+     * @param string $command The command that would look for the portal.
+     */
+    public static function whyOutOfSight(ServiceLink $link, int $serverId, string $command): ?string
+    {
+        if ($link->attemptState !== ServiceLink::ATTEMPT_UNKNOWN || $link->serverId === $serverId) {
+            return null;
+        }
+        $server = Capsule::table('tblservers')
+            ->where('id', $link->serverId)
+            ->where('type', Version::MODULE)
+            ->value('name');
+
+        return $server === null ? null : sprintf(
+            'An earlier provisioning call for this service was never answered, and it was sent with another server: '
+            . '%s. Set the service\'s Server back to that one and run %s again: it looks for the portal that call may '
+            . 'have made.',
+            $server,
+            $command,
+        );
     }
 
     /**
