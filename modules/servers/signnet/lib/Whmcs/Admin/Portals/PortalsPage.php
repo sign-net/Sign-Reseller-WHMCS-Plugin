@@ -7,19 +7,30 @@ namespace SignNet\Whmcs\Admin\Portals;
 use SignNet\Whmcs\Admin\AdminHtml;
 use SignNet\Whmcs\Admin\AdminRequest;
 use SignNet\Whmcs\Admin\Page;
+use SignNet\Whmcs\Admin\SignNetServer;
 
 /**
- * The Portals tab: every live portal, the people on one, and how one looks.
+ * The Portals tab: every live portal, the people on one, how one looks, and where new owners are told to ask for
+ * help.
  */
 final class PortalsPage implements Page
 {
     public const PAGE = 'portals';
     public const PEOPLE = 'people';
     public const BRANDING = 'branding';
+    public const SUPPORT = 'support';
+
+    /**
+     * @param SignNetServer $server Whose support contact is set. A portal is managed on its own service's server.
+     */
+    public function __construct(private readonly SignNetServer $server)
+    {
+    }
 
     public function render(AdminRequest $request): string
     {
         return match ($request->action()) {
+            self::SUPPORT => (new SupportContactPage($this->server))->render($request),
             self::PEOPLE, self::BRANDING => $this->portal($request),
             default => PortalTable::render($request, (new PortalList())->all()),
         };

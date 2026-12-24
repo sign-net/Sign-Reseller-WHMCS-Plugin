@@ -30,6 +30,7 @@ final class PortalsPageTest extends AdminPageTestCase
 {
     private const PEOPLE = ['page' => 'portals', 'action' => 'people', 'service' => '101'];
     private const BRANDING = ['page' => 'portals', 'action' => 'branding', 'service' => '101'];
+    private const SUPPORT = ['page' => 'portals', 'action' => 'support'];
     private const PEOPLE_URL = 'addonmodules.php?module=signnet_reseller&amp;page=portals&amp;action=people&amp;'
         . 'service=101';
 
@@ -337,6 +338,71 @@ final class PortalsPageTest extends AdminPageTestCase
         self::assertSame([], $this->calls());
     }
 
+    #[Test]
+    public function itSaysWhereNewOwnersAskForHelp(): void
+    {
+        $this->queueAccessToken();
+        $this->transport->queueData(
+            ['supportEmail' => 'help@reseller.test', 'supportUrl' => null] + R::dashboard(),
+        );
+
+        $html = $this->get(self::SUPPORT);
+
+        self::assertStringContainsString('name="email" value="help@reseller.test"', $html);
+    }
+
+    #[Test]
+    public function itChangesWhereNewOwnersAskForHelp(): void
+    {
+        $this->queueToken();
+        $this->transport->queueData(['supportEmail' => null, 'supportUrl' => 'https://help.reseller.test']);
+
+        $html = $this->post(self::SUPPORT, ['email' => '', 'url' => 'https://help.reseller.test']);
+
+        self::assertStringContainsString('Saved. New owners are told of it from now on.', $html);
+        self::assertSame(
+            ['supportEmail' => '', 'supportUrl' => 'https://help.reseller.test'],
+            $this->bodySentTo('POST ' . R::API . '/support-contact'),
+        );
+        self::assertSame(
+            ['Sign.net: where new portal owners ask for help was changed.'],
+            WhmcsFake::activityMessages(),
+        );
+    }
+
+    #[Test]
+    public function newOwnersCanBeGivenNoContact(): void
+    {
+        $this->queueToken();
+        $this->transport->queueData(['supportEmail' => null, 'supportUrl' => null]);
+
+        $html = $this->post(self::SUPPORT, ['email' => '', 'url' => '']);
+
+        self::assertStringContainsString('Saved. New owners are given no contact from now on.', $html);
+    }
+
+    #[Test]
+    public function aSupportPageMustBeHttps(): void
+    {
+        $html = $this->post(self::SUPPORT, ['email' => '', 'url' => 'http://help.reseller.test']);
+
+        self::assertStringContainsString('The web page must start with https://, so nothing was saved.', $html);
+        self::assertStringContainsString('value="http://help.reseller.test"', $html);
+        self::assertSame([], $this->calls());
+    }
+
+    #[Test]
+    public function itKeepsASupportContactSignNetRefuses(): void
+    {
+        $this->queueToken();
+        $this->transport->queueError(400, 'INVALID_URL');
+
+        $html = $this->post(self::SUPPORT, ['email' => '', 'url' => 'https://a:b@help.reseller.test']);
+
+        self::assertStringContainsString('<div class="alert alert-danger">Sign.net refused the web page. ', $html);
+        self::assertStringContainsString('value="https://a:b@help.reseller.test"', $html);
+    }
+
     /**
      * @param array<string, string> $page
      * @param array<string, string> $form Empty to only look at the page.
@@ -361,12 +427,14 @@ final class PortalsPageTest extends AdminPageTestCase
     {
         yield 'the people on a portal' => [self::PEOPLE, [], 10];
         yield 'how a portal looks' => [self::BRANDING, [], 10];
+        yield 'where new owners ask for help' => [self::SUPPORT, [], 10];
         yield 'the people on a portal before one is removed' => [
             self::PEOPLE,
             ['do' => 'remove', 'user' => 'u-1'],
             10,
         ];
         yield 'how a portal looks after new colours' => [self::BRANDING, ['do' => 'colors'], 10];
+        yield 'a new contact' => [self::SUPPORT, ['email' => '', 'url' => ''], 30];
     }
 
     /**

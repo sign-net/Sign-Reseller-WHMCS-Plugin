@@ -20,9 +20,19 @@ final class PortalTable
      */
     public static function render(AdminRequest $request, array $portals): string
     {
-        return $portals === [] ? '<p>No service manages a portal yet.</p>' : Html::table(
+        $support = '<p>' . AdminHtml::link(
+            $request->url(PortalsPage::PAGE, ['action' => PortalsPage::SUPPORT]),
+            'Where new owners ask for help',
+            'btn btn-default',
+        ) . '</p>';
+        if ($portals === []) {
+            return $support . '<p>No service manages a portal yet.</p>';
+        }
+        $rows = array_map(static fn (ListedPortal $portal): array => self::row($request, $portal), $portals);
+
+        return $support . Html::table(
             ['Portal', 'Client', 'Service', 'Used of its package', ''],
-            array_map(static fn (ListedPortal $portal): array => self::row($request, $portal), $portals),
+            $rows,
             'table table-striped',
         );
     }

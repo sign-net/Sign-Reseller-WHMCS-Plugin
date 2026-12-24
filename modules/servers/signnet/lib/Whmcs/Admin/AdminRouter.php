@@ -97,7 +97,7 @@ final class AdminRouter
         return match ($page) {
             'packages' => new PackagesPage($server),
             'addons' => new AddonsPage($server),
-            PortalsPage::PAGE => new PortalsPage(),
+            PortalsPage::PAGE => new PortalsPage($server),
             default => new DashboardPage($server, $settings),
         };
     }
