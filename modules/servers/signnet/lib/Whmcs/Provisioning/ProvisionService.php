@@ -658,7 +658,7 @@ final class ProvisionService
             'lastError' => $message,
         ]));
         logActivity(
-            sprintf('Sign.net: service #%d held over the allowance. %s', $link->serviceId, (string) $meanwhile),
+            rtrim(sprintf('Sign.net: service #%d held over the allowance. %s', $link->serviceId, (string) $meanwhile)),
             (int) ($params['userid'] ?? 0),
         );
 

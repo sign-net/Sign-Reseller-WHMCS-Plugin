@@ -122,6 +122,7 @@ final class ProvisionServiceTest extends ModuleTestCase
         self::assertSame(ServiceLink::PACKAGE_HELD, $link->packageState);
         self::assertSame(['seats: 10 needed, 4 left (6 over)'], $link->heldWarnings);
         self::assertSame('sign.acme.test', $link->hostname);
+        self::assertSame(['Sign.net: service #101 held over the allowance.'], WhmcsFake::activityMessages());
     }
 
     #[Test]
