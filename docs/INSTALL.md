@@ -42,7 +42,15 @@ Nothing else is needed. The plugin loads its own classes and uses no Composer at
      without a website URL, their emails link to the portal's own address. Set both before you sell:
      they count only for portals made afterwards, and cannot be changed for a portal later. A colour
      left blank keeps Sign.net's own. Customers can change their portal's look later from its
-     Organisation page.
+     Organisation page, or in WHMCS if the product offers it.
+   - **New portals' logos**: the address of one of your portals that has your logos on it. New portals on
+     the same Sign.net server start with the same ones. Left blank, they show Sign.net's own logo until
+     someone uploads another.
+   - **Logo upload address**: where the plugin sends logos, for every Sign.net server you have. Left blank,
+     they go where Sign.net's API says. When it names no address they go to the server's own, which may
+     refuse files, so upload a logo yourself, on the **Portals** tab, before you let customers do it. If it
+     is refused before it reaches Sign.net's API, ask Sign.net for a logo upload address and enter it here:
+     `https://` and a host, nothing after it.
    - **Low allowance warning (%)**: below this percentage of an allowance item left, the
      dashboard warns you.
 
@@ -125,8 +133,9 @@ an archived package.
 | **Automated termination** | When **Terminate** may delete a portal, whoever runs it: the cron, WHMCS's module queue or you. *Only after a cancellation request* (default): when the client asked to cancel. *Always*: on any termination, overdue ones included. *Never*: not on its own. **Allow deletion** on the service page lets one Terminate through that the setting refuses (see [Terminating](#terminating)). |
 | **Usage** | Whether customers see how much of their package their portal has used. *Not shown to customers* (default). *Shown to customers*. *Shown to customers, and extra use counted for charging*: WHMCS can also bill them for what goes past the package; see [Charge for extra use](#7-charge-for-extra-use-optional). You see it yourself whichever you choose. |
 | **People on the portal** | Whether customers manage the people on their portal from WHMCS, without signing in to the portal. *Not shown to customers* (default). *Customers can add people while they have seats free*. *Customers can add any number of people*: past their package's seats too. Sign.net bills you for every seat past your allowance, so charge for extra seats before you choose this one. Whichever you choose, the portal's own administrators can also invite people on the portal itself, past its seats too. |
+| **Colours and logos** | Whether customers change their portal's colours and logos from WHMCS. *Not shown to customers* (default). *Customers can change them*. |
 
-The last two are off until you choose otherwise, on the products you already sell too. A product you create from
+The last three are off until you choose otherwise, on the products you already sell too. A product you create from
 the Packages page asks for them on its form.
 
 ## 5. Sell add-ons (optional)
@@ -256,14 +265,15 @@ On the service's Overview in the client area:
   over. A package's only seat never counts as running low, since the portal's owner has it from the start;
 - once the portal is live: **Open portal**, and a link to its Organisation page, where the portal's
   administrators change its colours and logos, and invite and remove people;
-- if the product offers it, a link to a **People** page: everyone on the portal, a form to add one person or paste a
-  list, and buttons to remove someone or email them a new link to set a password. It is there once the portal's
-  address works, because until then that link would not open. The owner and administrators cannot be removed here:
-  Sign.net does not allow it.
+- if the product offers them, links to two pages of their own:
+  - **People**: everyone on the portal, a form to add one person or paste a list, and buttons to remove someone or
+    email them a new link to set a password. It is there once the portal's address works, because until then
+    that link would not open. The owner and administrators cannot be removed here: Sign.net does not allow it;
+  - **Colours and logos**: the portal's logos and six colours.
 
-That page is for the client's account owner, and for users the owner gave WHMCS's permission to manage products
-(`manageproducts`). An administrator signed in as the client sees it too. Everyone else sees no link to it. The
-activity log records each change a customer makes there, and why one failed.
+These two pages are for the client's account owner, and for users the owner gave WHMCS's permission to manage
+products (`manageproducts`). An administrator signed in as the client sees them too. Everyone else sees no links to
+them. The activity log records each change a customer makes there, and why one failed.
 
 ## Running it
 
@@ -307,14 +317,21 @@ access. So before you move the service, have the owner do both on the portal's O
 client as an administrator, then hand the portal over to them. The new owner can remove the former one
 afterwards.
 
-### People on a portal
+### People, colours and logos
 
 **Addons → Sign.net Reseller → Portals** lists the live portals WHMCS manages, with what each has used of its
-package. **People** there, or beside **Manage the portal** on a service's page, opens the same page customers can be
-given, whatever the product offers its customers. Add a person, or paste up to 100 at a time from a spreadsheet;
-remove someone; email someone a new link to set a password. You can also make someone an administrator of the portal,
-new or already on it, which nobody can take back from WHMCS. You may go past the package's seats: each person past
-them counts against your own allowance.
+package. **People** and **Colours and logos** there, or **Manage the portal** on a service's page, open the same two
+pages customers can be given, whatever the product offers its customers:
+
+- **People**: add a person, or paste up to 100 at a time from a spreadsheet; remove someone; email someone a new
+  link to set a password. You can also make someone an administrator of the portal, new or already on it, which
+  nobody can take back from WHMCS. You may go past the package's seats: each person past them counts against your
+  own allowance.
+- **Colours and logos**: the portal's logos and colours. The service page says *Logos: Not uploaded* when Sign.net
+  has no record of a logo uploaded for the portal, which then probably shows Sign.net's own.
+
+**Where new owners ask for help**, also on the Portals tab, sets the email address and web page that Sign.net's
+welcome email gives every new portal's owner. It is one contact for all portals on the Sign.net server the addon uses.
 
 ### Your allowance
 
@@ -458,10 +475,10 @@ Otherwise change the service's portal address first.
   #<id>:”, written at most once an hour for each service. For “We could not check your portal's
   address right now. Please try again later.”, after **Check again**, look for one that starts
   “Sign.net: "Check again" on service #<id> failed:”.
-- **A customer's People page**: when it cannot be loaded, the activity log says why in an entry that starts
-  “Sign.net: the client area's People page could not show the portal of service #<id>:”. For “We could not finish that
-  right now. Check what is shown below before you try again.”, look for one that starts “Sign.net: a change the
-  customer made to the portal of service #<id> failed:”.
+- **A customer's People page, or Colours and logos page**: when it cannot be loaded, the activity log says why in an
+  entry that starts “Sign.net: the client area's People page could not show the portal of service #<id>:”, or names
+  the other page. For “We could not finish that right now. Check what is shown below before you try again.”, look for
+  one that starts “Sign.net: a change the customer made to the portal of service #<id> failed:”.
 - **Retrying Create is always safe.** If Sign.net's answer was lost, the next run looks for the
   portal before trying again, so it never makes a second one. It links a portal only if it fits the
   lost call: on the address the call asked for, created since the call, and owned by the email
@@ -533,9 +550,9 @@ versions stored plain, the way WHMCS stores text, so the order form shows them a
 without an order is known by its registration date instead, which the plugin records the next time
 the service is opened, or a command is run on it.
 
-Your customers see what they saw before. Usage and people are off on every product until you turn them on
-in [the product's Module Settings](#the-products-module-settings), and nobody is charged for extra use until you also
-turn on a metric and give it a price.
+Your customers see what they saw before. Usage, people, and colours and logos are off on every product until you
+turn them on in [the product's Module Settings](#the-products-module-settings), and nobody is charged for extra use
+until you also turn on a metric and give it a price.
 
 Whoever may open the addon can now also manage the people, colours and logos of every portal. Check which admin roles
 have access to it, in the addon's **Configure**.

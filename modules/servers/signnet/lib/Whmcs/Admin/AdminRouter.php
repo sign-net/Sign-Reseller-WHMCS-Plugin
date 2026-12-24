@@ -25,6 +25,9 @@ final class AdminRouter
     /** The addon's address in WHMCS's admin area. */
     public const URL = 'addonmodules.php?module=' . Version::ADDON;
 
+    private const TOO_LARGE = 'That was too large for this server to receive, so nothing was changed. A logo can be at '
+        . 'most 1 MB.';
+
     private const ONE_OF_SEVERAL = 'These pages show the Sign.net account of the server "%s", chosen under System '
         . 'Settings > Addon Modules. Only the lists of portals cover all your servers.';
 
@@ -39,8 +42,9 @@ final class AdminRouter
      * @param array<string, mixed> $vars What WHMCS passes the addon's output function; modulelink is used.
      * @param array<mixed> $query The request's query string ($_GET).
      * @param array<mixed> $post The submitted form ($_POST).
+     * @param array<mixed> $files The uploaded files ($_FILES).
      */
-    public function render(array $vars, array $query, array $post, string $method): string
+    public function render(array $vars, array $query, array $post, string $method, array $files = []): string
     {
         $moduleLink = $vars['modulelink'] ?? null;
         $request = new AdminRequest(
@@ -48,6 +52,7 @@ final class AdminRouter
             $method,
             $query,
             $post,
+            $files,
         );
         $page = isset(self::TABS[$request->page()]) ? $request->page() : 'dashboard';
         $tabs = $this->tabs($request, $page);
@@ -60,6 +65,9 @@ final class AdminRouter
 
     private function content(AdminRequest $request, string $page): string
     {
+        if ($request->wasTooLarge()) {
+            return AdminHtml::alert('danger', self::TOO_LARGE);
+        }
         if ($request->isPost()) {
             check_token('WHMCS.admin.default');
         }
@@ -89,7 +97,7 @@ final class AdminRouter
         return match ($page) {
             'packages' => new PackagesPage($server),
             'addons' => new AddonsPage($server),
-            PortalsPage::PAGE => new PortalsPage(),
+            PortalsPage::PAGE => new PortalsPage($server),
             default => new DashboardPage($server, $settings),
         };
     }

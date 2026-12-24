@@ -9,8 +9,12 @@ use PHPUnit\Framework\Attributes\Test;
 use SignNet\ResellerApi\Exception\TransportException;
 use SignNet\ResellerApi\Model\ItemCode;
 use SignNet\Tests\Support\SignNetResponses as R;
+use SignNet\Tests\Support\Upload;
+use SignNet\Tests\Support\WhmcsFake;
 use SignNet\Tests\Support\WhmcsSchema;
 use SignNet\Tests\Unit\ResellerApi\ApiFixtures;
+use SignNet\Whmcs\Admin\AdminRouter;
+use SignNet\Whmcs\Db\Cache;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
 use SignNet\Whmcs\Usage\ExtraCharges;
@@ -25,6 +29,8 @@ use WHMCS\Database\Capsule;
 final class PortalsPageTest extends AdminPageTestCase
 {
     private const PEOPLE = ['page' => 'portals', 'action' => 'people', 'service' => '101'];
+    private const BRANDING = ['page' => 'portals', 'action' => 'branding', 'service' => '101'];
+    private const SUPPORT = ['page' => 'portals', 'action' => 'support'];
     private const PEOPLE_URL = 'addonmodules.php?module=signnet_reseller&amp;page=portals&amp;action=people&amp;'
         . 'service=101';
 
@@ -237,6 +243,166 @@ final class PortalsPageTest extends AdminPageTestCase
         );
     }
 
+    #[Test]
+    public function itChangesHowAPortalLooks(): void
+    {
+        $this->queueAccessToken();
+        $this->transport->queueData([]);
+        $this->transport->queueJson(200, ApiFixtures::branding(['primary' => '#abc']));
+
+        $html = $this->post(self::BRANDING, [
+            'do' => 'colors',
+            'colors' => ['colorPrimary' => '#abc'],
+            'shown' => ['colorPrimary' => '#1976d2'],
+        ]);
+
+        self::assertStringContainsString('The colours were saved.', $html);
+        self::assertStringContainsString('name="colors[colorPrimary]" value="#abc"', $html);
+        self::assertStringContainsString(
+            '<input type="color" aria-label="Pick the colour: Primary" value="#aabbcc" oninput',
+            $html,
+        );
+        self::assertStringContainsString(' pattern="#([0-9A-Fa-f]{3}){1,2}" title="A colour in hex', $html);
+        self::assertMatchesRegularExpression(
+            '/<label for="(signnet-[0-9a-f]{8})">Footer<\/label><div[^>]*><input id="\1" type="text"/',
+            $html,
+            'The label is the text field\'s.',
+        );
+        self::assertStringContainsString(
+            ' alt="" referrerpolicy="no-referrer" style="max-width:270px;max-height:180px;padding:8px;'
+                . 'background:#1976d2">',
+            $html,
+            'The header logo, on the top bar\'s colour.',
+        );
+        self::assertStringContainsString(
+            ' alt="" referrerpolicy="no-referrer" style="max-width:270px;max-height:180px">',
+            $html,
+            'The sign-in page\'s logo.',
+        );
+        self::assertSame(30, $this->transport->requests()[1]->timeoutSeconds, 'A change is given long.');
+        self::assertSame(
+            ['Sign.net: the colours of the portal sign.acme.test (service #101) were changed.'],
+            WhmcsFake::activityMessages(),
+        );
+    }
+
+    #[Test]
+    public function itUploadsALogo(): void
+    {
+        WhmcsSchema::setAddonSettings(['logo_upload_url' => 'https://files.sign.test']);
+        $this->queueAccessToken();
+        $this->transport->queueData([]);
+        $this->transport->queueJson(200, ApiFixtures::branding());
+        Cache::put($this->portalCacheKey(), R::label(), 60);
+
+        $html = $this->post(
+            self::BRANDING,
+            ['do' => 'logos'],
+            ['logo' => Upload::of('<svg></svg>')],
+        );
+
+        self::assertStringContainsString('The logo was saved.', $html);
+        self::assertNull(Cache::get($this->portalCacheKey()), 'The service page says which logos were uploaded.');
+        $upload = $this->transport->requests()[1];
+        self::assertSame('https://files.sign.test/console/tenant/upload-logos', $upload->url);
+        self::assertStringContainsString('<svg></svg>', (string) $upload->body);
+        self::assertStringContainsString(' enctype="multipart/form-data"', $html);
+    }
+
+    #[Test]
+    public function theAddonHandsOnTheFilesOfAForm(): void
+    {
+        require_once __DIR__ . '/../../../../modules/addons/signnet_reseller/signnet_reseller.php';
+        $this->queueAccessToken();
+        $this->transport->queueJson(200, ApiFixtures::branding());
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $_GET = self::BRANDING;
+        $_POST = ['token' => WhmcsFake::TOKEN, 'do' => 'logos'];
+        $_FILES = ['logo' => Upload::of('hello')];
+
+        ob_start();
+        signnet_reseller_output(['modulelink' => self::MODULE_LINK]);
+        $html = (string) ob_get_clean();
+        unset($_SERVER['REQUEST_METHOD']);
+        $_GET = $_POST = $_FILES = [];
+
+        self::assertStringContainsString('A logo must be a PNG, JPEG, GIF or SVG image', $html);
+    }
+
+    #[Test]
+    public function itSaysWhenPhpDroppedAFormThatWasTooLarge(): void
+    {
+        $html = (new AdminRouter())->render(['modulelink' => self::MODULE_LINK], self::BRANDING, [], 'POST');
+
+        self::assertStringContainsString('That was too large for this server to receive', $html);
+        self::assertSame([], $this->calls());
+    }
+
+    #[Test]
+    public function itSaysWhereNewOwnersAskForHelp(): void
+    {
+        $this->queueAccessToken();
+        $this->transport->queueData(
+            ['supportEmail' => 'help@reseller.test', 'supportUrl' => null] + R::dashboard(),
+        );
+
+        $html = $this->get(self::SUPPORT);
+
+        self::assertStringContainsString('name="email" value="help@reseller.test"', $html);
+    }
+
+    #[Test]
+    public function itChangesWhereNewOwnersAskForHelp(): void
+    {
+        $this->queueToken();
+        $this->transport->queueData(['supportEmail' => null, 'supportUrl' => 'https://help.reseller.test']);
+
+        $html = $this->post(self::SUPPORT, ['email' => '', 'url' => 'https://help.reseller.test']);
+
+        self::assertStringContainsString('Saved. New owners are told of it from now on.', $html);
+        self::assertSame(
+            ['supportEmail' => '', 'supportUrl' => 'https://help.reseller.test'],
+            $this->bodySentTo('POST ' . R::API . '/support-contact'),
+        );
+        self::assertSame(
+            ['Sign.net: where new portal owners ask for help was changed.'],
+            WhmcsFake::activityMessages(),
+        );
+    }
+
+    #[Test]
+    public function newOwnersCanBeGivenNoContact(): void
+    {
+        $this->queueToken();
+        $this->transport->queueData(['supportEmail' => null, 'supportUrl' => null]);
+
+        $html = $this->post(self::SUPPORT, ['email' => '', 'url' => '']);
+
+        self::assertStringContainsString('Saved. New owners are given no contact from now on.', $html);
+    }
+
+    #[Test]
+    public function aSupportPageMustBeHttps(): void
+    {
+        $html = $this->post(self::SUPPORT, ['email' => '', 'url' => 'http://help.reseller.test']);
+
+        self::assertStringContainsString('The web page must start with https://, so nothing was saved.', $html);
+        self::assertStringContainsString('value="http://help.reseller.test"', $html);
+        self::assertSame([], $this->calls());
+    }
+
+    #[Test]
+    public function itKeepsASupportContactSignNetRefuses(): void
+    {
+        $this->queueToken();
+        $this->transport->queueError(400, 'INVALID_URL');
+
+        $html = $this->post(self::SUPPORT, ['email' => '', 'url' => 'https://a:b@help.reseller.test']);
+
+        self::assertStringContainsString('<div class="alert alert-danger">Sign.net refused the web page. ', $html);
+        self::assertStringContainsString('value="https://a:b@help.reseller.test"', $html);
+    }
+
     /**
      * @param array<string, string> $page
      * @param array<string, string> $form Empty to only look at the page.
@@ -260,11 +426,15 @@ final class PortalsPageTest extends AdminPageTestCase
     public static function visits(): iterable
     {
         yield 'the people on a portal' => [self::PEOPLE, [], 10];
+        yield 'how a portal looks' => [self::BRANDING, [], 10];
+        yield 'where new owners ask for help' => [self::SUPPORT, [], 10];
         yield 'the people on a portal before one is removed' => [
             self::PEOPLE,
             ['do' => 'remove', 'user' => 'u-1'],
             10,
         ];
+        yield 'how a portal looks after new colours' => [self::BRANDING, ['do' => 'colors'], 10];
+        yield 'a new contact' => [self::SUPPORT, ['email' => '', 'url' => ''], 30];
     }
 
     /**

@@ -112,6 +112,11 @@ final class ApiFixtures
             'memberCount' => 3,
             'assignment' => self::assignment(),
             'domainSetup' => self::domainSetup(),
+            'branding' => [
+                'logoUploadedAt' => self::CREATED_AT + 2000,
+                'loginLogoUploadedAt' => self::CREATED_AT + 2000,
+                'colorsSetAt' => null,
+            ],
         ];
     }
 
@@ -420,5 +425,34 @@ final class ApiFixtures
         ];
 
         return $package === null ? $result : $result + ['package' => $package];
+    }
+
+    /**
+     * How a portal looks: Sign.net's colours, but for what $colors changes, and no colour of its own for the footer.
+     *
+     * @param array<string, string> $colors
+     *
+     * @return array<string, mixed>
+     */
+    public static function branding(array $colors = [], string $host = 'sign.acme.test'): array
+    {
+        return [
+            'branding' => [
+                'appName' => 'Acme Sign',
+                'logo' => 'https://static.example.test/' . $host . '/logo.png',
+                'loginLogo' => 'https://static.example.test/' . $host . '/bannerLogo.png',
+                'footerLogo' => 'https://static.example.test/' . $host . '/logo.png',
+                'logoAlt' => 'Acme Sign',
+                'copyrightHolder' => 'Acme Sign',
+            ],
+            'colors' => $colors + [
+                'primary' => '#1976d2',
+                'primaryForeground' => '#ffffff',
+                'accent' => '#f5f5f5',
+                'accentForeground' => '#1a1a2e',
+                'appBarBackground' => '#1976d2',
+            ],
+            'features' => ['stamps' => true],
+        ];
     }
 }

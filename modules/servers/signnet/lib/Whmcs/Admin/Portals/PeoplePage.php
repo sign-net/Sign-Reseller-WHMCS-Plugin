@@ -39,7 +39,7 @@ final class PeoplePage implements Page
         );
         $answer = $request->isPost() ? $this->submit($people, $request) : new PeopleAnswer();
         $view = new PeopleView(
-            PortalHeader::peopleUrl($request, $this->portal),
+            PortalHeader::url($request, $this->portal, PortalsPage::PEOPLE),
             $answer->keepsForm ? $request->form() : [],
         );
         if ($answer->toConfirm !== []) {

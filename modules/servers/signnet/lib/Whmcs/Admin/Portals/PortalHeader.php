@@ -9,7 +9,7 @@ use SignNet\Whmcs\Admin\AdminRequest;
 use SignNet\Whmcs\Support\Html;
 
 /**
- * Which portal a page is about, and the way back to the list.
+ * Which portal a page is about, and the way to its other pages.
  */
 final class PortalHeader
 {
@@ -21,14 +21,16 @@ final class PortalHeader
                 AdminHtml::serviceUrl($portal->clientId, $portal->link->serviceId),
                 'Service #' . $portal->link->serviceId,
             )
+            . ' · ' . AdminHtml::link(self::url($request, $portal, PortalsPage::PEOPLE), 'People')
+            . ' · ' . AdminHtml::link(self::url($request, $portal, PortalsPage::BRANDING), 'Colours and logos')
             . ' · ' . AdminHtml::link($request->url(PortalsPage::PAGE), 'All portals') . '</p>';
     }
 
-    public static function peopleUrl(AdminRequest $request, ListedPortal $portal): string
+    /**
+     * @param string $action PortalsPage::PEOPLE or PortalsPage::BRANDING.
+     */
+    public static function url(AdminRequest $request, ListedPortal $portal, string $action): string
     {
-        return $request->url(
-            PortalsPage::PAGE,
-            ['action' => PortalsPage::PEOPLE, 'service' => $portal->link->serviceId],
-        );
+        return $request->url(PortalsPage::PAGE, ['action' => $action, 'service' => $portal->link->serviceId]);
     }
 }

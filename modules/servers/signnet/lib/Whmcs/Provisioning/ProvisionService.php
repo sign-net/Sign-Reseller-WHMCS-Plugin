@@ -18,6 +18,7 @@ use SignNet\ResellerApi\Model\ProvisionResult;
 use SignNet\ResellerApi\Model\Warning;
 use SignNet\ResellerApi\ResellerClient;
 use SignNet\ResellerApi\Support\Sleeper;
+use SignNet\Whmcs\Branding\StartingLogos;
 use SignNet\Whmcs\Db\OrphanedLinkException;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
@@ -51,6 +52,7 @@ final class ProvisionService
     private readonly HostnameClaims $claims;
     private readonly MissingOwner $missingOwner;
     private readonly PortalDeletion $deletion;
+    private readonly StartingLogos $startingLogos;
 
     public function __construct(
         private readonly ResellerClient $client,
@@ -63,6 +65,7 @@ final class ProvisionService
         $this->claims = new HostnameClaims($links);
         $this->missingOwner = new MissingOwner($client);
         $this->deletion = new PortalDeletion($links);
+        $this->startingLogos = new StartingLogos($client, $settings);
     }
 
     /**
@@ -546,11 +549,17 @@ final class ProvisionService
      */
     private function adopt(ServiceLink $link, PrivateLabel $portal, array $params): ServiceLink
     {
-        return $this->unanswered->adopt(
+        $adopted = $this->unanswered->adopt(
             $link->with(['ownerEmail' => $portal->owner->email ?? OrderDetails::ownerFrom($params)['email']]),
             $portal,
             (int) ($params['userid'] ?? 0),
         );
+        // The order's first run may have been a while ago: a logo uploaded since then stays.
+        if ($portal->logos?->hasAny() !== true) {
+            $this->startingLogos->giveTo($adopted, (int) ($params['userid'] ?? 0));
+        }
+
+        return $adopted;
     }
 
     /**
@@ -575,6 +584,7 @@ final class ProvisionService
             $link->hostname,
             $link->serviceId,
         ), (int) ($params['userid'] ?? 0));
+        $this->startingLogos->giveTo($link, (int) ($params['userid'] ?? 0));
 
         return $link;
     }

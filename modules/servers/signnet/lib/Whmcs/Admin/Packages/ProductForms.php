@@ -116,6 +116,10 @@ final class ProductForms
                 AdminHtml::select('people', ProductSettings::PEOPLE_CHOICES, $request->post('people')),
                 'You are billed for every person past your allowance, so charge for extra seats before you let '
                     . 'customers add any number.',
+            )
+            . AdminHtml::field(
+                'Colours and logos',
+                AdminHtml::select('branding', ProductSettings::BRANDING_CHOICES, $request->post('branding')),
             );
     }
 

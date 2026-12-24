@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace SignNet\Whmcs\Support;
 
+use SignNet\ResellerApi\Model\PortalColor;
 use SignNet\Whmcs\Db\Rows;
+use SignNet\Whmcs\Provisioning\HostnameNormalizer;
+use SignNet\Whmcs\Provisioning\InvalidOrderException;
 use SignNet\Whmcs\Version;
 use WHMCS\Database\Capsule;
 
@@ -16,6 +19,8 @@ final class Settings
 {
     public const DEFAULT_SERVER = 'default_server';
     public const LOW_ALLOWANCE_PERCENT = 'low_allowance_percent';
+    public const LOGOS_FROM = 'logos_from';
+    public const LOGO_UPLOAD_URL = 'logo_upload_url';
 
     /** Setting name => the portal config key it fills when a portal is created. */
     public const URL_SETTINGS = [
@@ -24,21 +29,18 @@ final class Settings
     ];
 
     public const COLOUR_SETTINGS = [
-        'color_primary' => 'colorPrimary',
-        'color_primary_foreground' => 'colorPrimaryForeground',
-        'color_accent' => 'colorAccent',
-        'color_accent_foreground' => 'colorAccentForeground',
-        'color_app_bar_background' => 'colorAppBarBackground',
-        'color_footer_background' => 'colorFooterBackground',
+        'color_primary' => PortalColor::PRIMARY,
+        'color_primary_foreground' => PortalColor::PRIMARY_TEXT,
+        'color_accent' => PortalColor::ACCENT,
+        'color_accent_foreground' => PortalColor::ACCENT_TEXT,
+        'color_app_bar_background' => PortalColor::TOP_BAR,
+        'color_footer_background' => PortalColor::FOOTER,
     ];
 
     private const DEFAULT_LOW_ALLOWANCE_PERCENT = 10;
 
     /** Sign.net's limit on a portal's support and website URLs, in characters. */
     private const MAX_URL_LENGTH = 500;
-
-    /** The backend stores colours as #rgb or #rrggbb. */
-    private const COLOUR_PATTERN = '/^#([0-9a-f]{3}|[0-9a-f]{6})$/iD';
 
     /**
      * @param array<string, string> $values
@@ -86,6 +88,29 @@ final class Settings
     }
 
     /**
+     * The address of the portal whose logos new portals start with; null when the reseller named none, or no valid
+     * one.
+     */
+    public function logosFrom(): ?string
+    {
+        try {
+            return HostnameNormalizer::normalize($this->value(self::LOGOS_FROM));
+        } catch (InvalidOrderException) {
+            return null;
+        }
+    }
+
+    /**
+     * Where logos are uploaded; blank for the API's own address.
+     */
+    public function logoUploadUrl(): string
+    {
+        $url = rtrim($this->value(self::LOGO_UPLOAD_URL), '/');
+
+        return self::isWebUrl($url) && preg_match('~^https://[^/?#@]+$~iD', $url) === 1 ? $url : '';
+    }
+
+    /**
      * The portal config a new portal starts with: only what the reseller set, so everything
      * else keeps Sign.net's defaults. Settings that are not a valid URL or colour are left out
      * (invalidSettings() names them) rather than failing every order.
@@ -103,7 +128,7 @@ final class Settings
         }
         foreach (self::COLOUR_SETTINGS as $setting => $key) {
             $colour = $this->value($setting);
-            if (preg_match(self::COLOUR_PATTERN, $colour) === 1) {
+            if (PortalColor::isHex($colour)) {
                 $branding[$key] = strtolower($colour);
             }
         }
@@ -112,7 +137,7 @@ final class Settings
     }
 
     /**
-     * Setting names whose value branding() ignores because it is not a URL or a colour.
+     * The settings that are ignored, because their value is not an address or a colour.
      *
      * @return list<string>
      */
@@ -127,9 +152,15 @@ final class Settings
         }
         foreach (array_keys(self::COLOUR_SETTINGS) as $setting) {
             $colour = $this->value($setting);
-            if ($colour !== '' && preg_match(self::COLOUR_PATTERN, $colour) !== 1) {
+            if ($colour !== '' && !PortalColor::isHex($colour)) {
                 $invalid[] = $setting;
             }
+        }
+        if ($this->value(self::LOGOS_FROM) !== '' && $this->logosFrom() === null) {
+            $invalid[] = self::LOGOS_FROM;
+        }
+        if ($this->value(self::LOGO_UPLOAD_URL) !== '' && $this->logoUploadUrl() === '') {
+            $invalid[] = self::LOGO_UPLOAD_URL;
         }
 
         return $invalid;

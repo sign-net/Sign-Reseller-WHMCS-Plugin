@@ -135,6 +135,14 @@ final class ServerModule
                     . 'client area. You are billed for every person past your allowance, so charge for extra seats '
                     . 'before you let them add any number.',
             ],
+            'Colours and logos' => [
+                'Type' => 'dropdown',
+                'Options' => ProductSettings::BRANDING_CHOICES,
+                'Default' => ProductSettings::BRANDING_HIDDEN,
+                'SimpleMode' => true,
+                'Description' => 'Whether customers can change their portal\'s colours and logos from WHMCS\'s client '
+                    . 'area.',
+            ],
         ];
     }
 

@@ -106,6 +106,38 @@ final class ProvisionServiceTest extends ModuleTestCase
     }
 
     #[Test]
+    public function itGivesNewPortalsTheLogosOfThePortalTheAddonNames(): void
+    {
+        WhmcsSchema::setAddonSettings(['logos_from' => 'brand.reseller.test']);
+        $this->queueSuccessfulCreate();
+        $this->transport->queueData([]);
+
+        self::assertSame('success', $this->service()->create($this->params()));
+
+        self::assertSame(
+            ['from' => 'brand.reseller.test', 'to' => 'sign.acme.test'],
+            $this->bodySentTo('POST /console/tenant/copy-logos'),
+        );
+    }
+
+    #[Test]
+    public function itCreatesThePortalAllTheSameWhenItsLogosCannotBeCopied(): void
+    {
+        WhmcsSchema::setAddonSettings(['logos_from' => 'gone.reseller.test']);
+        $this->queueSuccessfulCreate();
+        $this->transport->queueError(400, 'UNAUTHORIZED');
+
+        self::assertSame('success', $this->service()->create($this->params()));
+
+        self::assertSame(ServiceLink::PACKAGE_ASSIGNED, $this->link()->packageState);
+        self::assertStringStartsWith(
+            'Sign.net: the portal sign.acme.test (service #101) starts with Sign.net\'s own logos, because those of '
+                . 'gone.reseller.test could not be copied to it: ',
+            WhmcsFake::activityMessages()[1] ?? '',
+        );
+    }
+
+    #[Test]
     public function itHoldsAnOrderThatGoesPastTheAllowanceWithoutCreatingAnything(): void
     {
         $this->queueToken();
@@ -430,6 +462,39 @@ final class ProvisionServiceTest extends ModuleTestCase
             . 'the call gave.',
             WhmcsFake::activityMessages(),
         );
+    }
+
+    /**
+     * @return iterable<string, array{array<string, int|null>, int}>
+     */
+    public static function logosOfAnAdoptedPortal(): iterable
+    {
+        yield 'nobody uploaded any' => [['logoUploadedAt' => null, 'loginLogoUploadedAt' => null], 1];
+        yield 'its owner uploaded one' => [['logoUploadedAt' => null, 'loginLogoUploadedAt' => 1_790_000_000_000], 0];
+    }
+
+    /**
+     * @param array<string, int|null> $uploads
+     */
+    #[Test]
+    #[DataProvider('logosOfAnAdoptedPortal')]
+    public function anAdoptedPortalKeepsTheLogosItsOwnerUploaded(array $uploads, int $copies): void
+    {
+        WhmcsSchema::setAddonSettings(['logos_from' => 'brand.reseller.test']);
+        $this->queueToken();
+        $this->transport->queueData(R::quota());
+        $this->transport->queueData(R::package());
+        $this->transport->queue(new TransportException('Operation timed out', true));
+        $this->transport->queueData(R::labels([R::TENANT_ID => 'sign.acme.test']));
+        $this->transport->queueData(['branding' => $uploads + ['colorsSetAt' => null]] + R::labelCreatedAt(time()));
+        if ($copies === 1) {
+            $this->transport->queueData(['copied' => ['logo' => true, 'loginLogo' => true]]);
+        }
+        $this->transport->queueData(R::assignment('pkg-1'));
+
+        self::assertSame('success', $this->service()->create($this->params()));
+
+        self::assertCount($copies, $this->requestsTo('POST /console/tenant/copy-logos'));
     }
 
     #[Test]

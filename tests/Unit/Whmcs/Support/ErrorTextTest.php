@@ -17,6 +17,7 @@ use SignNet\ResellerApi\Exception\PrivateLabelGoneException;
 use SignNet\ResellerApi\Exception\RateLimitedException;
 use SignNet\ResellerApi\Exception\ServerException;
 use SignNet\ResellerApi\Exception\TransportException;
+use SignNet\ResellerApi\Exception\UploadRefusedException;
 use SignNet\ResellerApi\Exception\ValidationException;
 use SignNet\Whmcs\Support\ErrorText;
 
@@ -80,6 +81,11 @@ final class ErrorTextTest extends TestCase
         yield 'rate limited' => [
             new RateLimitedException('x', 30),
             'Sign.net is rate limiting these requests; try again in 30 seconds.',
+        ];
+        yield 'an upload turned away before Sign.net' => [
+            new UploadRefusedException('x', 403),
+            'The file was refused before it reached Sign.net\'s API (HTTP 403), so nothing was changed. Ask Sign.net '
+                . 'for a logo upload address and enter it in the addon\'s settings, or check the one there.',
         ];
         yield 'an invite too soon, for minutes yet' => [
             new RateLimitedException('x', 287, 429, 'too_frequent'),
@@ -251,6 +257,8 @@ final class ErrorTextTest extends TestCase
             // The people on a portal.
             'UNAUTHORIZED', 'DOMAIN_NOT_FOUND', 'INVALID_EMAIL', 'INVALID_NAME', 'SEAT_QUOTA_REACHED',
             'USER_NOT_FOUND', 'CANNOT_REMOVE_OWNER',
+            // Logos.
+            'INVALID_IMAGE',
         ];
         foreach ($codes as $code) {
             yield $code => [$code];

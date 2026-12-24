@@ -20,9 +20,19 @@ final class PortalTable
      */
     public static function render(AdminRequest $request, array $portals): string
     {
-        return $portals === [] ? '<p>No service manages a portal yet.</p>' : Html::table(
+        $support = '<p>' . AdminHtml::link(
+            $request->url(PortalsPage::PAGE, ['action' => PortalsPage::SUPPORT]),
+            'Where new owners ask for help',
+            'btn btn-default',
+        ) . '</p>';
+        if ($portals === []) {
+            return $support . '<p>No service manages a portal yet.</p>';
+        }
+        $rows = array_map(static fn (ListedPortal $portal): array => self::row($request, $portal), $portals);
+
+        return $support . Html::table(
             ['Portal', 'Client', 'Service', 'Used of its package', ''],
-            array_map(static fn (ListedPortal $portal): array => self::row($request, $portal), $portals),
+            $rows,
             'table table-striped',
         );
     }
@@ -41,7 +51,8 @@ final class PortalTable
                 '#' . $portal->link->serviceId,
             ) . ' ' . Html::escape($portal->whmcsStatus),
             self::used($portal),
-            AdminHtml::link(PortalHeader::peopleUrl($request, $portal), 'People', 'btn btn-default btn-sm'),
+            self::button($request, $portal, PortalsPage::PEOPLE, 'People')
+                . ' ' . self::button($request, $portal, PortalsPage::BRANDING, 'Colours and logos'),
         ];
     }
 
@@ -68,5 +79,10 @@ final class PortalTable
         return implode('<br>', $uses) . ($reading->isStale()
             ? sprintf('<br><small>Last read %s UTC</small>', gmdate('Y-m-d H:i', $reading->readAt))
             : '');
+    }
+
+    private static function button(AdminRequest $request, ListedPortal $portal, string $action, string $label): string
+    {
+        return AdminHtml::link(PortalHeader::url($request, $portal, $action), $label, 'btn btn-default btn-sm');
     }
 }

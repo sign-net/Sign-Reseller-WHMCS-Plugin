@@ -7,6 +7,7 @@ namespace SignNet\Tests\Unit\Whmcs\Customer;
 use PHPUnit\Framework\Attributes\Test;
 use SignNet\Tests\Support\ModuleTestCase;
 use SignNet\Tests\Support\SignNetResponses as R;
+use SignNet\Tests\Support\Upload;
 use SignNet\Tests\Support\WhmcsFake;
 use SignNet\Tests\Unit\ResellerApi\ApiFixtures;
 use WHMCS\User\Client;
@@ -17,7 +18,7 @@ use WHMCS\User\User;
  */
 final class ClientAreaPagesTest extends ModuleTestCase
 {
-    private const OFFERED = ['configoption5' => 'within_seats'];
+    private const BOTH = ['configoption5' => 'within_seats', 'configoption6' => 'shown'];
     private const URL = 'clientarea.php?action=productdetails&id=101';
 
     public static function setUpBeforeClass(): void
@@ -37,7 +38,8 @@ final class ClientAreaPagesTest extends ModuleTestCase
 
     protected function tearDown(): void
     {
-        unset($_GET['customAction']);
+        unset($_GET['customAction'], $_SERVER['REQUEST_METHOD']);
+        $_POST = $_FILES = [];
         parent::tearDown();
     }
 
@@ -48,8 +50,8 @@ final class ClientAreaPagesTest extends ModuleTestCase
 
         self::assertSame([], $this->overviewLinks([]));
         self::assertSame(
-            ['people' => self::URL . '&customAction=people'],
-            $this->overviewLinks(self::OFFERED),
+            ['people' => self::URL . '&customAction=people', 'branding' => self::URL . '&customAction=branding'],
+            $this->overviewLinks(self::BOTH),
         );
     }
 
@@ -58,7 +60,7 @@ final class ClientAreaPagesTest extends ModuleTestCase
     {
         $this->transport->queueData(self::portal(isConnected: false));
 
-        self::assertSame([], $this->overviewLinks(self::OFFERED));
+        self::assertSame(['branding'], array_keys($this->overviewLinks(self::BOTH)));
     }
 
     #[Test]
@@ -68,11 +70,29 @@ final class ClientAreaPagesTest extends ModuleTestCase
         $this->transport->queueData(['members' => [ApiFixtures::user()]]);
         $_GET['customAction'] = 'people';
 
-        $area = signnet_ClientArea($this->params(self::OFFERED));
+        $area = signnet_ClientArea($this->params(self::BOTH));
 
         self::assertSame('templates/people.tpl', $area['tabOverviewReplacementTemplate'] ?? null);
         self::assertArrayNotHasKey('tabOverviewModuleOutputTemplate', $area);
         self::assertCount(1, $area['templateVariables']['signnet']['people']);
+    }
+
+    #[Test]
+    public function aPageIsGivenTheFilesOfItsForm(): void
+    {
+        $this->transport->queueData(self::portal());
+        $this->transport->queueJson(200, ApiFixtures::branding());
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $_GET['customAction'] = 'branding';
+        $_POST = ['token' => WhmcsFake::TOKEN, 'do' => 'logos'];
+        $_FILES = ['logo' => Upload::of('hello')];
+
+        $area = signnet_ClientArea($this->params(self::BOTH));
+
+        self::assertSame(
+            ['A logo must be a PNG, JPEG, GIF or SVG image, so nothing was changed.'],
+            $area['templateVariables']['signnet']['notices'][0]['lines'] ?? null,
+        );
     }
 
     #[Test]

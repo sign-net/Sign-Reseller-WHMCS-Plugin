@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SignNet\Tests\Unit\Whmcs\Support;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use SignNet\Tests\Support\DatabaseTestCase;
 use SignNet\Tests\Support\WhmcsSchema;
@@ -60,6 +61,49 @@ final class SettingsTest extends DatabaseTestCase
 
         self::assertSame(['colorFooterBackground' => '#123'], $settings->branding());
         self::assertSame(['support_url', 'website_url', 'color_primary'], $settings->invalidSettings());
+    }
+
+    #[Test]
+    public function itReadsWhereNewPortalsTakeTheirLogosFrom(): void
+    {
+        self::assertNull(Settings::load()->logosFrom());
+        self::assertSame('', Settings::load()->logoUploadUrl());
+        self::assertSame([], Settings::load()->invalidSettings());
+
+        WhmcsSchema::setAddonSettings([
+            'logos_from' => 'https://Sign.Reseller.test/',
+            'logo_upload_url' => 'https://files.sign.test',
+        ]);
+        self::assertSame('sign.reseller.test', Settings::load()->logosFrom());
+        self::assertSame('https://files.sign.test', Settings::load()->logoUploadUrl());
+
+        WhmcsSchema::setAddonSettings(['logos_from' => 'our own', 'logo_upload_url' => 'http://files.sign.test']);
+        self::assertNull(Settings::load()->logosFrom());
+        self::assertSame('', Settings::load()->logoUploadUrl());
+        self::assertSame(['logos_from', 'logo_upload_url'], Settings::load()->invalidSettings());
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function uploadAddresses(): iterable
+    {
+        yield 'with a slash at the end' => ['https://files.sign.test/', 'https://files.sign.test'];
+        yield 'with a port' => ['https://files.sign.test:8443', 'https://files.sign.test:8443'];
+        yield 'with a path' => ['https://files.sign.test/console/tenant/upload-logos', ''];
+        yield 'with a query' => ['https://files.sign.test/?a=1', ''];
+        yield 'with a fragment' => ['https://files.sign.test/#top', ''];
+        yield 'with a user name' => ['https://user@files.sign.test', ''];
+    }
+
+    #[Test]
+    #[DataProvider('uploadAddresses')]
+    public function logosAreUploadedToAHostAndNothingLonger(string $typed, string $used): void
+    {
+        WhmcsSchema::setAddonSettings(['logo_upload_url' => $typed]);
+
+        self::assertSame($used, Settings::load()->logoUploadUrl());
+        self::assertSame($used === '' ? ['logo_upload_url'] : [], Settings::load()->invalidSettings());
     }
 
     #[Test]

@@ -38,12 +38,19 @@ final class AccessTokenTest extends TestCase
     {
         $token = new AccessToken('jwt', [Scope::READ], self::NOW + 3600);
 
-        $learnt = $token->withConsole('reseller.sign.test', 'sign.test');
+        $learnt = $token->withConsole('reseller.sign.test', 'sign.test', 'https://files.sign.test');
 
-        self::assertSame([null, null], [$token->slug, $token->baseHost]);
+        self::assertSame([null, null, null], [$token->slug, $token->baseHost, $token->uploadUrl]);
         self::assertSame(
-            ['jwt', [Scope::READ], self::NOW + 3600, 'reseller.sign.test', 'sign.test'],
-            [$learnt->token, $learnt->scopes, $learnt->expiresAt, $learnt->slug, $learnt->baseHost],
+            ['jwt', [Scope::READ], self::NOW + 3600, 'reseller.sign.test', 'sign.test', 'https://files.sign.test'],
+            [
+                $learnt->token,
+                $learnt->scopes,
+                $learnt->expiresAt,
+                $learnt->slug,
+                $learnt->baseHost,
+                $learnt->uploadUrl,
+            ],
         );
     }
 

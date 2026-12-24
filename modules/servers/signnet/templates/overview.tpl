@@ -54,6 +54,7 @@
         <h4>Manage your portal here</h4>
         <p>
             {if !empty($signnet.pages.people)}<a class="btn btn-default" href="{$signnet.pages.people|escape}">People</a>{/if}
+            {if !empty($signnet.pages.branding)}<a class="btn btn-default" href="{$signnet.pages.branding|escape}">Colours and logos</a>{/if}
         </p>
     {/if}
 

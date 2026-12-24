@@ -17,6 +17,7 @@ final class PrivateLabel
      * @param string|null $suspendedBy TenantStatus::SUSPENDED_BY_PLATFORM or SUSPENDED_BY_RESELLER.
      * @param PortalOwner|null $owner Null when the tenant has no owner account.
      * @param Assignment|null $package Null when no package is assigned.
+     * @param LogoUploads|null $logos Null when Sign.net's answer does not say.
      */
     public function __construct(
         public readonly string $tenantId,
@@ -31,6 +32,7 @@ final class PrivateLabel
         public readonly int $memberCount,
         public readonly ?Assignment $package,
         public readonly DomainSetup $domainSetup,
+        public readonly ?LogoUploads $logos,
     ) {
     }
 
@@ -56,6 +58,7 @@ final class PrivateLabel
             $payload->int('memberCount'),
             $payload->decodeOrNull('assignment', [Assignment::class, 'fromArray']),
             $payload->decode('domainSetup', [DomainSetup::class, 'fromArray']),
+            $payload->decodeOrNull('branding', [LogoUploads::class, 'fromArray']),
         );
     }
 

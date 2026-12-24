@@ -45,6 +45,7 @@ final class DbTokenStore implements TokenStore
             (int) $row['expires_at'],
             is_string($row['slug'] ?? null) ? $row['slug'] : null,
             is_string($row['base_host'] ?? null) ? $row['base_host'] : null,
+            is_string($row['upload_url'] ?? null) ? $row['upload_url'] : null,
         );
     }
 
@@ -56,6 +57,7 @@ final class DbTokenStore implements TokenStore
             'expires_at' => $token->expiresAt,
             'slug' => $token->slug,
             'base_host' => $token->baseHost,
+            'upload_url' => $token->uploadUrl,
             'blocked_until' => null,
             'block_reason' => null,
         ]);
@@ -69,6 +71,7 @@ final class DbTokenStore implements TokenStore
             'expires_at' => null,
             'slug' => null,
             'base_host' => null,
+            'upload_url' => null,
         ]);
     }
 

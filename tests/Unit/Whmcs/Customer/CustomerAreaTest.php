@@ -6,10 +6,14 @@ namespace SignNet\Tests\Unit\Whmcs\Customer;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use SignNet\ResellerApi\Exception\TransportException;
+use SignNet\ResellerApi\Http\Request;
 use SignNet\ResellerApi\Model\PrivateLabel;
 use SignNet\Tests\Support\ModuleTestCase;
 use SignNet\Tests\Support\SignNetResponses as R;
+use SignNet\Tests\Support\Upload;
 use SignNet\Tests\Support\WhmcsFake;
+use SignNet\Tests\Support\WhmcsSchema;
 use SignNet\Tests\Unit\ResellerApi\ApiFixtures;
 use SignNet\Whmcs\Customer\CustomerArea;
 use SignNet\Whmcs\Customer\CustomerRequest;
@@ -19,7 +23,7 @@ use WHMCS\User\Client;
 use WHMCS\User\User;
 
 /**
- * The People page of service 101, whose package gives 20 seats.
+ * The People page, and that of the colours and logos, of service 101, whose package gives 20 seats.
  */
 final class CustomerAreaTest extends ModuleTestCase
 {
@@ -34,6 +38,7 @@ final class CustomerAreaTest extends ModuleTestCase
     ];
 
     private string $peopleSetting = ProductSettings::PEOPLE_WITHIN_SEATS;
+    private string $brandingSetting = ProductSettings::BRANDING_HIDDEN;
 
     protected function setUp(): void
     {
@@ -55,7 +60,10 @@ final class CustomerAreaTest extends ModuleTestCase
     #[Test]
     public function itAddsNobodyBeforeThePortalsAddressWorks(): void
     {
-        self::assertSame([], $this->area(isLive: false)->offered());
+        $this->brandingSetting = ProductSettings::BRANDING_SHOWN;
+
+        self::assertSame(['people', 'branding'], $this->area()->offered());
+        self::assertSame(['branding'], $this->area(isLive: false)->offered());
     }
 
     #[Test]
@@ -288,6 +296,140 @@ final class CustomerAreaTest extends ModuleTestCase
         );
     }
 
+    #[Test]
+    public function itShowsAndChangesHowThePortalLooks(): void
+    {
+        $this->brandingSetting = ProductSettings::BRANDING_SHOWN;
+        $this->queueAccessToken();
+        $this->transport->queueData([]);
+        $this->transport->queueJson(200, ApiFixtures::branding(['primary' => '#123456']));
+
+        $page = $this->area(isLive: false)->page(new CustomerRequest('POST', ['customAction' => 'branding'], [
+            'token' => WhmcsFake::TOKEN,
+            'do' => 'colors',
+            'colors' => ['colorPrimary' => '#123456'],
+            'shown' => ['colorPrimary' => '#1976d2'],
+        ]));
+
+        self::assertNotNull($page);
+        self::assertSame('templates/branding.tpl', $page['tabOverviewReplacementTemplate']);
+        $view = $page['templateVariables']['signnet'];
+        self::assertSame('success', $view['notices'][0]['level'] ?? null);
+        self::assertSame([
+            'name' => 'colorPrimary',
+            'label' => 'Primary',
+            'hint' => 'Buttons and key highlights',
+            'value' => '#123456',
+            'isRequired' => true,
+        ], $view['branding']['colors'][0]);
+        self::assertSame('', $view['branding']['colors'][5]['value'], 'The footer has no colour of its own.');
+        self::assertFalse($view['branding']['colors'][5]['isRequired']);
+        self::assertSame('#1976d2', $view['branding']['topBar'], 'What the portal draws its header logo on.');
+        self::assertStringStartsWith('https://', $view['branding']['logoUrl']);
+        self::assertSame(1, preg_match('/\?v=\d+$/D', $view['branding']['logoUrl']));
+    }
+
+    #[Test]
+    public function afterALostAnswerItShowsTheColoursThePortalHas(): void
+    {
+        $this->brandingSetting = ProductSettings::BRANDING_SHOWN;
+        $this->queueAccessToken();
+        $this->transport->queue(new TransportException('Operation timed out', true, timedOut: true));
+        $this->transport->queueJson(200, ApiFixtures::branding(['primary' => '#123456']));
+
+        $page = $this->area()->page(new CustomerRequest('POST', ['customAction' => 'branding'], [
+            'token' => WhmcsFake::TOKEN,
+            'do' => 'colors',
+            'colors' => ['colorPrimary' => '#123456'],
+            'shown' => ['colorPrimary' => '#1976d2'],
+        ]));
+
+        $view = $page['templateVariables']['signnet'] ?? [];
+        self::assertSame(
+            ['We could not finish that right now. Check what is shown below before you try again.'],
+            $view['notices'][0]['lines'] ?? null,
+        );
+        self::assertSame('#123456', $view['branding']['colors'][0]['value'] ?? null);
+    }
+
+    #[Test]
+    public function itSaysWhenTheColoursAndLogosCannotBeLoaded(): void
+    {
+        $this->brandingSetting = ProductSettings::BRANDING_SHOWN;
+        $this->queueAccessToken();
+        $this->transport->queueError(400, 'INVALID_IMAGE');
+        $this->transport->queueError(404, 'NOT_FOUND');
+
+        $page = $this->area()->page(new CustomerRequest(
+            'POST',
+            ['customAction' => 'branding'],
+            ['token' => WhmcsFake::TOKEN, 'do' => 'logos'],
+            ['logo' => Upload::of('<svg></svg>')],
+        ));
+
+        self::assertNotNull($page);
+        $view = $page['templateVariables']['signnet'];
+        self::assertNull($view['branding']);
+        self::assertSame([
+            [
+                'level' => 'danger',
+                'lines' => ['That image could not be read, or it is larger than 4096 × 4096 pixels, so nothing was '
+                    . 'changed. Choose another.'],
+            ],
+            [
+                'level' => 'danger',
+                'lines' => ['We could not load your portal\'s colours and logos right now. Please try again later.'],
+            ],
+        ], $view['notices']);
+        self::assertStringStartsWith(
+            'Sign.net: the client area\'s Colours and logos page could not show the portal of service #101: ',
+            WhmcsFake::activityMessages()[0],
+        );
+    }
+
+    #[Test]
+    public function itUploadsLogosToTheAddressTheAddonNames(): void
+    {
+        WhmcsSchema::setAddonSettings(['logo_upload_url' => 'https://files.sign.test']);
+        $this->brandingSetting = ProductSettings::BRANDING_SHOWN;
+        $this->queueAccessToken();
+        $this->transport->queueData([]);
+        $this->transport->queueJson(200, ApiFixtures::branding());
+
+        $this->area()->page(new CustomerRequest(
+            'POST',
+            ['customAction' => 'branding'],
+            ['token' => WhmcsFake::TOKEN, 'do' => 'logos'],
+            ['logo' => Upload::of('<svg></svg>')],
+        ));
+
+        self::assertSame(
+            [
+                'https://api.sign.test/api/v1/auth/token',
+                'https://files.sign.test/console/tenant/upload-logos',
+                'https://api.sign.test/tenant/sign.acme.test/config.json',
+            ],
+            array_map(static fn (Request $request): string => $request->url, $this->transport->requests()),
+        );
+        self::assertSame(
+            [30, 10],
+            [$this->transport->requests()[1]->timeoutSeconds, $this->transport->requests()[2]->timeoutSeconds],
+            'Only the change is given long.',
+        );
+    }
+
+    #[Test]
+    public function itSaysWhenPhpDroppedAFormThatWasTooLarge(): void
+    {
+        $this->queueToken();
+        $this->transport->queueData(['members' => [ApiFixtures::user()]]);
+
+        self::assertSame(
+            ['That was too large to receive, so nothing was changed. A logo can be at most 1 MB.'],
+            $this->submit([])['notices'][0]['lines'],
+        );
+    }
+
     /**
      * @param array<mixed> $form
      *
@@ -304,7 +446,7 @@ final class CustomerAreaTest extends ModuleTestCase
     private function area(bool $isLive = true, int $serviceId = self::SERVICE_ID): CustomerArea
     {
         return new CustomerArea(
-            $this->params(['configoption5' => $this->peopleSetting]),
+            $this->params(['configoption5' => $this->peopleSetting, 'configoption6' => $this->brandingSetting]),
             new ServiceLink($serviceId, $this->serverId, R::TENANT_ID, R::HOST, 'Acme Sign'),
             PrivateLabel::fromArray(R::label()),
             $isLive,

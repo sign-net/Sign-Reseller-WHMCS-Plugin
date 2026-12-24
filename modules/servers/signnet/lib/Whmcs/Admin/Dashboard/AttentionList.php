@@ -77,13 +77,15 @@ final class AttentionList
 
     private static function invalidSetting(string $setting): AttentionItem
     {
-        $expected = array_key_exists($setting, Settings::URL_SETTINGS)
-            ? 'a web address (https://…)'
-            : 'a colour (#rrggbb)';
+        $expected = match (true) {
+            $setting === Settings::LOGOS_FROM => 'the address of a portal, such as sign.example.com',
+            array_key_exists($setting, Settings::COLOUR_SETTINGS) => 'a colour (#rrggbb)',
+            default => 'a web address (https://…)',
+        };
 
         return new AttentionItem(sprintf('Addon setting "%s" is not valid', AddonConfig::label($setting)), [
             sprintf(
-                'It must be %s. New portals ignore it until it is fixed under System Settings > Addon Modules.',
+                'It must be %s. It is ignored until it is fixed under System Settings > Addon Modules.',
                 $expected,
             ),
         ]);

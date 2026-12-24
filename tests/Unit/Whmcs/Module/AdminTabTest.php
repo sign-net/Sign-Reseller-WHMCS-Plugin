@@ -113,6 +113,34 @@ final class AdminTabTest extends TestCase
     }
 
     /**
+     * @param array<string, int|null>|null $uploads
+     */
+    #[Test]
+    #[DataProvider('logoUploads')]
+    public function itSaysWhereAPortalMayStillShowSignNetsLogo(?array $uploads, ?string $places): void
+    {
+        $link = new ServiceLink(7, 1, 'tenant-1', hostname: 'sign.acme.test', state: ServiceLink::STATE_ACTIVE);
+        $label = PrivateLabel::fromArray(['branding' => $uploads] + ApiFixtures::privateLabel());
+
+        $fields = AdminTab::fields($link, $label, null, false, null, 'Active', 'ada@acme.test');
+
+        self::assertSame($places === null ? null : '<span class="label label-warning">Not uploaded</span> '
+            . 'Sign.net has no record of a logo uploaded for the portal&#039;s ' . $places
+            . ', so it may show Sign.net&#039;s own there.', $fields['Logos'] ?? null);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, int|null>|null, string|null}>
+     */
+    public static function logoUploads(): iterable
+    {
+        yield 'both uploaded' => [['logoUploadedAt' => 1, 'loginLogoUploadedAt' => 1], null];
+        yield 'neither' => [['logoUploadedAt' => null, 'loginLogoUploadedAt' => null], 'header or sign-in page'];
+        yield 'only the header\'s' => [['logoUploadedAt' => 1, 'loginLogoUploadedAt' => null], 'sign-in page'];
+        yield 'not said' => [null, null];
+    }
+
+    /**
      * The Domain field of a portal whose domain setup Sign.net reports as $setup, while its link holds $stored.
      *
      * @param array<string, mixed> $setup

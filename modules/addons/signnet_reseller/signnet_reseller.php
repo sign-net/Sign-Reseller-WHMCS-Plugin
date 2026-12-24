@@ -88,5 +88,6 @@ function signnet_reseller_output(array $vars): void
         $_GET,
         $_POST,
         is_string($_SERVER['REQUEST_METHOD'] ?? null) ? $_SERVER['REQUEST_METHOD'] : 'GET',
+        $_FILES,
     );
 }

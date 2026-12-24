@@ -27,11 +27,15 @@ final class ClientFactory
 
     /**
      * @param array<string, mixed> $params WHMCS module parameters.
+     * @param string $uploadUrl Where files are uploaded; blank for the server's own address.
      *
      * @throws \InvalidArgumentException When the server record holds no usable URL or key.
      */
-    public static function fromParams(array $params, Patience $patience = Patience::Command): ResellerClient
-    {
+    public static function fromParams(
+        array $params,
+        Patience $patience = Patience::Command,
+        string $uploadUrl = '',
+    ): ResellerClient {
         return self::create(
             self::baseUrl(
                 (string) ($params['serverhostname'] ?? ''),
@@ -40,14 +44,20 @@ final class ClientFactory
             ),
             (string) ($params['serverpassword'] ?? ''),
             $patience,
+            $uploadUrl,
         );
     }
 
     /**
+     * @param string $uploadUrl Where files are uploaded; blank for the server's own address.
+     *
      * @throws \InvalidArgumentException When there is no such Sign.net server or it is unusable.
      */
-    public static function fromServerId(int $serverId, Patience $patience = Patience::Command): ResellerClient
-    {
+    public static function fromServerId(
+        int $serverId,
+        Patience $patience = Patience::Command,
+        string $uploadUrl = '',
+    ): ResellerClient {
         $server = Rows::first(Capsule::table('tblservers')->where('id', $serverId)->where('type', Version::MODULE));
         if ($server === null) {
             throw new \InvalidArgumentException(sprintf('There is no Sign.net server #%d.', $serverId));
@@ -57,6 +67,7 @@ final class ClientFactory
             self::baseUrl((string) $server['hostname'], self::isOn($server['secure']), (string) $server['port']),
             decrypt((string) $server['password']),
             $patience,
+            $uploadUrl,
         );
     }
 
@@ -79,8 +90,12 @@ final class ClientFactory
         return self::$testSleeper ?? new SystemSleeper();
     }
 
-    private static function create(string $baseUrl, string $apiKey, Patience $patience): ResellerClient
-    {
+    private static function create(
+        string $baseUrl,
+        string $apiKey,
+        Patience $patience,
+        string $uploadUrl,
+    ): ResellerClient {
         if (trim($apiKey) === '') {
             throw new \InvalidArgumentException(
                 'The Sign.net server has no API key: enter the snk_ key in its Password field.',
@@ -95,6 +110,7 @@ final class ClientFactory
                 $patience->connectTimeout(),
                 $patience->timeout(),
                 retriesTimeouts: $patience->retriesTimeouts(),
+                uploadBaseUrl: $uploadUrl,
             );
         } catch (\InvalidArgumentException $refused) {
             // Over plain http the address is refused; the server record says nothing of a URL's scheme.

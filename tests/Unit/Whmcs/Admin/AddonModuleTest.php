@@ -46,6 +46,8 @@ final class AddonModuleTest extends DatabaseTestCase
                 Settings::DEFAULT_SERVER,
                 ...array_keys(Settings::URL_SETTINGS),
                 ...array_keys(Settings::COLOUR_SETTINGS),
+                Settings::LOGOS_FROM,
+                Settings::LOGO_UPLOAD_URL,
                 Settings::LOW_ALLOWANCE_PERCENT,
             ],
             array_keys($config['fields']),

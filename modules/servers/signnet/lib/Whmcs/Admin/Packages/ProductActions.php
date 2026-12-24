@@ -98,6 +98,7 @@ final class ProductActions
                 'configoption3' => $request->post('termination'),
                 'configoption4' => $request->post('usage'),
                 'configoption5' => $request->post('people'),
+                'configoption6' => $request->post('branding'),
             ]),
             EmailTemplateInstaller::install(),
         );

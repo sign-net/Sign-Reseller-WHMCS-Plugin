@@ -7,8 +7,8 @@ namespace SignNet\Whmcs\Customer;
 use SignNet\Whmcs\Support\Submitted;
 
 /**
- * A request for a service's page in the client area: which of the plugin's own pages it asks for, and the form it
- * submits.
+ * A request for a service's page in the client area: which of the plugin's own pages it asks for, and the form and
+ * files it submits.
  */
 final class CustomerRequest
 {
@@ -18,11 +18,13 @@ final class CustomerRequest
     /**
      * @param array<mixed> $query The query string ($_GET).
      * @param array<mixed> $form The submitted form ($_POST).
+     * @param array<mixed> $files What PHP says of the uploaded files ($_FILES).
      */
     public function __construct(
         private readonly string $method,
         private readonly array $query,
         public readonly array $form,
+        public readonly array $files = [],
     ) {
     }
 
@@ -30,7 +32,7 @@ final class CustomerRequest
     {
         $method = $_SERVER['REQUEST_METHOD'] ?? '';
 
-        return new self(is_string($method) ? $method : '', $_GET, $_POST);
+        return new self(is_string($method) ? $method : '', $_GET, $_POST, $_FILES);
     }
 
     public static function url(int $serviceId, string $page = ''): string
@@ -48,6 +50,14 @@ final class CustomerRequest
     public function isPost(): bool
     {
         return strtoupper($this->method) === 'POST';
+    }
+
+    /**
+     * PHP drops all of a request larger than it is set to take (post_max_size).
+     */
+    public function wasTooLarge(): bool
+    {
+        return $this->isPost() && $this->form === [] && $this->files === [];
     }
 
     /**

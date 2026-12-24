@@ -8,7 +8,9 @@ use SignNet\ResellerApi\Auth\AccessToken;
 use SignNet\ResellerApi\Auth\TokenProvider;
 use SignNet\ResellerApi\Exception\ApiException;
 use SignNet\ResellerApi\Exception\AuthenticationException;
+use SignNet\ResellerApi\Exception\ServerException;
 use SignNet\ResellerApi\Exception\TransportException;
+use SignNet\ResellerApi\Exception\UploadRefusedException;
 use SignNet\ResellerApi\Http\Request;
 use SignNet\ResellerApi\Support\Clock;
 use SignNet\ResellerApi\Support\RateLimitInfo;
@@ -47,7 +49,41 @@ final class AuthorizedSender
         int $timeoutSeconds,
         bool $isReadOnly = false,
     ): Exchange {
-        $request = $this->requests->create($method, $path, $payload, $timeoutSeconds, $isReadOnly);
+        return $this->sendAuthorized(
+            $this->requests->create($method, $path, $payload, $timeoutSeconds, $isReadOnly),
+        );
+    }
+
+    /**
+     * @throws ApiException
+     */
+    public function upload(string $url, MultipartForm $form, int $timeoutSeconds): Exchange
+    {
+        try {
+            return $this->sendAuthorized($this->requests->upload($url, $form, $timeoutSeconds));
+        } catch (ServerException $exception) {
+            $status = (int) $exception->httpStatus;
+            if ($exception->errorCode !== null || $status < 300 || $status >= 500) {
+                throw $exception;
+            }
+            throw new UploadRefusedException(
+                $exception->getMessage(),
+                $status,
+                null,
+                $exception->requestId,
+                $exception->rateLimit,
+                $exception,
+            );
+        }
+    }
+
+    public function lastRateLimit(): ?RateLimitInfo
+    {
+        return $this->lastRateLimit;
+    }
+
+    private function sendAuthorized(Request $request): Exchange
+    {
         $token = BeforeSending::run('get an access token', fn (): AccessToken => $this->tokens->token());
         try {
             return $this->sendWith($request, $token);
@@ -62,11 +98,6 @@ final class AuthorizedSender
         );
 
         return $this->sendWith($request, $replacement);
-    }
-
-    public function lastRateLimit(): ?RateLimitInfo
-    {
-        return $this->lastRateLimit;
     }
 
     private function sendWith(Request $request, AccessToken $token): Exchange

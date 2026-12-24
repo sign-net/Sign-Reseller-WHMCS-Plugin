@@ -69,7 +69,7 @@ final class AdminTab
             ),
             'Portal users' => Html::escape($label->memberCount),
             'Domain' => self::domain($link, $label),
-        ] + self::attention($link, $label, $whmcsStatus);
+        ] + self::logos($label) + self::attention($link, $label, $whmcsStatus);
     }
 
     private static function notLinked(?ServiceLink $link): string
@@ -159,6 +159,28 @@ final class AdminTab
         }
 
         return implode('<br>', $parts);
+    }
+
+    /**
+     * @return array<string, string> Empty when a logo was uploaded for both places a portal shows one.
+     */
+    private static function logos(PrivateLabel $label): array
+    {
+        if ($label->logos === null) {
+            return [];
+        }
+        $places = array_keys(
+            ['header' => $label->logos->headerAt, 'sign-in page' => $label->logos->signInAt],
+            null,
+            true,
+        );
+
+        return $places === [] ? [] : [
+            'Logos' => '<span class="label label-warning">Not uploaded</span> ' . Html::escape(sprintf(
+                'Sign.net has no record of a logo uploaded for the portal\'s %s, so it may show Sign.net\'s own there.',
+                implode(' or ', $places),
+            )),
+        ];
     }
 
     private static function domain(ServiceLink $link, PrivateLabel $label): string

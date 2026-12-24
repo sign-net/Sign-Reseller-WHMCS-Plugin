@@ -38,6 +38,7 @@ final class SchemaTest extends DatabaseTestCase
 
         self::assertTrue(Capsule::schema()->hasColumn(Schema::TOKENS, 'slug'));
         self::assertTrue(Capsule::schema()->hasColumn(Schema::TOKENS, 'base_host'));
+        self::assertTrue(Capsule::schema()->hasColumn(Schema::TOKENS, 'upload_url'));
         $token = (new DbTokenStore())->get(self::FINGERPRINT);
         self::assertSame(['tok-secret', null], [$token?->token, $token?->slug]);
         (new DbTokenStore())->put(

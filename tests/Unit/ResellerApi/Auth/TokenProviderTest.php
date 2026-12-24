@@ -362,23 +362,25 @@ final class TokenProviderTest extends ApiTestCase
     {
         $this->storeUsableToken(slug: null);
 
-        $this->provider()->rememberConsole('reseller.sign.test', 'sign.test');
+        $this->provider()->rememberConsole('reseller.sign.test', 'sign.test', 'https://files.sign.test');
 
         $stored = $this->store->get($this->fingerprint());
         self::assertSame(
-            [self::STORED_TOKEN, 'reseller.sign.test', 'sign.test'],
-            [$stored?->token, $stored?->slug, $stored?->baseHost],
+            [self::STORED_TOKEN, 'reseller.sign.test', 'sign.test', 'https://files.sign.test'],
+            [$stored?->token, $stored?->slug, $stored?->baseHost, $stored?->uploadUrl],
         );
     }
 
     #[Test]
-    public function itRemembersTheBaseHostOfASlugItKnewAlready(): void
+    public function itRemembersWhatElseItLearntWithASlugItKnewAlready(): void
     {
         $this->storeUsableToken(slug: 'reseller.sign.test');
 
-        $this->provider()->rememberConsole('reseller.sign.test', 'sign.test');
+        $this->provider()->rememberConsole('reseller.sign.test', 'sign.test', null);
+        $this->provider()->rememberConsole('reseller.sign.test', 'sign.test', 'https://files.sign.test');
 
-        self::assertSame('sign.test', $this->store->get($this->fingerprint())?->baseHost);
+        $stored = $this->store->get($this->fingerprint());
+        self::assertSame(['sign.test', 'https://files.sign.test'], [$stored?->baseHost, $stored?->uploadUrl]);
     }
 
     #[Test]
@@ -386,7 +388,7 @@ final class TokenProviderTest extends ApiTestCase
     {
         $this->store->put($this->fingerprint(), new AccessToken(self::STORED_TOKEN, [], $this->clock->now() + 60));
 
-        $this->provider()->rememberConsole('reseller.sign.test', 'sign.test');
+        $this->provider()->rememberConsole('reseller.sign.test', 'sign.test', null);
 
         self::assertNull($this->store->get($this->fingerprint())?->slug);
         self::assertSame([], $this->transport->requests());
