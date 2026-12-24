@@ -237,6 +237,8 @@ Create another package with code `QA1-START`.
 3. Click “Edit” again, set Included Seats to `10000001`, and click “Save changes”. Then click “Cancel”.
 
 - [ ] The edit form says “Code QA1-START, priced in <currency>, billed monthly. These cannot change.”
+- [ ] It also says “No portal holds this package now. New quantities only reach portals given the package
+  afterwards: a portal that already holds it keeps the ones it was given, from cycle to cycle.”
 - [ ] Step 1 says “Package QA1-START was saved.”
 - [ ] Step 2 says “Nothing was changed.”
 - [ ] Step 3 says “Included seats can be at most 10,000,000.”, and QA1-START still includes 5 seats.
@@ -709,6 +711,16 @@ Click “Apply plan”.
 - [ ] Step 2 answers “The package QA1-START is archived in Sign.net.”
 - [ ] The activity log has no new “Sign.net: Package QA1-PRO is swapped…” line.
 - [ ] After step 3, “Package” still reads “QA Pro (QA1-PRO)”, with “Add-ons: QA1-SEATS × 1”.
+
+**E7 · high · An edited package leaves the portals that hold it as they are**
+
+1. On the addon's Packages page, click “Edit” on QA1-PRO, set Included Documents to 600, and click “Save
+   changes”.
+2. On the p01 service, click “Apply plan”, then “Refresh from Sign.net”.
+3. Click “Edit” on QA1-PRO again, set Documents back to 500, and click “Save changes”.
+
+- [ ] In step 1, the edit form says “1 portal(s) hold this package now.”
+- [ ] After step 2, “Package” still shows “Documents 500” under “Allocated:”.
 
 ### F. Existing portals
 

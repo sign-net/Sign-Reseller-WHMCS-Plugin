@@ -92,22 +92,30 @@ final class PackagesPage implements Page
             $packageId,
             PackageFormValues::fromPackage($package),
             PlanCycle::read($this->server),
+            $package->assignedCount,
         );
     }
 
     private function update(AdminRequest $request, string $packageId): string
     {
         $values = PackageFormValues::fromRequest($request);
+        $current = null;
         try {
             $client = $this->server->client();
-            $update = $values->toUpdate($client->getPackage($packageId));
+            $current = $client->getPackage($packageId);
+            $update = $values->toUpdate($current);
             if ($update->toArray() === []) {
                 return $this->listing($request, AdminHtml::alert('info', 'Nothing was changed.'));
             }
             $client->updatePackage($packageId, $update);
         } catch (\Exception $error) {
-            return AdminHtml::alert('danger', ErrorText::describe($error))
-                . PackageFormView::edit($request, $packageId, $values, PlanCycle::unknown());
+            return AdminHtml::alert('danger', ErrorText::describe($error)) . PackageFormView::edit(
+                $request,
+                $packageId,
+                $values,
+                PlanCycle::unknown(),
+                $current?->assignedCount,
+            );
         }
 
         return $this->listing($request, AdminHtml::alert('success', sprintf('Package %s was saved.', $values->code)));

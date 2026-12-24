@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SignNet\Tests\Unit\Whmcs\Admin;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use SignNet\Tests\Support\SignNetResponses as R;
 use SignNet\Tests\Support\WhmcsCatalogueSchema;
@@ -57,6 +58,10 @@ final class PackagesPageTest extends AdminPageTestCase
         );
         self::assertStringContainsString(
             'The overage bundles are a note for yourself: neither Sign.net nor WHMCS charges your customers for them.',
+            $html,
+        );
+        self::assertStringContainsString(
+            'Quantities can be changed later. New quantities only reach portals given the package afterwards',
             $html,
         );
         self::assertSame([...self::FIRST_CALLS, R::QUOTA_CALL], $this->calls());
@@ -257,7 +262,53 @@ final class PackagesPageTest extends AdminPageTestCase
         self::assertStringContainsString('<input type="hidden" name="code" value="STARTER">', $html);
         self::assertStringContainsString('name="items[seats][bundle_price]" value="9.00"', $html);
         self::assertStringContainsString('For small teams</textarea>', $html);
-        self::assertStringContainsString('a change only reaches portals given the package afterwards', $html);
+        self::assertStringContainsString(
+            'WHMCS products made from the package start with it, and keep their own price when it changes here.',
+            $html,
+        );
+    }
+
+    #[Test]
+    #[DataProvider('holders')]
+    public function itSaysHowManyPortalsAnEditDoesNotReach(int $assignedCount, string $holders): void
+    {
+        $this->queueToken();
+        $this->transport->queueData(['assignedCount' => $assignedCount] + ApiFixtures::package());
+
+        $html = $this->get(['page' => 'packages', 'action' => 'edit', 'id' => 'pkg-1']);
+
+        self::assertStringContainsString(
+            '<div class="alert alert-info">' . $holders . ' New quantities only reach portals given the package '
+            . 'afterwards: a portal that already holds it keeps the ones it was given, from cycle to cycle.</div>',
+            $html,
+        );
+    }
+
+    /**
+     * @return iterable<string, array{int, string}>
+     */
+    public static function holders(): iterable
+    {
+        yield 'some' => [4, '4 portal(s) hold this package now.'];
+        yield 'none' => [0, 'No portal holds this package now.'];
+    }
+
+    #[Test]
+    public function itKeepsSayingSoWhenAnEditIsRefused(): void
+    {
+        $this->queueToken();
+        $this->transport->queueData(ApiFixtures::package());
+
+        $html = $this->post(['page' => 'packages', 'action' => 'edit', 'id' => 'pkg-1'], [
+            'code' => 'STARTER',
+            'name' => 'Starter',
+            'base_price' => '19.00',
+            'items' => ['seats' => ['included' => 'ten']],
+        ]);
+
+        self::assertStringContainsString('Included seats must be a whole number, 0 or more.', $html);
+        self::assertStringContainsString('<div class="alert alert-info">4 portal(s) hold this package now.', $html);
+        self::assertSame([...self::FIRST_CALLS, R::packageCall()], $this->calls());
     }
 
     #[Test]

@@ -80,7 +80,9 @@ Open **Addons → Sign.net Reseller → Packages**.
    - **Overage bundles** are a note for yourself. Neither Sign.net nor WHMCS charges your customers
      for them.
 
-   Changing a package's quantities later only affects portals that get it afterwards.
+   Changing a package's quantities later only affects portals that get it afterwards. Those that hold
+   it already keep what they were given, from cycle to cycle; the package's edit page says how many
+   there are. To change what they hold, move their services to a product that sells another package.
 2. On the package's row, click **WHMCS product**, choose a product group, then **Create product**.
    The addon creates a product that:
    - uses the Sign.net Private Label module with this package;
