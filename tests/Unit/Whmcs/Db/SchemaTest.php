@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace SignNet\Tests\Unit\Whmcs\Db;
 
+use Illuminate\Database\QueryException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use SignNet\ResellerApi\Auth\AccessToken;
 use SignNet\Tests\Support\DatabaseTestCase;
@@ -112,5 +114,57 @@ final class SchemaTest extends DatabaseTestCase
         self::assertNull($links->find(303)?->registeredOn);
         $links->save($links->forService(303) ?? self::fail('The link is its service\'s.'));
         self::assertSame('2026-01-15', $links->find(303)?->registeredOn);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function whatAnotherRequestCreatesFirst(): iterable
+    {
+        yield 'the service table' => ['create table "' . Schema::SERVICES . '"'];
+        yield 'the token table' => ['create table "' . Schema::TOKENS . '"'];
+        yield 'the cache table' => ['create table "' . Schema::CACHE . '"'];
+        yield 'a column of the service table' => ['alter table "' . Schema::SERVICES . '" add column "registered_on"'];
+    }
+
+    /**
+     * @param string $statement How the statement begins that another request runs just before this one does.
+     */
+    #[Test]
+    #[DataProvider('whatAnotherRequestCreatesFirst')]
+    public function twoRequestsMayFindTheSamePartMissing(string $statement): void
+    {
+        VersionOneTables::createServiceTable();
+        if (str_starts_with($statement, 'create')) {
+            array_map(Capsule::schema()->drop(...), [Schema::SERVICES, Schema::TOKENS, Schema::CACHE]);
+        }
+        $wasFirst = false;
+        Capsule::connection()->beforeExecuting(static function (string $query) use ($statement, &$wasFirst): void {
+            if (!$wasFirst && str_starts_with($query, $statement)) {
+                $wasFirst = true;
+                Schema::install();
+            }
+        });
+
+        Schema::install();
+
+        self::assertTrue($wasFirst);
+        self::assertTrue(Capsule::schema()->hasColumn(Schema::SERVICES, 'registered_on'));
+        self::assertTrue(Capsule::schema()->hasTable(Schema::TOKENS) && Capsule::schema()->hasTable(Schema::CACHE));
+    }
+
+    #[Test]
+    public function aTableThatCannotBeCreatedIsReported(): void
+    {
+        Capsule::schema()->drop(Schema::CACHE);
+        Capsule::connection()->beforeExecuting(static function (string $query): void {
+            if (str_starts_with($query, 'create table')) {
+                throw new QueryException('default', $query, [], new \PDOException('CREATE command denied'));
+            }
+        });
+
+        $this->expectExceptionMessage('CREATE command denied');
+
+        Schema::install();
     }
 }
