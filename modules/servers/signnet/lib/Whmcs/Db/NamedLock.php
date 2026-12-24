@@ -23,29 +23,29 @@ final class NamedLock
      */
     public static function run(string $name, int $waitSeconds, callable $work): mixed
     {
-        if (!self::isMysql()) {
+        $connection = Capsule::connection();
+        if ($connection->getDriverName() !== 'mysql') {
             return $work();
         }
-        $connection = Capsule::connection();
-        $acquired = $connection->selectOne('SELECT GET_LOCK(?, ?) AS acquired', [self::key($name), $waitSeconds]);
+        $key = self::key($connection->getDatabaseName(), $name);
+        $acquired = $connection->selectOne('SELECT GET_LOCK(?, ?) AS acquired', [$key, $waitSeconds]);
         if ((int) ($acquired->acquired ?? 0) !== 1) {
             return null;
         }
         try {
             return $work();
         } finally {
-            $connection->select('SELECT RELEASE_LOCK(?)', [self::key($name)]);
+            $connection->select('SELECT RELEASE_LOCK(?)', [$key]);
         }
     }
 
-    private static function isMysql(): bool
+    /**
+     * MySQL's lock names belong to the whole database server and hold at most 64 characters. This one
+     * is made from the database's name too, so that two WHMCS installations on one server never wait
+     * for each other.
+     */
+    private static function key(string $database, string $name): string
     {
-        return Capsule::connection()->getDriverName() === 'mysql';
-    }
-
-    /** MySQL lock names are limited to 64 characters. */
-    private static function key(string $name): string
-    {
-        return 'signnet:' . substr(hash('sha256', $name), 0, 48);
+        return 'signnet:' . substr(hash('sha256', $database . "\n" . $name), 0, 48);
     }
 }
