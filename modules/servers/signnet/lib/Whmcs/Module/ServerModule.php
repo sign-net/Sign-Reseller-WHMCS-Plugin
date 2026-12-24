@@ -9,10 +9,10 @@ use SignNet\ResellerApi\Exception\ApiException;
 use SignNet\ResellerApi\Exception\PrivateLabelGoneException;
 use SignNet\ResellerApi\Model\PrivateLabel;
 use SignNet\ResellerApi\ResellerClient;
+use SignNet\Whmcs\Admin\SignNetServers;
 use SignNet\Whmcs\Catalogue\WhmcsCatalogue;
 use SignNet\Whmcs\ClientFactory;
 use SignNet\Whmcs\Db\OrphanedLinkException;
-use SignNet\Whmcs\Db\Rows;
 use SignNet\Whmcs\Db\Schema;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
@@ -33,7 +33,6 @@ use SignNet\Whmcs\Support\Html;
 use SignNet\Whmcs\Support\RequestOrigin;
 use SignNet\Whmcs\Support\Settings;
 use SignNet\Whmcs\Version;
-use WHMCS\Database\Capsule;
 use WHMCS\Service\Addon;
 
 /**
@@ -611,7 +610,7 @@ final class ServerModule
 
     /**
      * The product page's loader runs with the product's server when it has one, and otherwise with
-     * the addon's default Sign.net server.
+     * the one the addon's pages use.
      *
      * @param array<string, mixed> $params
      */
@@ -620,10 +619,8 @@ final class ServerModule
         if (trim((string) ($params['serverhostname'] ?? '')) !== '') {
             return ClientFactory::fromParams($params, Patience::Page);
         }
-        $serverId = Settings::load()->defaultServerId() ?? (int) (Rows::first(
-            Capsule::table('tblservers')->where('type', Version::MODULE)->where('disabled', 0)->orderBy('id'),
-        )['id'] ?? 0);
-        if ($serverId === 0) {
+        $serverId = SignNetServers::forPages(Settings::load());
+        if ($serverId === null) {
             throw new \InvalidArgumentException(
                 'Add a Sign.net server first (System Settings > Servers), with the API host as Hostname and the '
                 . 'snk_ key as Password.',

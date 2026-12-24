@@ -10,6 +10,7 @@ use SignNet\Tests\Support\ModuleTestCase;
 use SignNet\Tests\Support\SignNetResponses as R;
 use SignNet\Tests\Support\WhmcsCatalogueSchema;
 use SignNet\Tests\Support\WhmcsFake;
+use SignNet\Tests\Support\WhmcsSchema;
 use SignNet\Tests\Unit\ResellerApi\ApiFixtures;
 use SignNet\Whmcs\Admin\Dashboard\AttentionItem;
 use SignNet\Whmcs\Admin\Dashboard\AttentionList;
@@ -19,6 +20,7 @@ use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
 use SignNet\Whmcs\Provisioning\HostnameClaims;
 use SignNet\Whmcs\Provisioning\PortalDeletion;
+use SignNet\Whmcs\Support\Settings;
 use WHMCS\Database\Capsule;
 
 /**
@@ -1034,6 +1036,27 @@ final class ServerModuleTest extends ModuleTestCase
             'https://' . self::API_HOST . R::API . '/billing/packages/search',
             $this->transport->lastRequest()->url,
         );
+    }
+
+    #[Test]
+    public function thePackageLoaderAsksAnotherServerWhenTheChosenOneIsDisabled(): void
+    {
+        WhmcsSchema::insertServer(self::API_KEY, 'new.sign.test');
+        Capsule::table('tbladdonmodules')->insert([
+            'module' => 'signnet_reseller',
+            'setting' => Settings::DEFAULT_SERVER,
+            'value' => (string) $this->serverId,
+        ]);
+        Capsule::table('tblservers')->where('id', $this->serverId)->update(['disabled' => 1]);
+        $this->queueToken();
+        $this->transport->queueData(R::packageList([
+            ['id' => 'pkg-1', 'code' => 'STARTER', 'name' => 'Starter', 'isActive' => true]
+                + ApiFixtures::packageSummary(),
+        ]));
+
+        signnet_PackageLoader(['serverhostname' => '']);
+
+        self::assertStringStartsWith('https://new.sign.test/', $this->transport->lastRequest()->url);
     }
 
     #[Test]

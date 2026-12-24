@@ -261,6 +261,8 @@ Notable changes to the plugin, newest first. The format follows
   the address attached.
 - The dashboard no longer says *Nothing needs your attention.* in green when a server's portals could not be read
   from Sign.net.
+- When the server chosen in the addon's settings is disabled or deleted, the *Sign.net package* list of a product
+  uses another active one, as the addon's pages do. It asked the old server, or failed.
 - Linking a product that was on another module before no longer takes that module's old settings for the
   over-allowance and termination ones.
 - New portals get the support and website URLs exactly as you typed them, ampersands included, and product, product
