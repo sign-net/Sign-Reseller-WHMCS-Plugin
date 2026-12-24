@@ -42,8 +42,9 @@ final class LifecycleServiceTest extends ModuleTestCase
     #[Test]
     public function itSuspendsThePortalWithWhmcssReason(): void
     {
+        $since = time();
         $this->queueToken();
-        $this->transport->queueData(self::suspendedNow('Overdue on Payment'));
+        $this->transport->queueData(self::suspendedSince($since, 'Overdue on Payment'));
 
         $result = $this->service()->suspend($this->params(['suspendreason' => 'Overdue on Payment']));
 
@@ -52,7 +53,7 @@ final class LifecycleServiceTest extends ModuleTestCase
         self::assertSame(['reason' => 'Overdue on Payment'], self::bodyOf($this->transport->lastRequest()));
         self::assertSame(ServiceLink::STATE_SUSPENDED, $this->link()->state);
         self::assertNull($this->link()->suspendedOutsideAt);
-        self::assertSame(time() * 1000, $this->link()->whmcsSuspendedAt, 'When WHMCS\'s suspension began.');
+        self::assertSame($since * 1000, $this->link()->whmcsSuspendedAt, 'When WHMCS\'s suspension began.');
         self::assertContains(
             'Sign.net: portal sign.acme.test suspended for service #101.',
             WhmcsFake::activityMessages(),
@@ -415,16 +416,17 @@ final class LifecycleServiceTest extends ModuleTestCase
     {
         $this->links->save($this->link()->with(['state' => ServiceLink::STATE_SUSPENDED]));
         Capsule::table('tblhosting')->insert(['id' => self::SERVICE_ID, 'suspendreason' => 'Overdue on Payment ']);
+        $since = time() - 86400;
         $this->queueToken();
-        $this->transport->queueData(self::suspendedSince(time() - 86400, 'Overdue on Payment'));
-        $this->transport->queueData(self::suspendedSince(time() - 86400, 'Abuse: phishing documents reported'));
+        $this->transport->queueData(self::suspendedSince($since, 'Overdue on Payment'));
+        $this->transport->queueData(self::suspendedSince($since, 'Abuse: phishing documents reported'));
 
         $this->service()->suspend($this->params(['suspendreason' => 'Overdue on Payment']));
         $whmcss = $this->link();
         $this->links->save($this->link()->with(['state' => ServiceLink::STATE_SUSPENDED, 'whmcsSuspendedAt' => null]));
         $this->service()->suspend($this->params(['suspendreason' => 'Overdue on Payment']));
 
-        self::assertSame([null, (time() - 86400) * 1000], [$whmcss->suspendedOutsideAt, $whmcss->whmcsSuspendedAt]);
+        self::assertSame([null, $since * 1000], [$whmcss->suspendedOutsideAt, $whmcss->whmcsSuspendedAt]);
         self::assertNotNull($this->link()->suspendedOutsideAt, 'The console\'s, which WHMCS suspended over.');
     }
 
