@@ -309,6 +309,10 @@ every active service in the order. So with the setting on *Always* they delete t
 the others they leave them as they are, unless the client asked to cancel. Choosing another status in the
 order's own status list runs no command at all.
 
+If a product ends its services by itself, with WHMCS's **Auto Terminate/Fixed Term** setting, set *Automated
+termination* to *Always* there. The clients of such a product never ask to cancel, so the default refuses the
+deletion, and the portal stays live and billed to you.
+
 A Terminate the setting does not allow changes nothing, and answers with a message that starts “Not
 deleted:”. The service page and the dashboard repeat it, and WHMCS's module queue lists the failed Terminate.
 Retrying it there, **Retry All** included, is refused again. The portal's people can still sign in until you
