@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SignNet\Tests\Unit\ResellerApi;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use SignNet\ResellerApi\Exception\ForbiddenException;
 use SignNet\ResellerApi\Exception\ServerException;
@@ -223,10 +224,8 @@ final class ResponseParsingTest extends ClientTestCase
     {
         $owner = ['role' => 'owner', 'id' => 'u-owner', 'isOwner' => true] + ApiFixtures::user();
         $this->transport->queueData(['members' => [$owner, ApiFixtures::user()]]);
-        $this->transport->queueData(['status' => 'added', 'userID' => 'u-1', 'created' => false]);
 
         [$first, $second] = $this->client->listUsers(self::T);
-        $added = $this->client->addUser(self::T, 'member@acme.test', 'Bo', 'Chan');
 
         self::assertTrue($first->isOwner());
         self::assertSame(PortalUser::ROLE_MEMBER, $second->role);
@@ -236,8 +235,40 @@ final class ResponseParsingTest extends ClientTestCase
         self::assertSame('u-1', $second->userId);
         self::assertSame('Active', $second->status);
         self::assertSame(ApiFixtures::CREATED_AT, $second->createdAt);
-        self::assertSame('u-1', $added->userId);
-        self::assertFalse($added->created);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, array{string, bool, string|null, bool|null}}>
+     */
+    public static function answersToAddingAPerson(): iterable
+    {
+        yield 'a new account' => [
+            ['userID' => 'u-2', 'created' => true, 'outcome' => 'created', 'emailed' => true, 'dryRun' => false],
+            ['u-2', true, 'created', true],
+        ];
+        yield 'somebody removed before' => [
+            ['userID' => 'u-1', 'created' => false, 'outcome' => 'restored', 'emailed' => false],
+            ['u-1', false, 'restored', false],
+        ];
+        yield 'an answer without the outcome' => [
+            ['userID' => 'u-1', 'created' => false],
+            ['u-1', false, null, null],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $answer
+     * @param array{string, bool, string|null, bool|null} $read
+     */
+    #[Test]
+    #[DataProvider('answersToAddingAPerson')]
+    public function itReadsWhatAddingAPersonDid(array $answer, array $read): void
+    {
+        $this->transport->queueData($answer);
+
+        $added = $this->client->addUser(self::T, 'member@acme.test', 'Bo', 'Chan');
+
+        self::assertSame($read, [$added->userId, $added->created, $added->outcome, $added->emailed]);
     }
 
     #[Test]
