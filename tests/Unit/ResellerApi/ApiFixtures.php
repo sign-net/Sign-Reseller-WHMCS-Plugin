@@ -262,6 +262,30 @@ final class ApiFixtures
     }
 
     /**
+     * A page of the private labels' use this cycle, holding one of $total.
+     *
+     * @return array<string, mixed>
+     */
+    public static function utilisation(string $tenantId = self::TENANT_ID, int $total = 1): array
+    {
+        return [
+            'cycle' => ['start' => self::CREATED_AT, 'end' => self::CREATED_AT + 2_592_000_000],
+            'page' => 1,
+            'pageSize' => 100,
+            'total' => $total,
+            'privateLabels' => [
+                [
+                    'tenantId' => $tenantId,
+                    'primaryHost' => 'sign.acme.test',
+                    'allocated' => ['documents' => 500, 'seats' => 10, 'templates' => 25, 'notarizations' => 0],
+                    'used' => ['documents' => 640, 'seats' => 4, 'templates' => 2, 'notarizations' => 7],
+                    'carried' => ['documents' => 20, 'notarizations' => 0],
+                ],
+            ],
+        ];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public static function usage(): array

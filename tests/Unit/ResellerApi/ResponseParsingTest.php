@@ -507,6 +507,38 @@ final class ResponseParsingTest extends ClientTestCase
     }
 
     #[Test]
+    public function itReadsEveryPageOfTheUtilisation(): void
+    {
+        $this->transport->queueData(ApiFixtures::utilisation(total: 2));
+        $this->transport->queueData(ApiFixtures::utilisation('ffffffffffffffffffffffffffffffff', 2));
+
+        $utilisation = $this->client->getUtilisation();
+
+        self::assertSame(ApiFixtures::CREATED_AT, $utilisation->cycleStart);
+        self::assertSame(ApiFixtures::CREATED_AT + 2_592_000_000, $utilisation->cycleEnd);
+        [$first, $second] = $utilisation->privateLabels;
+        self::assertSame([self::T, 'ffffffffffffffffffffffffffffffff'], [$first->tenantId, $second->tenantId]);
+        self::assertSame('sign.acme.test', $first->primaryHost);
+        self::assertSame(500, $first->allocated['documents']);
+        self::assertSame(640, $first->used['documents']);
+        self::assertSame(['documents' => 20, 'notarizations' => 0], $first->carried);
+        self::assertStringEndsWith('/billing/utilisation?page=2&pageSize=100', $this->transport->lastRequest()->url);
+    }
+
+    #[Test]
+    public function aResellerWithoutAPlanHasNoCycleToCountOver(): void
+    {
+        $this->transport->queueData(
+            ['cycle' => null, 'page' => 1, 'pageSize' => 100, 'total' => 0, 'privateLabels' => []],
+        );
+
+        $utilisation = $this->client->getUtilisation();
+
+        self::assertNull($utilisation->cycleStart);
+        self::assertSame([], $utilisation->privateLabels);
+    }
+
+    #[Test]
     public function itIgnoresFieldsItDoesNotKnow(): void
     {
         $body = ApiFixtures::privateLabel() + ['sso_url' => 'https://example.test', 'labels' => ['x']];
