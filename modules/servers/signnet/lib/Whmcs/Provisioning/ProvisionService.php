@@ -615,12 +615,7 @@ final class ProvisionService
     private function shortfalls(ProductSettings $product, OrderDetails $order): array
     {
         $quota = $this->client->getQuota();
-        if (!$quota->hasPlan()) {
-            throw new PlanException(
-                'Sign.net has not put your reseller account on a plan yet, so no package can be assigned. '
-                . 'Contact Sign.net.',
-            );
-        }
+        AllowancePreCheck::requirePlan($quota);
         $package = $this->client->getPackage((string) $product->packageId);
         if (!$package->isActive) {
             throw new PlanException(sprintf('The package %s is archived in Sign.net.', $package->code));
@@ -632,7 +627,7 @@ final class ProvisionService
             $addons[] = [$this->client->getAddon($addonId), $quantity];
         }
 
-        return AllowancePreCheck::shortfalls($quota, AllowancePreCheck::requested($package, $addons));
+        return AllowancePreCheck::orderShortfalls($quota, $package, $addons);
     }
 
     private function request(OrderDetails $order, ProductSettings $product): ProvisionRequest

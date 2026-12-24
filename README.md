@@ -77,8 +77,9 @@ These come from Sign.net's current API:
 - Sign.net limits how many live portals a reseller account can have. An order past the limit fails, and
   says so; Sign.net can raise it for you.
 - Swapping a portal's package is not atomic: for a moment it holds none, and the credit it carried
-  is written off. If the new package can't be assigned, the old one and its add-ons are put back,
-  but the credit stays written off.
+  is written off. The plugin first checks that the new package would fit your allowance, so a change
+  that has to wait for your approval leaves the portal as it is. If Sign.net then refuses the new
+  package all the same, the old one and its add-ons are put back, but the credit stays written off.
 - Sign.net allows five token requests per fifteen minutes per IP address, whichever keys they are
   for. The plugin shares each key's token across every WHMCS process, and once Sign.net refuses a
   key it waits five minutes before asking about that key at that address again, Test Connection

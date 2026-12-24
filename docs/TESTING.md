@@ -945,8 +945,8 @@ Run “Terminate” on the p06 service.
 - [ ] Step 2 answers “[signnet:held] Held: this goes past your Sign.net allowance (documents: <R + 100> needed,
   <R> left (100 over)). Approve it on the service with "Approve over-allowance & retry", or ask Sign.net to
   raise your allowance.”
-- [ ] The activity log has “Sign.net: The new package could not be assigned, so QA1-START was put back with its
-  add-ons. (service #<id>)”.
+- [ ] The activity log has “Sign.net: The portal keeps QA1-START until the change is approved. (service #<id>)”,
+  and the module log has no “DELETE” call: the portal's package was never ended.
 - [ ] After step 3, “Package” still reads “QA Starter (QA1-START)”, with “Add-ons: QA1-SEATS × 1”.
 - [ ] After step 4, Documents' “Remaining” is R again.
 
@@ -1037,7 +1037,7 @@ It also checks what the plugin assumes of Sign.net's reseller console, which it 
 | Deleting a portal frees its address when the domain was never connected, and only then | G3 and G4 step 5 |
 | A taken address answers `HOST_TAKEN` | F1: “…is already in use on Sign.net…” |
 | A package that gives no notarisations leaves the portal notarising from the reseller's pool | C7: no Notarisations line |
-| Unassigning a package ends its add-ons, and they can be attached again straight away | H5: QA1-SEATS is back |
+| Unassigning a package ends its add-ons, and they can be attached again straight away | E3: QA1-SEATS is there on the new package |
 
 The run cannot settle two assumptions, and it does not need to:
 

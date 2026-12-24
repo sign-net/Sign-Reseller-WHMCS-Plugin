@@ -9,6 +9,7 @@ use SignNet\ResellerApi\Exception\RateLimitedException;
 use SignNet\ResellerApi\Model\AllocationOutcome;
 use SignNet\ResellerApi\Model\AssignedAddon;
 use SignNet\ResellerApi\Model\Assignment;
+use SignNet\ResellerApi\Model\Warning;
 use SignNet\ResellerApi\ResellerClient;
 use SignNet\Whmcs\Support\ErrorText;
 
@@ -18,7 +19,8 @@ use SignNet\Whmcs\Support\ErrorText;
  * with the plan's package holds nothing else yet, so attachAfterAssignment() skips that read.
  *
  * Over the allowance Sign.net writes nothing and asks for confirmation; the converger confirms
- * only when told to, and otherwise stops, reporting the shortfall.
+ * only when told to, and otherwise stops, reporting the shortfall. Sign.net has no call that swaps a
+ * package, so the old one ends first, and a swap that would not fit is caught before that.
  */
 final class PlanConverger
 {
@@ -36,7 +38,7 @@ final class PlanConverger
      *     be to an archived package, or a swap failed (the message says what was put back).
      * @throws ApiException
      */
-    public function converge(string $tenantId, DesiredPlan $plan, bool $confirmOverAllowance): ConvergeResult
+    public function converge(string $tenantId, DesiredPlan $plan, bool $confirm): ConvergeResult
     {
         $codes = $this->codesById($plan->addonQuantities);
         $managed = [];
@@ -51,14 +53,18 @@ final class PlanConverger
             $this->addons->require($codes[$addonId], $quantity);
         }
 
-        if ($diff->unassign) {
-            $this->requireActive($plan->packageId);
-            $this->client->unassignPackage($tenantId);
+        if ($diff->unassign && $current !== null) {
+            $shortfalls = $this->endPackage($tenantId, $current, $plan->packageId, $diff->attach, $confirm);
+            if ($shortfalls !== []) {
+                return ConvergeResult::held($shortfalls, [
+                    sprintf('The portal keeps %s until the change is approved.', $current->code),
+                ]);
+            }
         }
         if ($diff->assign) {
             $swappedFrom = $diff->unassign ? $current : null;
             try {
-                $outcome = $this->assign($tenantId, $plan->packageId, $confirmOverAllowance);
+                $outcome = $this->assign($tenantId, $plan->packageId, $confirm);
             } catch (ApiException $exception) {
                 $restored = $this->restore($tenantId, $swappedFrom);
                 if ($restored === null) {
@@ -76,7 +82,7 @@ final class PlanConverger
             $this->client->removeAddon($tenantId, $attachment->subscriptionAddonId);
         }
 
-        return $this->attachAll($tenantId, $diff->attach, $confirmOverAllowance, $notes, $diff->detach);
+        return $this->attachAll($tenantId, $diff->attach, $confirm, $notes, $diff->detach);
     }
 
     /**
@@ -89,11 +95,11 @@ final class PlanConverger
     public function attachAfterAssignment(
         string $tenantId,
         DesiredPlan $plan,
-        bool $confirmOverAllowance,
+        bool $confirm,
     ): ConvergeResult {
         $ordered = array_filter($plan->addonQuantities, static fn (int $quantity): bool => $quantity > 0);
 
-        return $this->attachAll($tenantId, $this->byAddonId($ordered), $confirmOverAllowance, []);
+        return $this->attachAll($tenantId, $this->byAddonId($ordered), $confirm, []);
     }
 
     /**
@@ -223,18 +229,45 @@ final class PlanConverger
     }
 
     /**
-     * A swap ends the old package, and the credit the portal carried with it, before the new one is
-     * assigned, so an archived package is caught first rather than costing the portal that credit.
+     * Ends the portal's package so that $packageId can take its place. The credit the portal carries ends with
+     * it, so whatever would keep the new package from being assigned is looked for first, rather than costing
+     * the portal that credit.
      *
-     * @throws PlanException
+     * @param array<string, int> $addons Add-on id => quantity, of those to attach after the new package.
+     *
+     * @return list<Warning> What the swap would take past the allowance while that is not to be confirmed; the
+     *     portal then keeps its package.
+     *
+     * @throws PlanException When the new package is archived, or Sign.net has the reseller on no plan.
      * @throws ApiException
      */
-    private function requireActive(string $packageId): void
-    {
+    private function endPackage(
+        string $tenantId,
+        Assignment $current,
+        string $packageId,
+        array $addons,
+        bool $confirm,
+    ): array {
         $package = $this->client->getPackage($packageId);
         if (!$package->isActive) {
             throw new PlanException(sprintf('The package %s is archived in Sign.net.', $package->code));
         }
+        $quota = $this->client->getQuota();
+        AllowancePreCheck::requirePlan($quota);
+        if (!$confirm) {
+            $granted = [];
+            foreach ($addons as $addonId => $quantity) {
+                $granted[] = [$this->client->getAddon($addonId), $quantity];
+            }
+            $used = $quota->privateLabel($tenantId)->actual ?? [];
+            $shortfalls = AllowancePreCheck::swapShortfalls($quota, $current->allocated, $used, $package, $granted);
+            if ($shortfalls !== []) {
+                return $shortfalls;
+            }
+        }
+        $this->client->unassignPackage($tenantId);
+
+        return [];
     }
 
     private function assign(string $tenantId, string $packageId, bool $confirm): AllocationOutcome

@@ -12,6 +12,7 @@ use SignNet\ResellerApi\Http\Transport;
 use SignNet\Tests\Support\ModuleTestCase;
 use SignNet\Tests\Support\SignNetResponses as R;
 use SignNet\Tests\Support\WhmcsFake;
+use SignNet\Tests\Unit\ResellerApi\ApiFixtures;
 use SignNet\Tests\Unit\ResellerApi\Fake\FakeTransport;
 use SignNet\Whmcs\ClientFactory;
 use SignNet\Whmcs\Db\Rows;
@@ -174,19 +175,13 @@ final class ProvisionServiceTest extends ModuleTestCase
         self::assertNull($this->link()->approvedAt, 'An approval covers one run, whatever its outcome.');
 
         $this->transport->queueData(R::assignment('pkg-1'));
-        $this->transport->queueData(R::package('pkg-3'));
-        $this->transport->queueData(['outcome' => 'Unassigned']);
-        $this->transport->queueData(R::confirmationRequired('k-9'));
-        $this->transport->queueData(R::assigned('asg-3'));
+        $this->transport->queueData(R::package('pkg-3', ['seats' => 21]));
+        $this->transport->queueData(R::quota(['seats' => 0]));
 
         $later = $this->service()->applyPlan($this->params(['configoption1' => 'pkg-3']));
 
         self::assertStringStartsWith(ProvisionService::HELD_PREFIX, $later, 'A later change is held again.');
-        self::assertSame(
-            [['packageId' => 'pkg-3'], ['packageId' => 'pkg-1']],
-            array_map(self::bodyOf(...), $this->requestsTo('POST ' . self::PACKAGE_OF_TENANT)),
-            'Nothing was confirmed past the allowance, and the old package was put back.',
-        );
+        self::assertSame([], $this->requestsTo('POST ' . self::PACKAGE_OF_TENANT));
     }
 
     #[Test]
@@ -197,6 +192,7 @@ final class ProvisionServiceTest extends ModuleTestCase
         $this->queueToken();
         $this->transport->queueData(R::assignment('pkg-1'));
         $this->transport->queueData(R::package('pkg-2'));
+        $this->transport->queueData(R::quota());
         $this->transport->queueData(['outcome' => 'Unassigned']);
         $this->transport->queueData(R::confirmationRequired('k-1'));
         $this->transport->queueData(R::confirmationRequired('k-2'));
@@ -1059,6 +1055,8 @@ final class ProvisionServiceTest extends ModuleTestCase
             ['addonId' => 'add-1', 'code' => 'SEATS5', 'quantity' => 2, 'subscriptionAddonId' => 'sa-1'],
         ]));
         $this->transport->queueData(R::package('pkg-2'));
+        $this->transport->queueData(R::quota());
+        $this->transport->queueData(R::addon());
         $this->transport->queueData(['outcome' => 'Unassigned']);
         $this->transport->queueData(R::assigned('asg-2'));
         $this->transport->queueData(R::attached());
@@ -1074,6 +1072,8 @@ final class ProvisionServiceTest extends ModuleTestCase
             R::ADDONS_CALL,
             'GET ' . self::PACKAGE_OF_TENANT,
             R::packageCall(),
+            R::QUOTA_CALL,
+            R::addonCall(),
             'DELETE ' . self::PACKAGE_OF_TENANT,
             'POST ' . self::PACKAGE_OF_TENANT,
             'POST ' . self::PACKAGE_OF_TENANT . '/addons',
@@ -1133,6 +1133,8 @@ final class ProvisionServiceTest extends ModuleTestCase
         $this->transport->queueData(R::addonList('add-1', 'SEATS5'));
         $this->transport->queueData(R::assignment('pkg-1', self::OLD_ADDONS));
         $this->transport->queueData(R::package('pkg-2'));
+        $this->transport->queueData(R::quota());
+        $this->transport->queueData(R::addon());
         $this->transport->queueData(['outcome' => 'Unassigned']);
         $this->transport->queueError(400, 'package_inactive');
         $this->transport->queueData(R::assigned('asg-3'));
@@ -1157,12 +1159,79 @@ final class ProvisionServiceTest extends ModuleTestCase
     }
 
     #[Test]
+    public function aSwapThatWouldNotFitIsHeldBeforeThePortalGivesAnythingUp(): void
+    {
+        $this->links->save(new ServiceLink(self::SERVICE_ID, $this->serverId, R::TENANT_ID, 'sign.acme.test'));
+        $this->queueToken();
+        $this->transport->queueData(R::assignment('pkg-1', [self::OLD_ADDONS[0]]));
+        $this->transport->queueData(R::package('pkg-2', ['seats' => 30]));
+        $this->transport->queueData(R::quota(['seats' => 4]));
+
+        $result = $this->service()->applyPlan($this->params(['configoption1' => 'pkg-2']));
+
+        self::assertStringStartsWith(ProvisionService::HELD_PREFIX, $result);
+        self::assertStringContainsString(
+            'seats: 30 needed, 20 left (10 over)',
+            $result,
+            'The 4 left and the 20 it gives up, less the 4 its people use meanwhile.',
+        );
+        self::assertSame([
+            ...self::FIRST_CALLS,
+            'GET ' . self::PACKAGE_OF_TENANT,
+            R::packageCall(),
+            R::QUOTA_CALL,
+        ], $this->calls(), 'The portal keeps its package, its add-ons and the credit it carries.');
+        self::assertSame(ServiceLink::PACKAGE_HELD, $this->link()->packageState);
+        self::assertContains(
+            'Sign.net: The portal keeps PKG-1 until the change is approved. (service #101)',
+            WhmcsFake::activityMessages(),
+        );
+    }
+
+    #[Test]
+    public function anApprovedSwapGoesPastTheAllowanceByConfirmingIt(): void
+    {
+        $this->saveHeldPortal();
+        $this->service()->approveOverAllowance(self::SERVICE_ID);
+        $this->queueToken();
+        $this->transport->queueData(R::assignment('pkg-1'));
+        $this->transport->queueData(R::package('pkg-2', ['seats' => 30]));
+        $this->transport->queueData(R::quota(['seats' => 4]));
+        $this->transport->queueData(['outcome' => 'Unassigned']);
+        $this->transport->queueData(R::confirmationRequired('k-1'));
+        $this->transport->queueData(R::assigned('asg-2'));
+
+        self::assertSame('success', $this->service()->applyPlan($this->params(['configoption1' => 'pkg-2'])));
+        self::assertSame(
+            [['packageId' => 'pkg-2'], ['packageId' => 'pkg-2', 'confirmationKey' => 'k-1']],
+            array_map(self::bodyOf(...), $this->requestsTo('POST ' . self::PACKAGE_OF_TENANT)),
+        );
+        self::assertSame(ServiceLink::PACKAGE_ASSIGNED, $this->link()->packageState);
+    }
+
+    #[Test]
+    public function aSwapSignNetWouldRefuseForWantOfAPlanLeavesThePortalAsItWas(): void
+    {
+        $this->links->save(new ServiceLink(self::SERVICE_ID, $this->serverId, R::TENANT_ID, 'sign.acme.test'));
+        $this->queueToken();
+        $this->transport->queueData(R::assignment('pkg-1'));
+        $this->transport->queueData(R::package('pkg-2'));
+        $this->transport->queueData(ApiFixtures::quotaWithoutPlan());
+
+        $result = $this->service()->applyPlan($this->params(['configoption1' => 'pkg-2']));
+
+        self::assertStringContainsString('Sign.net has not put your reseller account on a plan yet', $result);
+        self::assertSame([], $this->requestsTo('DELETE ' . self::PACKAGE_OF_TENANT));
+    }
+
+    #[Test]
     public function aSwapHeldForApprovalPutsBackThePackageAndItsAddons(): void
     {
         $this->links->save(new ServiceLink(self::SERVICE_ID, $this->serverId, R::TENANT_ID, 'sign.acme.test'));
         $this->queueToken();
         $this->transport->queueData(R::assignment('pkg-1', [self::OLD_ADDONS[0]]));
         $this->transport->queueData(R::package('pkg-2'));
+        $this->transport->queueData(R::quota());
         $this->transport->queueData(['outcome' => 'Unassigned']);
         $this->transport->queueData(R::confirmationRequired());
         $this->transport->queueData(R::assigned('asg-3'));
@@ -1281,6 +1350,7 @@ final class ProvisionServiceTest extends ModuleTestCase
         $this->queueToken();
         $this->transport->queueData(R::assignment('pkg-1', $addons));
         $this->transport->queueData(R::package('pkg-2'));
+        $this->transport->queueData(R::quota());
         $this->transport->queueData(['outcome' => 'Unassigned']);
         $this->transport->queueError(400, 'package_inactive');
     }

@@ -53,11 +53,26 @@ final class Quota
         return $this->plan !== null;
     }
 
+    /**
+     * @return QuotaItem|null Null when the reseller's plan does not list the item, which Sign.net then never
+     *     holds an allocation to.
+     */
     public function item(string $itemCode): ?QuotaItem
     {
         foreach ($this->items as $item) {
             if ($item->itemCode === $itemCode) {
                 return $item;
+            }
+        }
+
+        return null;
+    }
+
+    public function privateLabel(string $tenantId): ?QuotaPrivateLabel
+    {
+        foreach ($this->privateLabels as $label) {
+            if ($label->tenantId === $tenantId) {
+                return $label;
             }
         }
 

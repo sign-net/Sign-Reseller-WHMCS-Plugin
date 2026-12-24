@@ -23,6 +23,10 @@ Notable changes to the plugin, newest first. The format follows
   before it got a portal.
 - **Create** on a service whose portal was deleted gives it a new portal, and **Link existing portal**
   can link it to another.
+- A change of package that would go past your allowance is held before the portal's package ends, so the
+  portal keeps its package, its add-ons and the credit it carries.
+- The check of an order against your allowance skips an item your Sign.net plan does not have, as
+  Sign.net does.
 - A configurable option's maximum quantity must now be 1 or more, because WHMCS reads 0 as no
   limit. To stop selling an add-on, untick every product it is offered on.
 - An add-on whose code holds anything but the letters A to Z, digits, hyphens and underscores can no
