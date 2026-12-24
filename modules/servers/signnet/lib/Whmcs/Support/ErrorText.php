@@ -22,6 +22,9 @@ use SignNet\ResellerApi\Exception\ValidationException;
  */
 final class ErrorText
 {
+    /** The plan is re-read on every run, so running again works from what the portal holds now. */
+    private const RUN_AGAIN = 'Run the action again to bring the portal in line with its product.';
+
     public static function describe(\Throwable $error): string
     {
         $text = match (true) {
@@ -34,15 +37,45 @@ final class ErrorText
             $error instanceof EndpointNotAvailableException => 'This Sign.net server does not offer that '
                 . 'endpoint yet; it may be older than this plugin.',
             $error instanceof TransportException => 'Could not reach Sign.net: ' . $error->getMessage(),
-            $error instanceof ServerException => sprintf(
-                'Sign.net could not complete the request (HTTP %s). Try again later.',
-                $error->httpStatus ?? 'error',
-            ),
+            $error instanceof ServerException => self::server($error),
             default => $error->getMessage(),
         };
         $requestId = $error instanceof ApiException ? $error->requestId : null;
 
         return $requestId === null ? $text : $text . ' (request ' . $requestId . ')';
+    }
+
+    private static function server(ServerException $error): string
+    {
+        $status = $error->httpStatus;
+        // A success whose body could not be read: the call may well have taken effect.
+        if ($status !== null && $status >= 200 && $status < 300) {
+            return sprintf(
+                'Sign.net answered (HTTP %d), but not in a form this plugin can read; it may be newer than this '
+                . 'plugin. Check the result in your Sign.net console before trying again.',
+                $status,
+            );
+        }
+
+        // The plugin follows no redirects; plain http to an https-only host is the usual cause.
+        if ($status !== null && $status >= 300 && $status < 400) {
+            return sprintf(
+                'Sign.net\'s API was asked at an address that redirects elsewhere (HTTP %d). Tick the server\'s '
+                . 'Secure setting, and check that its Hostname is the Sign.net API host itself.',
+                $status,
+            );
+        }
+
+        // A refusal with none of Sign.net's codes is most often a web page at the wrong address.
+        if ($status !== null && $status >= 400 && $status < 500 && $error->errorCode === null) {
+            return sprintf(
+                'Something other than Sign.net\'s API answered (HTTP %d). Check that the server\'s Hostname is the '
+                . 'Sign.net API host.',
+                $status,
+            );
+        }
+
+        return sprintf('Sign.net could not complete the request (HTTP %s). Try again later.', $status ?? 'error');
     }
 
     private static function authentication(AuthenticationException $error): string
@@ -76,7 +109,9 @@ final class ErrorText
         }
         if ($error->errorCode === ErrorCode::TOO_FREQUENT) {
             return 'Sign.net sends a person at most one set-password email every five minutes, counting the one '
-                . 'sent when the portal was created. Try again later.';
+                . 'sent when the portal was created. ' . ($error->retryAfterSeconds === null
+                    ? 'Try again later.'
+                    : sprintf('Try again in %d seconds.', $error->retryAfterSeconds));
         }
 
         return $error->retryAfterSeconds === null
@@ -100,13 +135,14 @@ final class ErrorText
                 . 'settings.',
             ErrorCode::INVALID_URL => 'Sign.net refused a portal web address. Check the portal support and '
                 . 'website URLs in the addon\'s settings.',
-            ErrorCode::INVALID_TARGET => 'Sign.net refused: that is your reseller account itself, not one of '
-                . 'its portals.',
+            ErrorCode::INVALID_TARGET => 'Sign.net refused: that is not one of your live portals. It may have '
+                . 'been deleted in your Sign.net console.',
             ErrorCode::EMPTY_CODE => 'Enter a code.',
             ErrorCode::EMPTY_NAME => 'Enter a name.',
             ErrorCode::DUPLICATE_ITEM => 'Each item can be listed only once.',
             ErrorCode::NO_GRANTS => 'An add-on must grant at least one item.',
-            ErrorCode::INVALID_QUANTITY => 'A quantity must be a whole number of at least 1.',
+            ErrorCode::INVALID_QUANTITY => 'Sign.net refused the add-on\'s quantity: it must be at least 1, '
+                . 'and the add-on may grant no more than 10,000,000 of any item in all.',
             ErrorCode::CONFIRMATION_INVALID, ErrorCode::CONFIRMATION_EXPIRED => 'Sign.net did not accept the '
                 . 'confirmation to go past the allowance, or it expired. Try again.',
             default => 'Sign.net refused the request (' . self::code($error) . ').',
@@ -142,6 +178,10 @@ final class ErrorText
                 . 'longer change. Its price still can.',
             ErrorCode::NO_SUBSCRIPTION => 'Sign.net has not put your reseller account on a plan, so no package '
                 . 'can be assigned. Contact Sign.net.',
+            ErrorCode::ALREADY_ASSIGNED => 'The portal already holds a package; it may have been given one in your '
+                . 'Sign.net console meanwhile. ' . self::RUN_AGAIN,
+            ErrorCode::ALREADY_ATTACHED => 'That add-on is already attached to the portal; it may have been '
+                . 'attached in your Sign.net console meanwhile. ' . self::RUN_AGAIN,
             default => 'Sign.net refused this (' . self::code($error) . ').',
         };
     }

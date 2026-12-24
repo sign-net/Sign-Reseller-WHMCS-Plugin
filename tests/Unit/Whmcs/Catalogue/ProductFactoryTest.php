@@ -163,6 +163,21 @@ final class ProductFactoryTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function itDefaultsAnotherModulesSettingsEvenWhenTheyLookLikeThisModules(): void
+    {
+        $productId = WhmcsCatalogueSchema::insertProduct('Hosting', 'othermodule', [
+            'configoption2' => 'auto',
+            'configoption3' => 'always',
+        ]);
+
+        (new ProductFactory())->link($productId, 'pkg-1');
+
+        $product = Rows::first(Capsule::table('tblproducts')->where('id', $productId));
+        self::assertNotNull($product);
+        self::assertSame(['hold', 'cancel_requests'], [$product['configoption2'], $product['configoption3']]);
+    }
+
+    #[Test]
     public function itAddsOnlyTheOrderFieldsALinkedProductLacks(): void
     {
         $productId = WhmcsCatalogueSchema::insertProduct('Old plan');
@@ -172,6 +187,19 @@ final class ProductFactoryTest extends DatabaseTestCase
 
         $names = Capsule::table('tblcustomfields')->where('relid', $productId)->orderBy('id')->pluck('fieldname');
         self::assertSame(['portal_host|Your portal address', 'Portal name'], $names->all());
+    }
+
+    #[Test]
+    public function itRecognisesOrderFieldsGivenADisplayName(): void
+    {
+        // WHMCS hands a module only the part before "|", so these are the fields the module reads.
+        $productId = WhmcsCatalogueSchema::insertProduct('Old plan');
+        WhmcsCatalogueSchema::insertCustomField($productId, 'Portal address|Adresse du portail');
+        WhmcsCatalogueSchema::insertCustomField($productId, 'Portal name|Nom du portail');
+
+        (new ProductFactory())->link($productId, 'pkg-1');
+
+        self::assertSame(2, Capsule::table('tblcustomfields')->where('relid', $productId)->count());
     }
 
     #[Test]

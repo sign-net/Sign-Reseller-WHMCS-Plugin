@@ -47,26 +47,31 @@
         <p class="text-muted">Once signed in, change your portal's colours, logos and people on its Organisation page.</p>
     {/if}
 
-    {if $signnet.dnsRecords}
+    {if $signnet.canCheckAgain}
         <h4>Point your domain at your portal</h4>
-        <p>Create these records with your DNS provider. Changes can take a few hours to spread.</p>
-        <table class="table table-striped">
-            <thead>
-                <tr><th>Type</th><th>Name</th><th>Value</th><th></th></tr>
-            </thead>
-            <tbody>
-                {foreach $signnet.dnsRecords as $record}
-                    <tr>
-                        <td>{$record.type|escape}</td>
-                        <td><code>{$record.name|escape}</code></td>
-                        <td><code>{$record.value|escape}</code></td>
-                        <td>
-                            <button type="button" class="btn btn-default btn-sm signnet-copy" data-copy="{$record.value|escape}">Copy</button>
-                        </td>
-                    </tr>
-                {/foreach}
-            </tbody>
-        </table>
+        {if $signnet.dnsRecords}
+            <p>Create these records with your DNS provider. Changes can take a few hours to spread.</p>
+            <table class="table table-striped">
+                <thead>
+                    <tr><th>Type</th><th>Name</th><th>Value</th><th></th></tr>
+                </thead>
+                <tbody>
+                    {foreach $signnet.dnsRecords as $record}
+                        <tr>
+                            <td>{$record.type|escape}</td>
+                            <td><code>{$record.name|escape}</code></td>
+                            <td><code>{$record.value|escape}</code></td>
+                            <td>
+                                <button type="button" class="btn btn-default btn-sm signnet-copy" data-copy="{$record.value|escape}">Copy</button>
+                            </td>
+                        </tr>
+                    {/foreach}
+                </tbody>
+            </table>
+        {else}
+            <p>Your portal's address is not connected yet, so there are no DNS records to create. Click Check again
+                to connect it.</p>
+        {/if}
         <form method="post" action="{$signnet.checkAgainUrl|escape}">
             <input type="hidden" name="token" value="{$signnet.csrfToken|escape}">
             <button type="submit" class="btn btn-default">Check again</button>

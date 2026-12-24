@@ -10,7 +10,8 @@ use SignNet\Whmcs\Version;
 use WHMCS\Database\Capsule;
 
 /**
- * WHMCS's own products, product groups and server groups, each as id => name.
+ * WHMCS's own products, product groups and server groups, each as id => name. WHMCS keeps the
+ * names HTML-encoded, as administrators' input reaches it; they are answered as typed.
  */
 final class WhmcsCatalogue
 {
@@ -55,7 +56,7 @@ final class WhmcsCatalogue
     {
         $names = [];
         foreach (Rows::all($query->select('id', 'name')->orderBy('name')->orderBy('id')) as $row) {
-            $names[(int) $row['id']] = (string) $row['name'];
+            $names[(int) $row['id']] = htmlspecialchars_decode((string) $row['name'], ENT_QUOTES);
         }
 
         return $names;

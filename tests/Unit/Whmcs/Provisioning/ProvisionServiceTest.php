@@ -199,6 +199,7 @@ final class ProvisionServiceTest extends ModuleTestCase
         $this->transport->queueData(['outcome' => 'Unassigned']);
         $this->transport->queueData(R::confirmationRequired('k-1'));
         $this->transport->queueData(R::confirmationRequired('k-2'));
+        $this->transport->queueData(R::confirmationRequired('k-3'));
         $this->transport->queueData(R::assigned('asg-3'));
 
         $result = $this->service()->applyPlan($this->params(['configoption1' => 'pkg-2']));
@@ -206,7 +207,7 @@ final class ProvisionServiceTest extends ModuleTestCase
         self::assertStringStartsWith(ProvisionService::HELD_PREFIX, $result);
         $link = $this->link();
         self::assertSame(ServiceLink::PACKAGE_HELD, $link->packageState);
-        self::assertNull($link->approvedAt, 'Sign.net\'s numbers moved since the approval, so it needs a new one.');
+        self::assertNull($link->approvedAt, 'Sign.net\'s numbers kept moving, so the change needs a new approval.');
     }
 
     #[Test]

@@ -114,6 +114,27 @@ final class AddonsPageTest extends AdminPageTestCase
     }
 
     #[Test]
+    public function itKeepsShowingTheLockedGrantsWhenASaveFails(): void
+    {
+        $this->queueToken();
+        $this->transport->queueData(ApiFixtures::addon());
+
+        $html = $this->post(['page' => 'addons', 'action' => 'edit', 'id' => 'add-1'], [
+            'code' => 'SEATS5',
+            'currency' => 'USD',
+            'billing_cycle' => 'Monthly',
+            'name' => '5 seats',
+            'description' => 'Five more seats',
+            'price' => 'six',
+            'is_active' => '1',
+        ]);
+
+        self::assertStringContainsString('Price must be an amount', $html);
+        self::assertStringContainsString('disabled name="items[seats][granted]" value="5"', $html);
+        self::assertStringContainsString('name="price" value="six"', $html);
+    }
+
+    #[Test]
     public function itChangesTheGrantsOfAnAddonNeverAttached(): void
     {
         $this->queueToken();

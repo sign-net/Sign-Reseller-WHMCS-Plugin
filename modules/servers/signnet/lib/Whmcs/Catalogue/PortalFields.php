@@ -11,7 +11,8 @@ use WHMCS\Database\Capsule;
 
 /**
  * The product custom fields in which a customer orders their portal: "Portal address" and
- * "Portal name". A field also counts when it is named by its key, alone or as "key|Display name".
+ * "Portal name". A field also counts when it is named by its key, and either name may be followed
+ * by "|Display name": WHMCS hands the module only the part before the "|".
  */
 final class PortalFields
 {
@@ -80,9 +81,9 @@ final class PortalFields
 
     private static function isField(string $fieldName, string $key): bool
     {
-        return $fieldName === self::FIELDS[$key]['fieldname']
-            || $fieldName === $key
-            || str_starts_with($fieldName, $key . '|');
+        $name = explode('|', $fieldName, 2)[0];
+
+        return $name === self::FIELDS[$key]['fieldname'] || $name === $key;
     }
 
     /**

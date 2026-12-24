@@ -107,7 +107,7 @@ final class ReusedServiceIdTest extends ModuleTestCase
         $view = signnet_ClientArea($this->newerServicesParams())['templateVariables']['signnet'];
         $fields = signnet_AdminServicesTabFields($this->newerServicesParams());
 
-        self::assertSame(['setting_up', '', null], [$view['state'], $view['hostname'], $view['packageName']]);
+        self::assertSame(['unavailable', '', null], [$view['state'], $view['hostname'], $view['packageName']]);
         self::assertSame(['Sign.net portal' => 'Unavailable: ' . Html::escape(self::REFUSAL)], $fields);
         self::assertSame([], $this->calls());
     }

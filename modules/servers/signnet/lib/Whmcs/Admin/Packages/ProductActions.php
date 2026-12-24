@@ -32,6 +32,13 @@ final class ProductActions
             return AdminHtml::alert('danger', ErrorText::describe($error))
                 . AdminHtml::link($request->url('packages'), 'Back to packages', 'btn btn-default');
         }
+        if (!$package->isActive) {
+            return AdminHtml::alert('warning', sprintf(
+                'Package %s is archived in Sign.net, so orders for a product selling it would fail. Activate it '
+                . 'to sell it in WHMCS.',
+                $package->code,
+            )) . AdminHtml::link($request->url('packages'), 'Back to packages', 'btn btn-default');
+        }
         $outcome = match (true) {
             !$request->isPost() => '',
             $request->action() === 'link' => $this->link($request, $package),

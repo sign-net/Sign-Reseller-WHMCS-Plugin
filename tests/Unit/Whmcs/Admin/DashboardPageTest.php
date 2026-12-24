@@ -27,7 +27,7 @@ final class DashboardPageTest extends AdminPageTestCase
         $html = $this->get(['page' => 'dashboard']);
 
         self::assertStringContainsString(
-            'Plan: Reseller Pro (Monthly). Billing window: 2025-09-16 to 2025-10-16 (UTC).',
+            'Plan: Reseller Pro (Monthly). The Used column counts 2025-09-16 to 2025-10-16 (UTC).',
             $html,
         );
         self::assertStringContainsString('Low: less than 10% left', $html);
