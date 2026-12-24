@@ -110,12 +110,12 @@ final class CustomActions
     }
 
     /**
-     * Links the service to a portal that already exists: the one whose tenant id is in the
-     * service's Username field, or else whose address or custom domain is in its Domain field. The
-     * portal may have been made anywhere, for anyone, so the activity log names its owner.
+     * Links the service to a portal that already exists. The portal may have been made anywhere, for
+     * anyone, so the activity log names its owner.
      *
      * @param array<string, mixed> $params
      *
+     * @throws PlanException When Username and Domain disagree.
      * @throws OrphanedLinkException
      * @throws ApiException
      */
@@ -127,7 +127,7 @@ final class CustomActions
         if ($link->isLive()) {
             return 'This service already manages a portal. Unlink it first.';
         }
-        $label = $this->findPortal($params);
+        $label = $this->findPortal($link, $params);
         if ($label === null) {
             return 'No portal of yours matches the tenant id in Username or the hostname in Domain.';
         }
@@ -172,6 +172,7 @@ final class CustomActions
     public function unlinkPortal(array $params): string
     {
         $link = self::managing($this->links->find((int) $params['serviceid']));
+        WhmcsServices::forgetPortal($link);
         $this->links->save($link->with([
             'tenantId' => null,
             'state' => ServiceLink::STATE_UNLINKED,
@@ -261,25 +262,46 @@ final class CustomActions
     }
 
     /**
+     * The portal whose tenant id is in the service's Username field, or else whose address or custom
+     * domain is in its Domain field. A tenant id no portal has says nothing: Username goes on holding
+     * the one of a portal since deleted.
+     *
+     * The fields of an unlinked service may still name the portal it managed before: Unlink leaves its
+     * address in Domain, and version 1.1.0 left its tenant id in Username too. So that portal is linked
+     * again only when neither field names anything else.
+     *
      * @param array<string, mixed> $params
      *
      * @throws ApiException
+     * @throws PlanException When Username and Domain disagree.
      */
-    private function findPortal(array $params): ?PrivateLabelSummary
+    private function findPortal(ServiceLink $link, array $params): ?PrivateLabelSummary
     {
         $username = strtolower(trim((string) ($params['username'] ?? '')));
-        $tenantId = preg_match(WhmcsServices::TENANT_ID_PATTERN, $username) === 1 ? $username : null;
-        $hostname = self::hostnameIn((string) ($params['domain'] ?? ''));
+        $domain = trim((string) ($params['domain'] ?? ''));
+        $hostname = self::hostnameIn($domain);
+        $byTenantId = null;
+        $byAddress = null;
         foreach ($this->client->listPrivateLabels() as $label) {
-            $isTheOne = $tenantId === null
-                ? $hostname !== null && in_array($hostname, [$label->primaryHost, $label->customDomain], true)
-                : $label->tenantId === $tenantId;
-            if ($isTheOne) {
-                return $label;
+            if ($label->tenantId === $username) {
+                $byTenantId = $label;
+            }
+            if ($hostname !== null && in_array($hostname, [$label->primaryHost, $label->customDomain], true)) {
+                $byAddress = $label;
             }
         }
+        $portal = $byTenantId ?? $byAddress;
+        // WHMCS may put a name of its own in Username, which is no tenant id.
+        $hasTenantId = preg_match(WhmcsServices::TENANT_ID_PATTERN, $username) === 1;
+        $isMixedUp = $hasTenantId && $domain !== '' && $byTenantId !== $byAddress;
+        $isEarlierOne = $link->state === ServiceLink::STATE_UNLINKED && $portal?->primaryHost === $link->hostname;
+        if ($isMixedUp && $isEarlierOne) {
+            throw new PlanException(
+                'Username and Domain do not name the same portal. Correct or empty the wrong one, save, and try again.',
+            );
+        }
 
-        return null;
+        return $portal;
     }
 
     /**

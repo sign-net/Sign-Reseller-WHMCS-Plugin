@@ -74,4 +74,16 @@ final class WhmcsServices
             ->where('id', $link->serviceId)
             ->update(['username' => (string) $link->tenantId, 'domain' => $link->hostname]);
     }
+
+    /**
+     * Takes the tenant id of a portal the service no longer manages out of its Username, where it would
+     * still name the portal to link. The Domain stays, so linking the portal again finds it.
+     */
+    public static function forgetPortal(ServiceLink $link): void
+    {
+        Capsule::table('tblhosting')
+            ->where('id', $link->serviceId)
+            ->where('username', (string) $link->tenantId)
+            ->update(['username' => '']);
+    }
 }

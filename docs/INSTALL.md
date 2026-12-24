@@ -166,7 +166,7 @@ place, then click **Retry domain attach**.
 | **Retry domain attach** | The domain shows *Not attached*, or a portal that was live no longer opens although its DNS records are in place. |
 | **Resend owner invite** | The owner's set-password link expired. Sign.net sends at most one every five minutes. |
 | **Link existing portal** | The portal already exists in Sign.net, for example one you made in the reseller console. Put its tenant id in the service's *Username* field, or its address or custom domain in *Domain*, save, then click. The client area and the welcome email then show the portal's own name, owner and DNS records. The activity log names the owner too, so you can check it is the client's: linking does not change the owner. |
-| **Unlink (keeps the portal)** | This service should stop managing its portal. The portal itself is left as it is. |
+| **Unlink (keeps the portal)** | This service should stop managing its portal, for example to manage another one. The portal itself is left as it is. The service's *Username* no longer holds its tenant id, which the activity log keeps. |
 
 ### Held orders
 
@@ -270,6 +270,9 @@ Earlier versions did not keep the name and owner of a portal you linked with **L
 client area shows none. Click **Unlink (keeps the portal)** on that service, then **Link existing portal**, to
 fill them in. Do not do this while the service is suspended: the plugin would then take the suspension as one made
 outside WHMCS, and WHMCS would not lift it when the client pays.
+
+A service you unlinked with an earlier version still has that portal's tenant id in its *Username*. Empty it
+before you link the service to another portal.
 
 ## WHMCS 8.13 and 9.0
 

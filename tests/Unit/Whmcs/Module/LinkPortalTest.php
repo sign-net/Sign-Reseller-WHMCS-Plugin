@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\Test;
 use SignNet\Tests\Support\ModuleTestCase;
 use SignNet\Tests\Support\SignNetResponses as R;
 use SignNet\Whmcs\Admin\EmailTemplateInstaller;
+use SignNet\Whmcs\Db\Rows;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
 use SignNet\Whmcs\Hooks\WelcomeEmailFields;
@@ -147,6 +148,106 @@ final class LinkPortalTest extends ModuleTestCase
         );
     }
 
+    /**
+     * @return iterable<string, array{array<string, string>, string}>
+     */
+    public static function fieldsTypedOnceUnlinked(): iterable
+    {
+        yield 'nothing' => [[], R::TENANT_ID];
+        yield 'nothing, with a Username WHMCS made up' => [['username' => 'signacme'], R::TENANT_ID];
+        yield 'nothing, with the tenant id version 1.1.0 left' => [['username' => R::TENANT_ID], R::TENANT_ID];
+        yield 'the address of another portal' => [['domain' => 'other.acme.test'], self::OTHER_TENANT];
+        yield 'the tenant id of another portal' => [['username' => self::OTHER_TENANT], self::OTHER_TENANT];
+        yield 'that tenant id in capitals, between spaces' => [
+            ['username' => ' ' . strtoupper(self::OTHER_TENANT) . ' '],
+            self::OTHER_TENANT,
+        ];
+    }
+
+    /**
+     * @param array<string, string> $typed
+     */
+    #[Test]
+    #[DataProvider('fieldsTypedOnceUnlinked')]
+    public function onceUnlinkedTheServiceTakesThePortalItsFieldsName(array $typed, string $tenantId): void
+    {
+        $labels = R::labels([R::TENANT_ID => 'sign.acme.test', self::OTHER_TENANT => 'other.acme.test']);
+        $this->transport->queueData($labels);
+        $this->transport->queueData(R::label());
+        $this->transport->queueData($labels);
+        $this->transport->queueData(R::label());
+
+        self::assertSame('success', signnet_linkPortal($this->saved(['domain' => 'sign.acme.test'])));
+        self::assertSame('success', signnet_unlinkPortal($this->saved()));
+        self::assertSame('success', signnet_linkPortal($this->saved($typed)));
+
+        self::assertSame($tenantId, $this->link()->tenantId);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, string>}>
+     */
+    public static function fieldsThatDisagreeOnceUnlinked(): iterable
+    {
+        yield 'a tenant id no portal has' => [['username' => str_repeat('c', 32)]];
+        yield 'another address, with the tenant id version 1.1.0 left' => [
+            ['username' => R::TENANT_ID, 'domain' => 'other.acme.test'],
+        ];
+        yield 'an address no portal has, with that tenant id' => [
+            ['username' => R::TENANT_ID, 'domain' => 'wrong.acme.test'],
+        ];
+        yield 'no address, with that tenant id' => [['username' => R::TENANT_ID, 'domain' => 'other']];
+    }
+
+    /**
+     * @param array<string, string> $typed
+     */
+    #[Test]
+    #[DataProvider('fieldsThatDisagreeOnceUnlinked')]
+    public function anUnlinkedServiceDoesNotGetItsEarlierPortalBackWhenAFieldNamesAnother(array $typed): void
+    {
+        $this->links->save(new ServiceLink(
+            self::SERVICE_ID,
+            $this->serverId,
+            hostname: 'sign.acme.test',
+            state: ServiceLink::STATE_UNLINKED,
+        ));
+        $this->transport->queueData(R::labels([
+            R::TENANT_ID => 'sign.acme.test',
+            self::OTHER_TENANT => 'other.acme.test',
+        ]));
+
+        self::assertSame(
+            'Username and Domain do not name the same portal. Correct or empty the wrong one, save, and try again.',
+            signnet_linkPortal($this->params($typed + ['domain' => 'sign.acme.test'])),
+        );
+        self::assertFalse($this->link()->isLinked());
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function addressesOfAPortalMadeSince(): iterable
+    {
+        yield 'another address' => ['other.acme.test'];
+        yield 'the deleted portal\'s address' => ['sign.acme.test'];
+    }
+
+    #[Test]
+    #[DataProvider('addressesOfAPortalMadeSince')]
+    public function theTenantIdOfADeletedPortalDoesNotHideTheOneInDomain(string $address): void
+    {
+        $this->linkPortal(ServiceLink::STATE_TERMINATED);
+        $this->transport->queueData(R::labels([self::OTHER_TENANT => $address]));
+        $this->transport->queueData(R::label());
+
+        self::assertSame('success', signnet_linkPortal($this->saved(['domain' => $address])));
+        self::assertSame(
+            [self::OTHER_TENANT, $address],
+            [$this->link()->tenantId, $this->link()->hostname],
+        );
+    }
+
     #[Test]
     public function nothingIsLeftOfThePortalTheServiceNamedBefore(): void
     {
@@ -171,6 +272,23 @@ final class LinkPortalTest extends ModuleTestCase
             [$this->serverId, 'sign.acme.test', '', '', self::DNS_PENDING],
             [$link->serverId, $link->hostname, $link->portalName, $link->ownerEmail, $link->domainSetup],
         );
+    }
+
+    /**
+     * The module parameters of the service once an administrator has typed $typed into its fields and saved.
+     *
+     * @param array<string, string> $typed By column of tblhosting.
+     *
+     * @return array<string, mixed>
+     */
+    private function saved(array $typed = []): array
+    {
+        $service = Capsule::table('tblhosting')->where('id', self::SERVICE_ID);
+        if ($typed !== []) {
+            (clone $service)->update($typed);
+        }
+
+        return $this->params(Rows::first((clone $service)->select('username', 'domain')) ?? []);
     }
 
     private function link(): ServiceLink

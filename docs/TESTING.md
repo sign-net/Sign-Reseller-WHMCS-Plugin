@@ -767,14 +767,25 @@ Click “Apply plan”.
 
 1. On the F2 service, click “Unlink (keeps the portal)”.
 2. Click “Link existing portal”.
+3. Click “Unlink (keeps the portal)” again. Set Domain to `p01.qa1-dns.example.com`, save, and click “Link existing
+   portal”.
+4. Set Domain back to `p02.qa1.example.com`, and Username to `00000000000000000000000000000000`, a tenant id no
+   portal has. Save, and click “Link existing portal”.
+5. Empty Username, save, and click “Link existing portal”.
 
 - [ ] After step 1:
   - “Sign.net portal” reads “Unlinked: this service no longer manages a portal. Portal address:
     p02.qa1.example.com”;
+  - the service's Username is empty, and its Domain still reads `p02.qa1.example.com`;
   - the console still lists p02;
   - the activity log has “Sign.net: service #<id> unlinked from the portal p02.qa1.example.com (tenant <id>); the
     portal itself was not changed.”
 - [ ] Step 2 links it again.
+- [ ] Step 3 says “That portal is linked to service #<id>.”, with the p01 service's id: the address in Domain says
+  which portal is meant.
+- [ ] Step 4 says “Username and Domain do not name the same portal. Correct or empty the wrong one, save, and try
+  again.”
+- [ ] Step 5 links p02 again.
 
 **F5 · normal · Retry domain attach**
 
@@ -926,8 +937,8 @@ changes the order the plugin recorded for a service, which looks the same to it.
 4. On the service, run Module Commands → “Suspend”, then click “Refresh from Sign.net”.
 5. Look at the service's Sign.net fields and the addon's Dashboard, and, as the test client, at the service in
    the client area.
-6. Click “Unlink (keeps the portal)”, then “Link existing portal”. The service's Username still holds p12's
-   tenant id.
+6. Click “Unlink (keeps the portal)”, then “Link existing portal”. The service's Domain still holds p12's
+   address.
 7. Terminate p12.
 
 - [ ] In step 2, “Refresh from Sign.net” succeeds: moving a service keeps the order it came from.
@@ -1104,6 +1115,7 @@ fails, the assumption is probably what broke.
 | A module call is an administrator's when WHMCS defines `ADMINAREA` outside the command line, so the cron and a client's payment are not | G7 (the cron's Terminate is refused), D6 (the Unsuspend after the client's payment is refused, an administrator's is not) |
 | WHMCS keeps the reason it suspended a service for in `tblhosting.suspendreason`, as it passed it to the module | D9 step 3: the Dashboard does not list the service |
 | Moving a service to another client keeps its `tblhosting.orderid` | G9 step 2: the refresh succeeds |
+| A module command is given the service's Username and Domain as the database holds them, also once the plugin has changed them | F4: after step 1 empties Username, steps 2, 3 and 5 find each portal by its address in Domain |
 
 It also checks what the plugin assumes of Sign.net's reseller console, which it calls with the API key:
 
