@@ -46,7 +46,7 @@ final class AddonsPage implements Page
             return $notice . AdminHtml::alert('danger', ErrorText::describe($error));
         }
 
-        return $notice . AddonTable::render($request, $addons);
+        return $notice . OptionWarnings::render($request, $addons) . AddonTable::render($request, $addons);
     }
 
     private function createForm(AdminRequest $request, string $failure = ''): string

@@ -90,7 +90,7 @@ final class ConfigOptionForm
             $boxes .= AdminHtml::checkbox(
                 'products[]',
                 in_array($productId, $chosen, true),
-                sprintf('%s (#%d)', $name, $productId)
+                CatalogueLabels::product($productId, $name)
                     . (isset($unsuited[$productId]) ? ': WHMCS charges it wrongly here, so untick it' : ''),
                 (string) $productId,
             );

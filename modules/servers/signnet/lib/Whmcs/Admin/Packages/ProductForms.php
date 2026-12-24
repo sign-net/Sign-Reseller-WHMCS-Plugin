@@ -97,7 +97,7 @@ final class ProductForms
     {
         $products = [];
         foreach (WhmcsCatalogue::products() as $productId => $name) {
-            $products[$productId] = sprintf('%s (#%d)', $name, $productId);
+            $products[$productId] = CatalogueLabels::product($productId, $name);
         }
         if ($products === []) {
             return '';

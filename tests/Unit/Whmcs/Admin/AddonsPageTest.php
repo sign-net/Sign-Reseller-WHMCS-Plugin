@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SignNet\Tests\Unit\Whmcs\Admin;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use SignNet\ResellerApi\Model\Addon;
 use SignNet\Tests\Support\SignNetResponses;
@@ -457,6 +458,84 @@ final class AddonsPageTest extends AdminPageTestCase
             'offered on 1 product(s). <a href="configproductoptions.php?action=managegroup&amp;id=' . $option->groupId,
             $html,
         );
+    }
+
+    #[Test]
+    public function itNamesTheProductsThatStillOfferAnAddonItArchives(): void
+    {
+        $starterId = WhmcsCatalogueSchema::insertProduct('Starter portal', 'signnet');
+        $proId = WhmcsCatalogueSchema::insertProduct('Pro & more', 'signnet');
+        WhmcsCatalogueSchema::insertProduct('Basic portal', 'signnet');
+        (new ConfigOptionFactory())->save(Addon::fromArray(ApiFixtures::addon()), 0, [$starterId, $proId]);
+        $this->queueToken();
+        $this->transport->queueData(['message' => 'Success']);
+        $this->transport->queueData(SignNetResponses::addonList(active: false));
+
+        $html = $this->post(['page' => 'addons', 'action' => 'archive', 'id' => 'add-1'], []);
+
+        self::assertStringContainsString(
+            'its code stays taken.</div><div class="alert alert-warning">Add-on SEATS5 is archived in Sign.net, but '
+            . 'WHMCS still offers it on Pro &amp; more (#2), Starter portal (#1), and orders for it fail. Untick '
+            . 'every product, or activate the add-on. <a href="addonmodules.php?module=signnet_reseller&amp;'
+            . 'page=addons&amp;action=option&amp;id=add-1">Open its configurable option</a></div>',
+            $html,
+        );
+        self::assertSame(1, substr_count($html, 'alert-warning'), 'Its other problems end when it is unticked.');
+    }
+
+    #[Test]
+    public function itPointsOutAnOptionWithNoLimitAndAProductItIsChargedWronglyOn(): void
+    {
+        $starterId = WhmcsCatalogueSchema::insertProduct('Starter portal', 'signnet');
+        $lifetimeId = WhmcsCatalogueSchema::insertProduct('Lifetime portal', 'signnet');
+        $trialId = WhmcsCatalogueSchema::insertProduct('Trial portal', 'signnet');
+        (new ConfigOptionFactory())
+            ->save(Addon::fromArray(ApiFixtures::addon()), 0, [$starterId, $lifetimeId, $trialId]);
+        Capsule::table('tblproducts')->where('id', $lifetimeId)->update(['paytype' => 'onetime']);
+        Capsule::table('tblproducts')->where('id', $trialId)->update(['paytype' => 'free']);
+        $this->queueToken();
+        $this->transport->queueData(SignNetResponses::addonList());
+
+        $html = $this->get(['page' => 'addons']);
+
+        self::assertStringContainsString(
+            'WHMCS charges add-on SEATS5 wrongly on Lifetime portal (#2), Trial portal (#3): an add-on and its '
+            . 'product must both be recurring, or both one-time. Untick it there.',
+            $html,
+        );
+        self::assertStringContainsString(
+            'One order can take any number of add-on SEATS5: its maximum is 0, which WHMCS reads as no limit. Enter '
+            . 'a maximum and save.',
+            $html,
+        );
+    }
+
+    #[Test]
+    #[DataProvider('optionsWithoutAProblem')]
+    public function itPointsOutNothingAboutAnOptionThatIsRightOrNotOffered(
+        bool $isActive,
+        int $maxQuantity,
+        bool $isHidden,
+        bool $isOffered,
+    ): void {
+        $productId = WhmcsCatalogueSchema::insertProduct('Starter portal', 'signnet');
+        (new ConfigOptionFactory())
+            ->save(Addon::fromArray(ApiFixtures::addon()), $maxQuantity, $isOffered ? [$productId] : []);
+        Capsule::table('tblproductconfigoptions')->update(['hidden' => $isHidden ? 1 : 0]);
+        $this->queueToken();
+        $this->transport->queueData(SignNetResponses::addonList(active: $isActive));
+
+        self::assertStringNotContainsString('alert-warning', $this->get(['page' => 'addons']));
+    }
+
+    /**
+     * @return iterable<string, array{bool, int, bool, bool}>
+     */
+    public static function optionsWithoutAProblem(): iterable
+    {
+        yield 'active, with a maximum' => [true, 10, false, true];
+        yield 'archived, but hidden in WHMCS' => [false, 10, true, true];
+        yield 'archived and unlimited, but offered on no product' => [false, 0, false, false];
     }
 
     /**

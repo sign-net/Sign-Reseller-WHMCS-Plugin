@@ -394,7 +394,10 @@ On QA1-SEATS, click “Configurable option”, set “Maximum quantity” to 0, 
 2. Click “Configurable option” on QA1-ONCE.
 3. In WHMCS, create a hidden product named “QA Lifetime” with the module “Sign.net Private Label”, Payment Type
    “One Time” and a price of 1.00. Click “Configurable option” on QA1-ONCE again, then on QA1-SEATS.
-4. Delete QA Lifetime.
+4. In WHMCS, change QA Lifetime's Payment Type to “Recurring”, with a monthly price of 1.00. Click
+   “Configurable option” on QA1-SEATS, tick QA Lifetime as well, and click “Save”. Then change its Payment Type to
+   “Free”, and reload the addon's Add-ons page.
+5. Delete QA Lifetime.
 
 - [ ] In step 2, the page says “priced at 20.00 <currency> per unit, one time.” Under “Offer it on” it names no
   product: it says “No one-time WHMCS product uses the Sign.net module yet.” and “On a recurring product, WHMCS
@@ -403,18 +406,27 @@ On QA1-SEATS, click “Configurable option”, set “Maximum quantity” to 0, 
 - [ ] In step 3, QA1-ONCE offers “QA Lifetime (#<id>)” and nothing else. QA1-SEATS offers QA Starter and QA Pro
   but not QA Lifetime, and says “On a one-time product, WHMCS would charge this add-on for one month only, and on
   a free one not at all.”
+- [ ] In step 4, the Add-ons page says “WHMCS charges add-on QA1-SEATS wrongly on QA Lifetime (#<id>): an add-on
+  and its product must both be recurring, or both one-time. Untick it there.”
 
 **B15 · high · An archived add-on is not sold**
 
 1. On the addon's Add-ons page, click “Archive” on QA1-ONCE, then “Configurable option”.
 2. Go back to add-ons. Click “Archive” on QA1-SEATS, then “Configurable option”.
 3. Go back to add-ons, and click “Activate” on QA1-SEATS.
+4. In WHMCS, set the maximum of the option `addon_QA1-SEATS|5 extra seats` to 0 and save. Reload the add-ons page,
+   then click “Open its configurable option”, enter 10 and click “Save”.
 
 - [ ] Archiving says “The add-on is archived. It still counts towards your 100, and its code stays taken.”
 - [ ] In step 1, “Configurable option” offers no form, and says “Add-on QA1-ONCE is archived in Sign.net, so
   orders for it would fail. Activate it to sell it in WHMCS.”
+- [ ] In step 2, archiving also says “Add-on QA1-SEATS is archived in Sign.net, but WHMCS still offers it on QA
+  Pro (#<id>), QA Starter (#<id>), and orders for it fail. Untick every product, or activate the add-on.” Step 3
+  takes this away.
 - [ ] In step 2, the form is there, since the option exists already. It says “This add-on is archived in
   Sign.net, so orders for it fail. Untick every product to stop selling it, or activate the add-on.”
+- [ ] In step 4, the add-ons page says “One order can take any number of add-on QA1-SEATS: its maximum is 0, which
+  WHMCS reads as no limit. Enter a maximum and save.” After saving, it no longer does.
 
 ### C. The first order
 

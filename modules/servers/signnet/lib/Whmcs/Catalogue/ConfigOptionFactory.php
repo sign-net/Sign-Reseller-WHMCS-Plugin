@@ -29,25 +29,36 @@ final class ConfigOptionFactory
 
     public function find(string $addonCode): ?AddonOption
     {
-        $options = Capsule::table('tblproductconfigoptions as configoption')
+        return $this->all()[strtoupper($addonCode)] ?? null;
+    }
+
+    /**
+     * @return array<array-key, AddonOption> By add-on code, in upper case. PHP turns a numeric code into an int key.
+     */
+    public function all(): array
+    {
+        $rows = Capsule::table('tblproductconfigoptions as configoption')
             ->join('tblproductconfiggroups as configgroup', 'configgroup.id', '=', 'configoption.gid')
             ->select('configoption.id', 'configoption.gid', 'configoption.optionname', 'configoption.qtymaximum')
-            ->addSelect('configgroup.name')
+            ->addSelect('configoption.hidden', 'configgroup.name')
             ->where('configoption.optionname', 'like', OrderDetails::ADDON_OPTION_PREFIX . '%')
             ->orderBy('configoption.id');
-        foreach (Rows::all($options) as $row) {
-            if (self::addonCodeOf((string) $row['optionname']) === strtoupper($addonCode)) {
-                return new AddonOption(
+        $options = [];
+        foreach (Rows::all($rows) as $row) {
+            $code = self::addonCodeOf((string) $row['optionname']);
+            if ($code !== null && !isset($options[$code])) {
+                $options[$code] = new AddonOption(
                     (int) $row['id'],
                     (int) $row['gid'],
                     htmlspecialchars_decode((string) $row['name'], ENT_QUOTES),
                     (int) $row['qtymaximum'],
                     self::linkedProductIds((int) $row['gid']),
+                    (bool) $row['hidden'],
                 );
             }
         }
 
-        return null;
+        return $options;
     }
 
     /**

@@ -114,7 +114,10 @@ seats). Then click **Configurable option** on its row, set the most units one or
 more: WHMCS reads 0 as no limit), tick the products that offer it, and click **Create configurable
 option**. The customer chooses a quantity when ordering or upgrading, and the module attaches that
 many units to their portal. To stop selling an add-on, open its **Configurable option** again,
-untick every product, and click **Save**.
+untick every product, and click **Save**. If customers already have it, hide the option in its option
+group instead: WHMCS then stops offering it, but keeps it for them. Archiving an add-on does neither,
+and orders for an archived one fail: the Add-ons page names the products that still offer it. It also
+points out an option without a maximum.
 
 WHMCS charges an option whenever it bills the product. So a one-time add-on is offered only on one-time
 products, and every other add-on only on recurring ones: on the wrong kind, the add-on would be charged
