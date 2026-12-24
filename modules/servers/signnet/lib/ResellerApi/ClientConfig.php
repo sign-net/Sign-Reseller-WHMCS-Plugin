@@ -48,13 +48,22 @@ final class ClientConfig
     }
 
     /**
-     * The SHA-256 of the API origin and the full key, which tokens and minting pauses are stored
-     * under: a token one deployment issued means nothing to another, and a key refused at a wrong
+     * The SHA-256 of the API origin and the full key, which the key's tokens and minting pauses are
+     * stored under: a token one deployment issued means nothing to another, and a key refused at a wrong
      * address should be tried again as soon as the address is corrected.
      */
     public function fingerprint(): string
     {
         return hash('sha256', $this->baseUrl . "\n" . $this->apiKey->reveal());
+    }
+
+    /**
+     * The SHA-256 of the API origin alone, for a minting pause that holds for every key: Sign.net counts a
+     * server's token requests whichever keys they are for.
+     */
+    public function addressFingerprint(): string
+    {
+        return hash('sha256', strtolower($this->baseUrl));
     }
 
     private static function normalizeBaseUrl(string $baseUrl): string

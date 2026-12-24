@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SignNet\Tests\Unit\ResellerApi;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use SignNet\ResellerApi\Auth\Scope;
 use SignNet\ResellerApi\Exception\ForbiddenException;
@@ -34,6 +35,48 @@ final class ConsoleSlugTest extends ClientTestCase
             $this->urls(),
         );
         self::assertSame(ApiFixtures::SLUG, $this->store->get($this->fingerprint())?->slug);
+    }
+
+    #[Test]
+    public function itKeepsSignNetsOwnDomainWithTheSlug(): void
+    {
+        $this->storeUsableToken(slug: null);
+        $this->queueDashboard();
+        $this->transport->queueData(ApiFixtures::quotaWithPlan());
+
+        $this->client->getQuota();
+
+        self::assertSame(ApiFixtures::BASE_HOST, $this->store->get($this->fingerprint())?->baseHost);
+        self::assertCount(2, $this->transport->requests(), 'It costs no call of its own.');
+    }
+
+    /**
+     * @param array<string, mixed> $answer
+     */
+    #[Test]
+    #[DataProvider('dashboardsWithoutABaseHost')]
+    public function aBaseHostThatIsMissingOrNoHostStopsNothing(array $answer): void
+    {
+        $this->storeUsableToken(slug: null);
+        $this->transport->queueData($answer);
+        $this->transport->queueData(ApiFixtures::quotaWithPlan());
+
+        $this->client->getQuota();
+
+        $stored = $this->store->get($this->fingerprint());
+        self::assertSame([ApiFixtures::SLUG, null], [$stored?->slug, $stored?->baseHost]);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function dashboardsWithoutABaseHost(): iterable
+    {
+        yield 'a server that does not say' => [array_diff_key(ApiFixtures::dashboard(), ['baseHost' => true])];
+        yield 'none' => [['baseHost' => null] + ApiFixtures::dashboard()];
+        yield 'empty' => [['baseHost' => ''] + ApiFixtures::dashboard()];
+        yield 'an address, not a host' => [['baseHost' => 'https://sign.test/'] + ApiFixtures::dashboard()];
+        yield 'not even text' => [['baseHost' => ['sign.test']] + ApiFixtures::dashboard()];
     }
 
     #[Test]

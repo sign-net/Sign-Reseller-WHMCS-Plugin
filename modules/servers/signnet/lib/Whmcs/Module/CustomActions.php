@@ -82,7 +82,7 @@ final class CustomActions
     }
 
     /**
-     * Sends the portal's owner a new set-password email; Sign.net allows one every five minutes.
+     * Sends the portal's owner a new set-password email, which Sign.net allows only so often.
      *
      * @param array<string, mixed> $params
      *
@@ -98,6 +98,7 @@ final class CustomActions
             return 'The portal has no owner account to invite.';
         }
         $this->client->resendInvite((string) $link->tenantId, $owner->userId);
+        $this->links->saveChanges($link, $link->with(['ownerNotEmailedAt' => null]));
         logActivity(
             sprintf('Sign.net: set-password email resent to the owner of %s.', $link->hostname),
             (int) ($params['userid'] ?? 0),

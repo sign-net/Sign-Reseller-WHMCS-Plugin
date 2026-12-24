@@ -86,7 +86,12 @@ final class Payload
 
     public function boolOrNull(string $key): ?bool
     {
-        return ($this->data[$key] ?? null) === null ? null : $this->bool($key);
+        $value = $this->data[$key] ?? null;
+        if ($value !== null && !is_bool($value)) {
+            throw $this->invalid($key, 'a boolean or null');
+        }
+
+        return $value;
     }
 
     public function object(string $key): self

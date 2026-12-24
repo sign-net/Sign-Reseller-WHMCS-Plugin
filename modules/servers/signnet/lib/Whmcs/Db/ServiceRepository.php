@@ -93,6 +93,25 @@ final class ServiceRepository
     }
 
     /**
+     * Saves only what differs between the link as it was read and as it is now, for work that waited for Sign.net
+     * in between: another request may have changed the link meanwhile, and what it saved must stay. So nothing is
+     * saved once the link names another portal, or once a value to change is no longer the one that was read.
+     */
+    public function saveChanges(ServiceLink $read, ServiceLink $now): void
+    {
+        $before = $read->toRow();
+        $changes = array_diff_assoc($now->toRow(), $before);
+        if ($changes === []) {
+            return;
+        }
+        Capsule::table(Schema::SERVICES)
+            ->where('service_id', $read->serviceId)
+            ->where('tenant_id', $read->tenantId)
+            ->where(array_intersect_key($before, $changes))
+            ->update($changes + ['updated_at' => time()]);
+    }
+
+    /**
      * Saves the link of a service that takes over a portal made before. No other link speaks for that portal from
      * then on: a deleted service's that still names it is unlinked, and one it was unlinked from gives up its
      * address, which would otherwise count as taken even after the portal is deleted.

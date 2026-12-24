@@ -12,9 +12,9 @@ use SignNet\ResellerApi\Exception\ServerException;
 use SignNet\ResellerApi\Exception\TransportException;
 use SignNet\ResellerApi\Exception\ValidationException;
 use SignNet\ResellerApi\Model\AllocationOutcome;
-use SignNet\ResellerApi\Model\DomainSetup;
 use SignNet\ResellerApi\Model\PrivateLabel;
 use SignNet\ResellerApi\Model\ProvisionRequest;
+use SignNet\ResellerApi\Model\ProvisionResult;
 use SignNet\ResellerApi\Model\Warning;
 use SignNet\ResellerApi\ResellerClient;
 use SignNet\ResellerApi\Support\Sleeper;
@@ -289,8 +289,8 @@ final class ProvisionService
     }
 
     /**
-     * Why the order cannot be provisioned now: its hostname is another service's, its package or an add-on
-     * cannot be sold, or it goes past the allowance and nobody approved that.
+     * Why the order cannot be provisioned now: its hostname is another service's or Sign.net's own, its package
+     * or an add-on cannot be sold, or it goes past the allowance and nobody approved that.
      *
      * @param array<string, mixed> $params
      */
@@ -302,6 +302,9 @@ final class ProvisionService
                 $link,
                 sprintf('Service #%d already uses %s.', $holder->serviceId, $order->hostname),
             );
+        }
+        if (SignNetDomain::covers($order->hostname)) {
+            return $this->fail($link, ErrorText::forCode(ErrorCode::HOST_UNDER_BASE));
         }
         try {
             $shortfalls = $this->converger($params)
@@ -364,7 +367,7 @@ final class ProvisionService
             );
         }
 
-        $link = $this->linkTo($link, $result->tenantId, $params, $result->domainSetup);
+        $link = $this->linkTo($link, $result, $params);
         if ($result->package !== null && $result->package->outcome === AllocationOutcome::FAILED) {
             return $this->fail($link->with(['packageState' => ServiceLink::PACKAGE_FAILED]), sprintf(
                 'The portal was created, but without its package. %s Once that is settled, run Create again.',
@@ -492,20 +495,25 @@ final class ProvisionService
     /**
      * @param array<string, mixed> $params
      */
-    private function linkTo(ServiceLink $link, string $tenantId, array $params, DomainSetup $domain): ServiceLink
+    private function linkTo(ServiceLink $link, ProvisionResult $created, array $params): ServiceLink
     {
         $link = $this->links->save($link->withoutSuspension()->with([
-            'tenantId' => $tenantId,
+            'tenantId' => $created->tenantId,
             'attemptState' => ServiceLink::ATTEMPT_NONE,
             'attemptAt' => null,
-            'domainSetup' => DomainState::toArray($domain),
+            'domainSetup' => DomainState::toArray($created->domainSetup),
             'lastError' => null,
+            'ownerNotEmailedAt' => $created->ownerEmailed ? null : time(),
         ]));
         WhmcsServices::showPortal($link);
-        logActivity(
-            sprintf('Sign.net: portal %s created for service #%d.', $link->hostname, $link->serviceId),
-            (int) ($params['userid'] ?? 0),
-        );
+        logActivity(sprintf(
+            $created->ownerEmailed
+                ? 'Sign.net: portal %s created for service #%d.'
+                : 'Sign.net: portal %s created for service #%d, but Sign.net could not send its owner the set-password '
+                    . 'email. In a few minutes, click "Resend owner invite" on the service.',
+            $link->hostname,
+            $link->serviceId,
+        ), (int) ($params['userid'] ?? 0));
 
         return $link;
     }

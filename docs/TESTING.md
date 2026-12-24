@@ -22,8 +22,9 @@ the plugin supports ([J](#j-whmcs-813)).
   exists only for testing.
 - **Sign.net allows five token requests per IP address every 15 minutes.** The plugin keeps one token per
   key and renews it about hourly, so A2 to A4, which try three keys, use three of the five. If a message says
-  “Sign.net is rate limiting these requests; try again in <n> seconds.” or “Token minting for this Sign.net API
-  key is paused until …” where the case does not expect it, wait that long. A3 expects the second.
+  “Sign.net is rate limiting these requests; try again in <n> seconds.”, “Sign.net limits how often one IP address
+  may ask for access tokens, …” or “Token minting for this Sign.net API key is paused until …” where the case does
+  not expect it, wait that long. A3 expects the last, and A7 the other two.
 - **Deleting a portal takes two steps.** The test products delete a portal only after a cancellation request. So
   where a case says to terminate a service, click “Allow deletion” on it first, then run “Terminate” within an
   hour. G1, G6 and G7 test what happens without it.
@@ -50,7 +51,7 @@ the plugin supports ([J](#j-whmcs-813)).
 |---|---|
 | **WHMCS 9.1** | A licensed install you may test on. It needs PHP 8.2, 8.3 or 8.4 with the `curl` and `json` extensions, HTTPS access to the Sign.net staging API, and a working cron. |
 | **WHMCS 8.13** | A second install on PHP 8.1, 8.2 or 8.3, for [J](#j-whmcs-813). |
-| **A test reseller on Sign.net staging** | Ask Sign.net for one, set up as [On Sign.net staging](#on-signnet-staging) says, and for the staging API host. You use its reseller console and the portals this run creates. |
+| **A test reseller on Sign.net staging** | Ask Sign.net for one, set up as [On Sign.net staging](#on-signnet-staging) says. Ask too for the staging API host, and for staging's own domain (production's is `sign.net`), which C14 needs. You use its reseller console and the portals this run creates. |
 | **A domain you control** | For the test portals' addresses. Each run adds one DNS record, in C8. This guide writes `example.com`: use your own domain instead. |
 | **Two mailboxes** | One for the test reseller's console owner. One for the WHMCS test client, who owns every test portal and so gets Sign.net's set-password emails. |
 
@@ -190,6 +191,24 @@ calls the API Sign.net has retired, so on staging its calls now fail.
 - [ ] In the module log, the first call after a new token is “GET /console/dashboard [<id>]”, and the calls
   after it name paths under “/console/<your reseller's host>/reseller/”. No entry after the upgrade names
   “/api/v1/reseller/”.
+
+**A7 · normal · Too many token requests**
+
+Sign.net gives this WHMCS no new token for up to 15 minutes after this. Do it when the full key's own token is
+fresh, soon after A2 or after a call that logged “POST /api/v1/auth/token”: a token lasts an hour, so the other
+cases can go on meanwhile.
+
+1. In the server's Password field, change the key's last character to a different letter or digit, and click
+   “Test Connection”. Do it again, with another character each time, until the message is no longer that Sign.net
+   refused the API key. The sixth click at the latest says so.
+2. Change the last character once more, and click “Test Connection”.
+3. Put the full key back, test, and save.
+
+- [ ] Step 1 ends with “Sign.net is rate limiting these requests; try again in <n> seconds. (request <id>)”.
+- [ ] Step 2 says “Sign.net limits how often one IP address may ask for access tokens, whichever API keys they are
+  for, and this server's has reached that limit. Try again after <date> <time> UTC.”, a time <n> seconds after
+  step 1, and the module log has no new “POST /api/v1/auth/token” entry for it.
+- [ ] Step 3 succeeds: the full key's own token still works.
 
 ### B. Packages and add-ons
 
@@ -483,6 +502,18 @@ On QA1-SEATS, click “Configurable option”, set “Maximum quantity” to 0, 
   needs your attention.”
 - [ ] In step 2, it says “Nothing needs your attention.” again.
 
+**B19 · normal · What Sign.net says of a refusal**
+
+1. In WHMCS, go to System Settings → Currencies and add a currency with the code `QAXX`, one letter too many on
+   purpose. If WHMCS refuses it, skip this case.
+2. On the addon, go to Packages → “New package”. Fill in Code `QA1-WORDS`, Name “QA words”, Currency `QAXX`,
+   Base price `1.00` and Included Documents 1, and click “Create package”. Then click “Cancel”.
+3. Delete the currency from WHMCS.
+
+- [ ] Step 2 is refused: “Sign.net refused the request as invalid. Sign.net says: "Invalid request: Value at key
+  "currency": Currency must be a three-letter ISO code, such as SGD." (request <id>)”
+- [ ] The form keeps what you typed, and the list has no QA1-WORDS.
+
 ### C. The first order
 
 **C1 · high · Checkout checks the portal address**
@@ -491,12 +522,15 @@ On QA1-SEATS, click “Configurable option”, set “Maximum quantity” to 0, 
    and complete the order.
 2. Empty the cart. Add QA Starter twice, both times with Portal address `p08.qa1.example.com`, and complete
    the order.
-3. Empty the cart.
+3. Empty the cart. Add QA Starter with Portal address `<b>qa1</b>`, and complete the order.
+4. Empty the cart.
 
 - [ ] Step 1 is refused: “QA Starter: "not a host" is not a valid portal address. Use a hostname such as
   sign.example.com: letters, digits and hyphens, with at least one dot.”
 - [ ] Step 2 is refused: “p08.qa1.example.com is in your cart more than once. Each portal needs its own
   address.”
+- [ ] Step 3 is refused as step 1 is, with “?” for what no address holds: “QA Starter: "?b?qa1?/b?" is not a
+  valid portal address. …”
 
 **C2 · critical · Order and pay**
 
@@ -531,14 +565,16 @@ Open the service in the admin area.
 
 **C4 · high · Resending the owner's invite**
 
-1. Within five minutes of C2, click “Resend owner invite”.
-2. After five minutes, click it again.
+Sign.net limits how often it sends a person this email, and may count the one from C2.
 
-- [ ] Step 1 is refused: “Sign.net sends a person at most one set-password email every five minutes, counting
-  the one sent when the portal was created. Try again in <n> seconds. (request <id>)”, where <n> is what is left
-  of the five minutes.
-- [ ] Step 2 succeeds, and the client's mailbox gets another set-password email.
-- [ ] The activity log has “Sign.net: set-password email resent to the owner of p01.qa1-dns.example.com.”
+1. Click “Resend owner invite” until it is refused. The sixth click at the latest is.
+2. Wait as long as the refusal says, then click it once more. Go on with the next cases meanwhile.
+
+- [ ] The refusal reads “Sign.net limits how often a person is sent the set-password email. Try again in <n>
+  minutes. (request <id>)”, or “in <n> seconds” when less than two minutes are left.
+- [ ] Step 2 succeeds. Each click that does sends the client's mailbox another set-password email.
+- [ ] For each of those, the activity log has “Sign.net: set-password email resent to the owner of
+  p01.qa1-dns.example.com.”
 
 **C5 · critical · The emails**
 
@@ -548,8 +584,9 @@ Check the test client's mailbox, or the client's Emails tab in WHMCS.
   first `&` is a plain ampersand, and the typed `&amp;` is still `&amp;`, not `&`. It also gives:
   - the address https://p01.qa1-dns.example.com;
   - the DNS record to create;
-  - that the owner's link expires after 24 hours.
-- [ ] Sign.net's own email with the set-password link has arrived too.
+  - that Sign.net emails the owner a link to set a password, which opens once the DNS records are in place and
+    works for 24 hours, and what to do once it has expired: open the portal and choose “Forgot password?”.
+- [ ] Sign.net's own email with the set-password link has arrived too, from the portal's name.
 
 **C6 · high · What Sign.net shows**
 
@@ -585,14 +622,14 @@ As the test client, open the service.
 
 **C9 · critical · The owner signs in**
 
-1. Open the set-password link from Sign.net's email and set a password.
+1. Open the set-password link from Sign.net's newest email and set a password.
 2. Sign in at https://p01.qa1-dns.example.com.
 
 - [ ] The portal opens, using the primary colour from A5.
 - [ ] The browser tab's title ends with `Tom & Jerry's "QA" <1> &amp;`, exactly as typed: the portal takes it from
   the name Sign.net holds.
-- [ ] “Theme and people” in the client area opens the portal's own page for its organisation, where the owner can
-  change its colours.
+- [ ] “Theme and people” in the client area opens the portal's own page for its organisation. There the owner can do
+  what the line under the button says: change the portal's colours and logos, and invite and remove people.
 
 **C10 · high · Create is safe to repeat**
 
@@ -633,6 +670,12 @@ it if your run is shorter.
   Sign.net then checks the address again, and the page shows any DNS record the client still has to add.”
 - [ ] After step 2 the Dashboard no longer lists it.
 - [ ] A portal less than three days old is not listed, nor is p01, which has its DNS.
+
+**C14 · normal · An address under Sign.net's own domain**
+
+As the test client, order QA Starter with Portal address `qa1.<staging's own domain>`.
+
+- [ ] Checkout refuses it: “QA Starter: Choose an address on a domain of your own, such as sign.example.com.”
 
 ### D. Suspension
 
@@ -1368,6 +1411,7 @@ It also checks what the plugin assumes of Sign.net's reseller console, which it 
 | The plugin assumes | Checked by |
 |---|---|
 | A key learns its reseller's console address (its primary host) only from `GET /console/dashboard` | A2, and I1: the log shows that call after each new token |
+| The same answer names Sign.net's own domain, which no portal's address may be under | C12 |
 | A deleted portal answers `404 ACCOUNT_GONE` and leaves the reseller's list | G4: “Portal status” reads “Deleted” |
 | Deleting a portal frees its address when the domain was never connected, and only then | G3 and G4 step 5 |
 | A taken address answers `HOST_TAKEN` | F1: “…is already in use on Sign.net…” |
@@ -1380,6 +1424,10 @@ The run cannot settle two assumptions, and it does not need to:
   that a setting changed on WHMCS's Module Settings form takes effect.
 - **Whether WHMCS gives the Sign.net package dropdown the product's server.** When it does not, the plugin
   uses the addon's Sign.net server. With a single server, as here, both give the same list.
+
+Nor can it show a portal whose owner Sign.net could not email, because nothing in WHMCS can cause that. Create
+still succeeds then, and until “Resend owner invite” does too, the service page's “Needs attention” and the
+Dashboard's “The owner was not emailed” ask for it. The automated tests cover it.
 
 ## Reporting a failure
 

@@ -158,8 +158,10 @@ use these merge fields:
 | `{$signnet_dns_records}` | The DNS records the customer still has to create, one per line |
 | `{$signnet_domain_ready}` | `yes` once the address is served, otherwise `no` |
 
-Sign.net emails the owner a set-password link that expires after 24 hours. If it expires, use
-**Resend owner invite** on the service.
+Sign.net emails the portal's owner a link to set a password, in an email of its own from the portal's
+name. The link opens on the portal, so it works only once the DNS record is in place, and for 24 hours after
+it was sent. If it has expired, or stops working, the owner can open the portal and choose **Forgot
+password?**, or you can click **Resend owner invite** on the service.
 
 ## What your customer sees
 
@@ -170,8 +172,8 @@ On the service's Overview in the client area:
   (at most once a minute). A check that fails only tells the customer it could not be done; the
   reason goes to the activity log;
 - their package and add-ons;
-- once the portal is live: **Open portal**, and a link to its Organisation page, where the owner
-  changes colours, logos and people.
+- once the portal is live: **Open portal**, and a link to its Organisation page, where the portal's
+  administrators change its colours and logos, and invite and remove people.
 
 ## Running it
 
@@ -189,7 +191,7 @@ asks, up to an hour. **Refresh from Sign.net** reads them now.
 | **Apply plan** | The portal's package or add-ons don't match the service, for example after changing the product's package. |
 | **Approve over-allowance & retry** | An order or a change of plan is held over your allowance and you want it to go ahead. The approval covers only the run it starts, and only the figures it was held with: if that run fails, or would go further past your allowance by then, approve again. |
 | **Retry domain attach** | The domain shows *Not attached*. |
-| **Resend owner invite** | The owner's set-password link expired. Sign.net sends at most one every five minutes. |
+| **Resend owner invite** | The owner's set-password link expired, or the dashboard says *The owner was not emailed*: Sign.net made the portal but could not send its owner the link. Sign.net limits how often it emails a person the link; a refusal says how long to wait. |
 | **Allow deletion** | You want to delete a portal its product protects. It deletes nothing itself: run **Terminate** within an hour (see [Terminating](#terminating)). |
 | **Link existing portal** | The portal already exists in Sign.net, for example one you made in the reseller console, or one whose WHMCS service was deleted. Put its tenant id in the service's *Username* field, or its address in *Domain*, save, then click. The activity log names the portal's owner, so you can check it is the client's: linking does not change the owner. |
 | **Unlink (keeps the portal)** | This service should stop managing its portal. The portal itself is left as it is. Sign.net is not asked, so this works after you revoke the API key or delete the server too, and so does **Terminate** once the service has no portal. |
@@ -300,6 +302,8 @@ Otherwise change the service's portal address first.
 - **Module log**: with module debug logging on (**System Logs → Module Log**), every call to
   Sign.net is logged, with the key and tokens masked. A failure's message ends with “(request <id>)”,
   and the same id marks that call in the module log.
+- **“Sign.net says: "…"”**: where the plugin has no better words for a refusal, its message quotes
+  Sign.net's. They may name a field as Sign.net's API does, such as `items.0.includedQty`.
 - **Activity log**: when a customer's **Check again** fails, they read only “We could not check your
   portal's address right now. Please try again later.” The reason is in the activity log, in an entry
   that starts “Sign.net: "Check again" on service #<id> failed:”.
@@ -336,11 +340,15 @@ Otherwise change the service's portal address first.
   addresses, and Sign.net saw your WHMCS server call from another. Add that address to the key's list,
   or use a key without one. A hosting provider may send your server's calls from an address other than
   your website's; they can tell you which.
-- **Token minting is paused**: Sign.net allows five tokens per fifteen minutes per address, and the
-  plugin shares one token across WHMCS. A refused key is paused for five minutes at that address:
-  correct the key or the hostname and run **Test Connection**, which tries a corrected one straight
-  away. A key refused because of your server's address is paused for five minutes too. A pause because
-  that limit was reached lasts until the time the message gives.
+- **Token minting is paused**: Sign.net refused the key, so the plugin waits five minutes before asking
+  about that key at that address again. Correct the key or the hostname and run **Test Connection**,
+  which tries a corrected one straight away. A key refused because of your server's address is paused for
+  five minutes too.
+- **"Sign.net limits how often one IP address may ask for access tokens…"**: Sign.net allows five such
+  requests per fifteen minutes from one address, whichever keys they are for, so another key does not help.
+  Wait until the time the message gives. The plugin shares one token per key across WHMCS and renews it
+  about hourly, so look for a server record whose key Sign.net keeps refusing, or for another WHMCS behind the
+  same address.
 
 ## Upgrading
 
@@ -359,6 +367,15 @@ plugin now tells it from a suspension made outside WHMCS. So the first time the 
 portal from Sign.net, it takes the portal's suspension as WHMCS's only if it carries the reason
 WHMCS recorded for suspending the service; otherwise the suspension was made outside WHMCS, and
 WHMCS no longer lifts it on its own.
+
+The upgrade never changes the *Sign.net Portal Welcome* email, because you may have edited it. The one
+earlier versions installed tells customers that an expired link "can be resent from this service", which only
+you can do. To take the new wording, open **System Settings → Email Templates → Sign.net Portal Welcome** and
+replace the paragraph that starts "Sign.net has emailed" with this one:
+
+> Sign.net emails {$signnet_owner_email}, the portal's owner, a link to set a password: look for an email from
+> {$signnet_portal_name}. The link opens once the DNS records are in place, and works for 24 hours after it
+> was sent. If it has expired, or stops working, open the portal and choose "Forgot password?", or contact us.
 
 ## WHMCS and PHP versions
 

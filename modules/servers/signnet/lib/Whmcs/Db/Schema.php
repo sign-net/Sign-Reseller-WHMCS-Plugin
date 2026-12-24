@@ -59,6 +59,7 @@ final class Schema
                 $table->unsignedBigInteger('whmcs_suspended_at')->nullable();
                 $table->text('held_excess')->nullable();
                 $table->unsignedInteger('deletion_allowed_at')->nullable();
+                $table->unsignedInteger('owner_not_emailed_at')->nullable();
                 $table->index(['server_id', 'hostname']);
             });
         }
@@ -85,6 +86,10 @@ final class Schema
         self::addColumn(self::SERVICES, 'deletion_allowed_at', static function (Blueprint $table): void {
             $table->unsignedInteger('deletion_allowed_at')->nullable();
         });
+        // When Sign.net made a portal but could not send its owner the set-password email.
+        self::addColumn(self::SERVICES, 'owner_not_emailed_at', static function (Blueprint $table): void {
+            $table->unsignedInteger('owner_not_emailed_at')->nullable();
+        });
 
         if (!$schema->hasTable(self::TOKENS)) {
             $schema->create(self::TOKENS, static function (Blueprint $table): void {
@@ -93,6 +98,7 @@ final class Schema
                 $table->text('scopes')->nullable();
                 $table->unsignedInteger('expires_at')->nullable();
                 $table->string('slug', 253)->nullable();
+                $table->string('base_host', 253)->nullable();
                 $table->unsignedInteger('blocked_until')->nullable();
                 $table->string('block_reason', 255)->nullable();
                 $table->unsignedInteger('updated_at');
@@ -102,6 +108,10 @@ final class Schema
         // The reseller's console slug, kept with its token since the move to the console API.
         self::addColumn(self::TOKENS, 'slug', static function (Blueprint $table): void {
             $table->string('slug', 253)->nullable();
+        });
+        // Sign.net's own domain, learnt with the slug.
+        self::addColumn(self::TOKENS, 'base_host', static function (Blueprint $table): void {
+            $table->string('base_host', 253)->nullable();
         });
 
         if (!$schema->hasTable(self::CACHE)) {

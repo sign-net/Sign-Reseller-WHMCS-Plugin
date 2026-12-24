@@ -92,7 +92,7 @@ final class PackageFormView
         };
     }
 
-    /** Sign.net's limits, which its refusal does not name; a browser counts them as Sign.net does. */
+    /** With Sign.net's limits, so the browser stops there; it counts characters as Sign.net does. */
     private static function nameAndDescription(PackageFormValues $values): string
     {
         $name = AdminHtml::input('name', $values->name, ['required' => true, 'maxlength' => '255']);

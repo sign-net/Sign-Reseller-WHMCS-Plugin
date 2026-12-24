@@ -213,6 +213,10 @@ final class AdminTab
         if ($link->lastError !== null && ($allowance === null || !TerminationGuard::isRefusal($link->lastError))) {
             $items[] = $link->lastError;
         }
+        if ($link->awaitsOwnerInvite($whmcsStatus)) {
+            $items[] = 'The portal was created, but Sign.net could not send its owner the set-password email. Click '
+                . '"Resend owner invite".';
+        }
 
         return $items;
     }

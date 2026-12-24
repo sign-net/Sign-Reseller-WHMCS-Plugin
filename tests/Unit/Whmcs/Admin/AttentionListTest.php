@@ -202,6 +202,31 @@ final class AttentionListTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function itListsPortalsWhoseOwnerSignNetCouldNotEmail(): void
+    {
+        $this->service(108, 'Active', self::live('t-108', ['ownerNotEmailedAt' => 1_900_000_000]));
+
+        $items = (new AttentionList())->build(self::listed(self::label('t-108', TenantStatus::ACTIVE)), []);
+
+        self::assertSame(['#108 The owner was not emailed'], self::summaries($items));
+        self::assertSame(
+            ['The portal was created, but Sign.net could not send its owner the set-password email. Click "Resend '
+                . 'owner invite" on the service.'],
+            $items[0]->details,
+        );
+    }
+
+    #[Test]
+    public function itAsksForNoOwnerInviteOnceWhmcsHasEndedTheService(): void
+    {
+        $this->service(109, 'Cancelled', self::live('t-109', ['ownerNotEmailedAt' => 1_900_000_000]));
+
+        $items = (new AttentionList())->build(self::listed(self::label('t-109', TenantStatus::ACTIVE)), []);
+
+        self::assertSame(['#109 Cancelled in WHMCS, live in Sign.net'], self::summaries($items));
+    }
+
+    #[Test]
     public function itListsPortalsWhoseAddressIsNotAttachedYet(): void
     {
         $this->service(107, 'Active', self::live('t-107', ['domainSetup' => ['attached' => false, 'records' => []]]));

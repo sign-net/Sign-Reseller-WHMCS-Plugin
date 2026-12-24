@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace SignNet\Whmcs\Provisioning;
 
+use SignNet\Whmcs\Support\Excerpt;
+
 /**
  * Turns what a customer typed as their portal address into the hostname Sign.net stores, and
  * refuses what Sign.net would refuse, by the same rules Sign.net applies.
@@ -15,6 +17,9 @@ final class HostnameNormalizer
     private const LABEL = '/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/D';
     /** An alphabetic top-level label, which also rules out a bare IP address. */
     private const TOP_LEVEL_LABEL = '/^[a-z]{2,}$/D';
+    /** Whatever neither a hostname, in any script, nor a web or email address holds. */
+    private const FOREIGN_CHARACTERS = '~[^\p{L}\p{M}\p{N}.:/@_ -]+~u';
+    private const MAX_QUOTED_LENGTH = 80;
 
     /**
      * "https://Portal.Example.com:443/login" becomes "portal.example.com"; an internationalised
@@ -39,7 +44,7 @@ final class HostnameNormalizer
             throw new InvalidOrderException(sprintf(
                 '"%s" is not a valid portal address. Use a hostname such as sign.example.com: letters, digits '
                 . 'and hyphens, with at least one dot.',
-                trim($input),
+                self::quotable($input),
             ));
         }
 
@@ -69,14 +74,25 @@ final class HostnameNormalizer
         if (!function_exists('idn_to_ascii')) {
             throw new InvalidOrderException(sprintf(
                 '"%s" contains non-ASCII characters. Enter its xn-- form instead.',
-                trim($input),
+                self::quotable($input),
             ));
         }
         $ascii = idn_to_ascii($host, IDNA_NONTRANSITIONAL_TO_ASCII, INTL_IDNA_VARIANT_UTS46);
         if ($ascii === false) {
-            throw new InvalidOrderException(sprintf('"%s" is not a valid portal address.', trim($input)));
+            throw new InvalidOrderException(sprintf('"%s" is not a valid portal address.', self::quotable($input)));
         }
 
         return strtolower($ascii);
+    }
+
+    /**
+     * What was typed, fit to quote: only what an address can hold, and not too much of it.
+     */
+    private static function quotable(string $input): string
+    {
+        return Excerpt::of(
+            preg_replace(self::FOREIGN_CHARACTERS, '?', trim($input)) ?? '?',
+            self::MAX_QUOTED_LENGTH,
+        );
     }
 }

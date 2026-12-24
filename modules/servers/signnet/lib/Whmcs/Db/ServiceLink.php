@@ -55,6 +55,8 @@ final class ServiceLink
      *     what an approval covers. Null when nothing is held, and for a plan an earlier version held.
      * @param int|null                    $deletionAllowedAt When an administrator last allowed Terminate to delete the
      *     portal, whatever the product's setting says; null once that portal is no longer the service's.
+     * @param int|null                    $ownerNotEmailedAt When Sign.net made the portal but could not send its
+     *     owner the set-password email; null once it has sent one.
      */
     public function __construct(
         public readonly int $serviceId,
@@ -79,6 +81,7 @@ final class ServiceLink
         public readonly ?int $whmcsSuspendedAt = null,
         public readonly ?array $heldExcess = null,
         public readonly ?int $deletionAllowedAt = null,
+        public readonly ?int $ownerNotEmailedAt = null,
     ) {
     }
 
@@ -102,6 +105,15 @@ final class ServiceLink
     public function isForOrder(?int $orderId): bool
     {
         return $orderId === null || $this->orderId === null || $this->orderId === $orderId;
+    }
+
+    /**
+     * Whether the portal's owner is still to be sent the set-password email. Not once WHMCS has ended the service:
+     * its portal is to be deleted, so nobody needs to sign in there.
+     */
+    public function awaitsOwnerInvite(?string $whmcsStatus): bool
+    {
+        return $this->ownerNotEmailedAt !== null && !in_array($whmcsStatus, WhmcsServices::ENDED_STATUSES, true);
     }
 
     /** The link once Sign.net reports its portal not suspended. */
@@ -148,6 +160,7 @@ final class ServiceLink
             'lastError' => null,
             'suspendAttemptAt' => null,
             'deletionAllowedAt' => null,
+            'ownerNotEmailedAt' => null,
         ]);
     }
 
@@ -168,6 +181,7 @@ final class ServiceLink
             'suspendAttemptAt' => null,
             'whmcsSuspendedAt' => null,
             'deletionAllowedAt' => null,
+            'ownerNotEmailedAt' => null,
         ]);
     }
 
@@ -231,6 +245,7 @@ final class ServiceLink
             'whmcs_suspended_at' => $this->whmcsSuspendedAt,
             'held_excess' => $this->heldExcess === null ? null : json_encode($this->heldExcess),
             'deletion_allowed_at' => $this->deletionAllowedAt,
+            'owner_not_emailed_at' => $this->ownerNotEmailedAt,
         ];
     }
 
@@ -263,6 +278,7 @@ final class ServiceLink
             whmcsSuspendedAt: self::nullableInt($row['whmcs_suspended_at'] ?? null),
             heldExcess: self::intMap($row['held_excess'] ?? null),
             deletionAllowedAt: self::nullableInt($row['deletion_allowed_at'] ?? null),
+            ownerNotEmailedAt: self::nullableInt($row['owner_not_emailed_at'] ?? null),
         );
     }
 

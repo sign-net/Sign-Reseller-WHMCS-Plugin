@@ -75,15 +75,25 @@ final class ErrorTextTest extends TestCase
             new RateLimitedException('x', 30),
             'Sign.net is rate limiting these requests; try again in 30 seconds.',
         ];
-        yield 'invite throttle' => [
+        yield 'an invite too soon, for minutes yet' => [
             new RateLimitedException('x', 287, 429, 'too_frequent'),
-            'Sign.net sends a person at most one set-password email every five minutes, counting the one sent '
-                . 'when the portal was created. Try again in 287 seconds.',
+            'Sign.net limits how often a person is sent the set-password email. Try again in 5 minutes.',
         ];
-        yield 'invite throttle with no wait given' => [
+        yield 'an invite too soon, for an hour yet' => [
+            new RateLimitedException('x', 3600, 429, 'too_frequent'),
+            'Sign.net limits how often a person is sent the set-password email. Try again in 60 minutes.',
+        ];
+        yield 'an invite too soon, for two minutes yet' => [
+            new RateLimitedException('x', 120, 429, 'too_frequent'),
+            'Sign.net limits how often a person is sent the set-password email. Try again in 2 minutes.',
+        ];
+        yield 'an invite too soon, for less than two minutes' => [
+            new RateLimitedException('x', 119, 429, 'too_frequent'),
+            'Sign.net limits how often a person is sent the set-password email. Try again in 119 seconds.',
+        ];
+        yield 'an invite too soon, with no wait given' => [
             new RateLimitedException('x', null, 429, 'too_frequent'),
-            'Sign.net sends a person at most one set-password email every five minutes, counting the one sent '
-                . 'when the portal was created. Try again later.',
+            'Sign.net limits how often a person is sent the set-password email. Try again later.',
         ];
         yield 'invalid request, said neutrally' => [
             new ValidationException('x', 400, 'invalid_request'),
@@ -115,12 +125,26 @@ final class ErrorTextTest extends TestCase
         ];
         yield 'portal colour' => [
             new ValidationException('x', 400, 'invalid_color'),
-            'Sign.net refused a portal colour. Check the colours in the addon\'s settings.',
+            'Sign.net refused a portal colour. Enter it in hex, such as #1976d2; a new portal takes its colours '
+                . 'from the addon\'s settings.',
         ];
         yield 'portal web address' => [
             new ValidationException('x', 400, 'invalid_url'),
-            'Sign.net refused a portal web address. Check the portal support and website URLs in the addon\'s '
-                . 'settings.',
+            'Sign.net refused a web address. Enter it in full, such as https://help.example.com; a new portal takes '
+                . 'its web addresses from the addon\'s settings.',
+        ];
+        yield 'a portal, named by its address, that is not the reseller\'s' => [
+            new NotFoundException('x', 400, 'unauthorized'),
+            'Sign.net refused: that is not one of your live portals. It may have been deleted in your Sign.net '
+                . 'console.',
+        ];
+        yield 'a person already on the portal' => [
+            new ConflictException('x', 400, 'already_in_domain'),
+            'That person is already on the portal.',
+        ];
+        yield 'an administrator Sign.net does not remove' => [
+            new ConflictException('x', 400, 'cannot_remove_owner'),
+            'Sign.net does not remove a portal\'s owner or another of its administrators.',
         ];
         yield 'not a live portal' => [
             new ValidationException('x', 400, 'invalid_target'),
@@ -204,6 +228,114 @@ final class ErrorTextTest extends TestCase
     public function itTellsTheAdministratorWhatWentWrong(ApiException $failure, string $message): void
     {
         self::assertSame($message, ErrorText::describe($failure));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function codesOfTheConsole(): iterable
+    {
+        $codes = [
+            // Making, holding and deleting a portal.
+            'OWNER_INVALID_EMAIL', 'OWNER_INVALID_NAME', 'DOMAIN_INVALID', 'HOST_RESERVED', 'HOST_UNDER_BASE',
+            'HOST_TAKEN', 'PRIVATE_LABEL_LIMIT_REACHED', 'INVALID_COLOR', 'INVALID_URL', 'TOO_MANY_SOCIAL_LINKS',
+            'INVALID_TARGET', 'SUSPENDED_BY_PLATFORM', 'NOT_A_PRIVATE_LABEL',
+            // Packages and add-ons.
+            'EMPTY_CODE', 'EMPTY_NAME', 'DUPLICATE_ITEM', 'NO_GRANTS', 'CODE_IN_USE', 'CATALOGUE_FULL',
+            'ADDON_IN_USE', 'PACKAGE_NOT_FOUND', 'ADDON_NOT_FOUND', 'PACKAGE_INACTIVE', 'ADDON_INACTIVE',
+            'NO_SUBSCRIPTION', 'NOT_ASSIGNED', 'ALREADY_ASSIGNED', 'ALREADY_ATTACHED', 'INVALID_QUANTITY',
+            'CONFIRMATION_INVALID', 'CONFIRMATION_EXPIRED',
+            // The people on a portal.
+            'UNAUTHORIZED', 'DOMAIN_NOT_FOUND', 'INVALID_EMAIL', 'INVALID_NAME', 'NAME_TOO_LONG', 'NO_PEOPLE',
+            'DUPLICATE_EMAIL', 'TOO_MANY_PEOPLE', 'ALREADY_IN_DOMAIN', 'SEAT_QUOTA_REACHED',
+            'USER_NOT_FOUND', 'CANNOT_REMOVE_OWNER',
+            // Colours and logos.
+            'DOMAIN_EMPTY', 'SAME_DOMAIN', 'NO_FILES', 'INVALID_IMAGE', 'INVALID_IMAGE_TYPE', 'INVALID_DATA',
+            'LIMIT_FILE_SIZE', 'LIMIT_FILE_COUNT', 'LIMIT_UNEXPECTED_FILE',
+            // Usage and points.
+            'INVALID_PERIOD', 'INVALID_WINDOW', 'INVALID_QUERY',
+        ];
+        foreach ($codes as $code) {
+            yield $code => [$code];
+        }
+    }
+
+    #[Test]
+    #[DataProvider('codesOfTheConsole')]
+    public function itHasWordsForEveryCodeTheConsoleAnswersAKey(string $code): void
+    {
+        self::assertStringNotContainsStringIgnoringCase($code, ErrorText::forCode($code));
+    }
+
+    /**
+     * @return iterable<string, array{ApiException, string}>
+     */
+    public static function refusalsSignNetExplainsItself(): iterable
+    {
+        yield 'an invalid request' => [
+            new ValidationException('x', 400, 'invalid_request', serverMessage: 'Its own words.'),
+            'Sign.net refused the request as invalid. Sign.net says: "Its own words."',
+        ];
+        yield 'a validation code the plugin does not know' => [
+            new ValidationException('x', 400, 'something_new', serverMessage: 'Its own words.'),
+            'Sign.net refused the request (something_new). Sign.net says: "Its own words."',
+        ];
+        yield 'a conflict the plugin does not know' => [
+            new ConflictException('x', 409, 'something_new', serverMessage: 'Its own words.'),
+            'Sign.net refused this (something_new). Sign.net says: "Its own words."',
+        ];
+        yield 'a refusal of access the plugin does not know' => [
+            new ForbiddenException('x', 403, 'something_new', serverMessage: 'Its own words.'),
+            'Sign.net refused this (something_new). Sign.net says: "Its own words."',
+        ];
+        yield 'a missing thing the plugin does not know' => [
+            new NotFoundException('x', 404, 'something_new', serverMessage: 'Its own words.'),
+            'Sign.net could not find it (something_new). Sign.net says: "Its own words."',
+        ];
+        yield 'a refusal the plugin has better words for' => [
+            new ConflictException('x', 400, 'host_taken', serverMessage: 'Its own words.'),
+            'That portal address is already in use on Sign.net.',
+        ];
+        yield 'a failure of Sign.net itself' => [
+            new ServerException('x', 500, 'internal_server_error', serverMessage: 'Its own words.'),
+            'Sign.net could not complete the request (HTTP 500). Try again later.',
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('refusalsSignNetExplainsItself')]
+    public function itAddsWhatSignNetSaysOnlyWhereThePluginHasNoBetterWords(ApiException $refusal, string $text): void
+    {
+        self::assertSame($text, ErrorText::describe($refusal));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function sentences(): iterable
+    {
+        yield 'its line breaks and control characters' => [
+            "Two\r\n\t lines\x07 and\u{202E}\u{A0} more.\n",
+            'Two lines and more.',
+        ];
+        yield 'what a page could take for HTML' => [
+            'No <script>alert(1)</script> & "quotes".',
+            'No ‹script›alert(1)‹/script› & "quotes".',
+        ];
+        yield 'a sentence of 300 characters' => [str_repeat('é', 300), str_repeat('é', 300)];
+        yield 'a longer one' => [str_repeat('é', 301), str_repeat('é', 299) . '…'];
+    }
+
+    #[Test]
+    #[DataProvider('sentences')]
+    public function itMakesWhatSignNetSaysFitToShow(string $sentence, string $shown): void
+    {
+        $refusal = new ValidationException('x', 400, 'invalid_request', serverMessage: $sentence);
+
+        self::assertSame(
+            'Sign.net refused the request as invalid. Sign.net says: "' . $shown . '"',
+            ErrorText::describe($refusal),
+        );
     }
 
     #[Test]

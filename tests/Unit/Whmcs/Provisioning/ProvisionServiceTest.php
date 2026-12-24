@@ -1043,6 +1043,28 @@ final class ProvisionServiceTest extends ModuleTestCase
     }
 
     #[Test]
+    public function itRefusesAnAddressUnderSignNetsOwnDomainOnceItKnowsThatDomain(): void
+    {
+        $order = $this->params(['customfields' => ['Portal address' => 'acme.sign.test']]);
+        $this->queueToken();
+        $this->transport->queueData(R::quota());
+        $this->transport->queueData(R::package());
+        $this->transport->queueError(400, 'HOST_UNDER_BASE');
+
+        $first = $this->service()->create($order);
+        $calls = $this->calls();
+        $again = $this->service()->create($order);
+
+        $refusal = 'Sign.net does not give a portal an address under its own domain. Ask the customer for an address '
+            . 'on a domain of their own, such as sign.example.com.';
+        self::assertStringStartsWith($refusal . ' (request ', $first, 'Sign.net itself refuses the first.');
+        self::assertContains(R::PROVISION_CALL, $calls);
+        self::assertSame($refusal, $again);
+        self::assertSame($calls, $this->calls(), 'The second asks Sign.net nothing.');
+        self::assertSame($refusal, $this->link()->lastError);
+    }
+
+    #[Test]
     public function itAsksSignNetForAHostnameADeletedPortalHad(): void
     {
         $this->links->save(new ServiceLink(
@@ -1106,6 +1128,19 @@ final class ProvisionServiceTest extends ModuleTestCase
     }
 
     #[Test]
+    public function runningCreateAgainKeepsAPortalThatIsAlreadyUnderSignNetsOwnDomain(): void
+    {
+        self::learnSignNetsOwnDomain();
+        $this->links->save(new ServiceLink(self::SERVICE_ID, $this->serverId, R::TENANT_ID, 'acme.sign.test'));
+        $this->queueToken();
+        $this->transport->queueData(R::assignment('pkg-1'));
+
+        $order = $this->params(['customfields' => ['Portal address' => 'acme.sign.test']]);
+
+        self::assertSame('success', $this->service()->create($order));
+    }
+
+    #[Test]
     public function aPackageSignNetDidNotAssignIsReportedAndRetriedByTheNextRun(): void
     {
         $this->queueToken();
@@ -1147,6 +1182,17 @@ final class ProvisionServiceTest extends ModuleTestCase
 
         self::assertStringContainsString('is not a valid portal address', $result);
         self::assertSame([], $this->calls());
+    }
+
+    #[Test]
+    public function itQuotesOnlyWhatAnAddressCouldHold(): void
+    {
+        $order = $this->params(['customfields' => ['Portal address' => '&lt;acme&gt;']]);
+
+        self::assertStringStartsWith(
+            '"?acme?" is not a valid portal address.',
+            $this->service()->create($order),
+        );
     }
 
     #[Test]

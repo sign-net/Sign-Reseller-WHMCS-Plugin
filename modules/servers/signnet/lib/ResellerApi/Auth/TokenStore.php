@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace SignNet\ResellerApi\Auth;
 
 /**
- * Where access tokens live between PHP processes, keyed by ClientConfig::fingerprint(): one
- * entry per key and API address.
+ * Where access tokens and minting pauses live between PHP processes, keyed by
+ * ClientConfig::fingerprint(): one entry per key and API address. A pause for every key at an address
+ * is kept under ClientConfig::addressFingerprint().
  *
  * The token endpoint allows only a handful of calls per IP every 15 minutes, so a store shared
  * by every process that uses the same key is what keeps the client from minting per request.
@@ -20,13 +21,13 @@ interface TokenStore
     public function clear(string $fingerprint): void;
 
     /**
-     * The Unix time until which minting a token for this key is paused, or null. A time in the
-     * past means the pause is over.
+     * The Unix time until which minting a token for this key, or at this address, is paused, or null. A
+     * time in the past means the pause is over.
      */
     public function blockedUntil(string $fingerprint): ?int;
 
     /**
-     * The reason given to the latest block() call for this key, or null.
+     * The reason given to the latest block() call for this fingerprint, or null.
      */
     public function blockReason(string $fingerprint): ?string;
 

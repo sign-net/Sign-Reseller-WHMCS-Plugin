@@ -49,6 +49,11 @@ abstract class ApiTestCase extends TestCase
         return $this->config->fingerprint();
     }
 
+    protected function addressFingerprint(): string
+    {
+        return $this->config->addressFingerprint();
+    }
+
     /**
      * A token with more than an hour left, stored with the reseller's slug unless $slug is null.
      */

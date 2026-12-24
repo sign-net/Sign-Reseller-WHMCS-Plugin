@@ -8,8 +8,8 @@ use SignNet\Whmcs\Admin\Dashboard\AttentionItem;
 use SignNet\Whmcs\Db\ServiceLink;
 
 /**
- * Orders held over the allowance, and provisioning that failed or is in doubt. Of a service WHMCS has ended only
- * the doubt matters: nobody waits for its order any more, but a portal may exist.
+ * Orders held over the allowance, provisioning that failed or is in doubt, and owners who were not emailed. Of a
+ * service WHMCS has ended only the doubt matters: nobody waits for its order any more, but a portal may exist.
  */
 final class OrderProblems
 {
@@ -18,9 +18,12 @@ final class OrderProblems
      */
     public static function of(ServiceCase $case): array
     {
-        return array_values(array_filter(
-            $case->hasEnded() ? [self::inDoubt($case)] : [self::held($case), self::failed($case), self::inDoubt($case)],
-        ));
+        return array_values(array_filter($case->hasEnded() ? [self::inDoubt($case)] : [
+            self::held($case),
+            self::failed($case),
+            self::inDoubt($case),
+            self::ownerNotEmailed($case),
+        ]));
     }
 
     private static function held(ServiceCase $case): ?AttentionItem
@@ -66,6 +69,14 @@ final class OrderProblems
             'Sign.net\'s answer never arrived. Run Create again on the service: it adopts the portal if Sign.net '
                 . 'made it.',
         ]);
+    }
+
+    private static function ownerNotEmailed(ServiceCase $case): ?AttentionItem
+    {
+        return $case->link->awaitsOwnerInvite($case->status) ? $case->item('The owner was not emailed', [
+            'The portal was created, but Sign.net could not send its owner the set-password email. Click "Resend '
+                . 'owner invite" on the service.',
+        ]) : null;
     }
 
     /**

@@ -14,12 +14,15 @@ final class ProvisionResult
 {
     /**
      * @param AllocationOutcome|null $package Null when the request asked for no package.
+     * @param bool $ownerEmailed Whether the owner was sent the set-password email. True from a server that
+     *     does not say.
      */
     public function __construct(
         public readonly string $tenantId,
         public readonly string $ownerUserId,
         public readonly DomainSetup $domainSetup,
         public readonly ?AllocationOutcome $package = null,
+        public readonly bool $ownerEmailed = true,
     ) {
     }
 
@@ -37,6 +40,7 @@ final class ProvisionResult
             $payload->string('ownerUserId'),
             $payload->decode('domainSetup', DomainSetup::fromArray(...)),
             $payload->decodeOrNull('package', AllocationOutcome::fromArray(...)),
+            $payload->boolOrNull('ownerEmailed') ?? true,
         );
     }
 }

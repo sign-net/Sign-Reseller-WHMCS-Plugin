@@ -51,6 +51,19 @@ final class ClientConfigTest extends TestCase
     }
 
     #[Test]
+    public function itFingerprintsTheAddressAloneWhicheverTheKey(): void
+    {
+        $fingerprint = (new ClientConfig('https://api-app.sign.net', self::API_KEY))->addressFingerprint();
+
+        self::assertSame(
+            $fingerprint,
+            (new ClientConfig('https://API-app.sign.net/', self::API_KEY . 'X'))->addressFingerprint(),
+        );
+        self::assertNotSame($fingerprint, (new ClientConfig('https://api.test', self::API_KEY))->addressFingerprint());
+        self::assertNotSame($fingerprint, (new ClientConfig('https://api-app.sign.net', self::API_KEY))->fingerprint());
+    }
+
+    #[Test]
     public function itRefusesAMalformedKey(): void
     {
         $this->expectException(\InvalidArgumentException::class);

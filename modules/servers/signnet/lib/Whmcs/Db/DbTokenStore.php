@@ -15,7 +15,7 @@ use WHMCS\Database\Capsule;
  * token lasts an hour, so minting per request would lock the reseller out
  * within minutes. One row per API key and Sign.net address (keyed by
  * ClientConfig::fingerprint(), so a changed key or address never reuses the
- * old one's token).
+ * old one's token), and one per Sign.net address that has made every key wait.
  */
 final class DbTokenStore implements TokenStore
 {
@@ -36,6 +36,7 @@ final class DbTokenStore implements TokenStore
             is_array($scopes) ? array_values(array_map('strval', $scopes)) : [],
             (int) $row['expires_at'],
             is_string($row['slug'] ?? null) ? $row['slug'] : null,
+            is_string($row['base_host'] ?? null) ? $row['base_host'] : null,
         );
     }
 
@@ -46,6 +47,7 @@ final class DbTokenStore implements TokenStore
             'scopes' => json_encode($token->scopes),
             'expires_at' => $token->expiresAt,
             'slug' => $token->slug,
+            'base_host' => $token->baseHost,
             'blocked_until' => null,
             'block_reason' => null,
         ]);
@@ -53,7 +55,26 @@ final class DbTokenStore implements TokenStore
 
     public function clear(string $fingerprint): void
     {
-        $this->upsert($fingerprint, ['access_token' => null, 'scopes' => null, 'expires_at' => null, 'slug' => null]);
+        $this->upsert($fingerprint, [
+            'access_token' => null,
+            'scopes' => null,
+            'expires_at' => null,
+            'slug' => null,
+            'base_host' => null,
+        ]);
+    }
+
+    /**
+     * Sign.net's own domains, as learnt with the tokens stored: one per Sign.net address, as a rule only one.
+     *
+     * @return list<string>
+     */
+    public function baseHosts(): array
+    {
+        // Whole rows, so a table the upgrade has not reached yet names none rather than fail the query.
+        $hosts = array_column(Rows::all(Capsule::table(Schema::TOKENS)), 'base_host');
+
+        return array_values(array_unique(array_filter($hosts, is_string(...))));
     }
 
     public function blockedUntil(string $fingerprint): ?int
@@ -93,12 +114,17 @@ final class DbTokenStore implements TokenStore
         return Rows::first(Capsule::table(Schema::TOKENS)->where('fingerprint', $fingerprint));
     }
 
-    /** @param array<string, mixed> $values */
+    /**
+     * Of two requests that add the same row at the same moment, both succeed and one row is kept. That can happen
+     * to an address: a request that meets its limit holds the lock of its own key only.
+     *
+     * @param array<string, mixed> $values
+     */
     private function upsert(string $fingerprint, array $values): void
     {
-        Capsule::table(Schema::TOKENS)->updateOrInsert(
-            ['fingerprint' => $fingerprint],
-            $values + ['updated_at' => time()],
-        );
+        $values += ['updated_at' => time()];
+        if (Capsule::table(Schema::TOKENS)->where('fingerprint', $fingerprint)->update($values) === 0) {
+            Capsule::table(Schema::TOKENS)->insertOrIgnore(['fingerprint' => $fingerprint] + $values);
+        }
     }
 }

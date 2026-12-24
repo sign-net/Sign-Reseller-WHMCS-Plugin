@@ -77,8 +77,32 @@ final class ErrorMappingTest extends ClientTestCase
             ConflictException::class,
             'seat_quota_reached',
         ];
+        yield '400 ALREADY_IN_DOMAIN' => [
+            400,
+            $refusal('ALREADY_IN_DOMAIN'),
+            ConflictException::class,
+            'already_in_domain',
+        ];
         yield '400 USER_NOT_FOUND' => [400, $refusal('USER_NOT_FOUND'), NotFoundException::class, 'user_not_found'];
         yield '400 NOT_ASSIGNED' => [400, $refusal('NOT_ASSIGNED'), NotFoundException::class, 'not_assigned'];
+        yield '400 DOMAIN_NOT_FOUND' => [
+            400,
+            $refusal('DOMAIN_NOT_FOUND'),
+            NotFoundException::class,
+            'domain_not_found',
+        ];
+        yield '400 UNAUTHORIZED for a portal that is not the caller\'s' => [
+            400,
+            $refusal('UNAUTHORIZED'),
+            NotFoundException::class,
+            'unauthorized',
+        ];
+        yield '400 NOT_FOUND for a portal with no settings' => [
+            400,
+            $refusal('NOT_FOUND'),
+            NotFoundException::class,
+            'not_found',
+        ];
         yield '400 in the token endpoint\'s shape' => [
             400,
             $json(['error' => 'invalid_request']),
@@ -163,6 +187,52 @@ final class ErrorMappingTest extends ClientTestCase
             $exception->getMessage(),
         );
         self::assertNoSecretsIn($exception->getMessage());
+    }
+
+    /**
+     * @return iterable<string, array{int, string, string|null}>
+     */
+    public static function sentences(): iterable
+    {
+        $console = static fn (mixed $message, string $code = 'INVALID_REQUEST'): string => json_encode([
+            'status' => 'Err',
+            'error' => ['code' => $code, 'message' => $message],
+        ], JSON_THROW_ON_ERROR);
+        $token = static fn (array $body): string => json_encode($body, JSON_THROW_ON_ERROR);
+
+        yield 'a console refusal' => [
+            400,
+            $console(" Invalid request: Value at key \"currency\": Too long.\n"),
+            'Invalid request: Value at key "currency": Too long.',
+        ];
+        yield 'a rate limit' => [429, $console('Wait a while.'), 'Wait a while.'];
+        yield 'a route it does not have' => [404, $console('No such route.', 'NOT_FOUND'), 'No such route.'];
+        yield 'a refusal of the token endpoint' => [
+            403,
+            $token(['error' => 'access_denied', 'error_description' => 'Not from this address.']),
+            'Not from this address.',
+        ];
+        yield 'a refusal of the token endpoint that says no more' => [
+            400,
+            $token(['error' => 'invalid_request']),
+            null,
+        ];
+        yield 'a blank sentence' => [400, $console("  \n"), null];
+        yield 'something that is not a sentence' => [400, $console(['x' => 1]), null];
+        yield 'a page that is not Sign.net\'s' => [502, '<html><body>Bad Gateway</body></html>', null];
+    }
+
+    #[Test]
+    #[DataProvider('sentences')]
+    public function itKeepsWhatTheBackendSaidOfTheRefusal(int $status, string $body, ?string $sentence): void
+    {
+        $this->storeUsableToken();
+        $this->transport->queue(new Response($status, ['Content-Type' => 'application/json'], $body));
+
+        $exception = $this->failingCall();
+
+        self::assertSame($sentence, $exception->serverMessage);
+        self::assertStringNotContainsString($sentence ?? 'Bad Gateway', $exception->getMessage());
     }
 
     #[Test]

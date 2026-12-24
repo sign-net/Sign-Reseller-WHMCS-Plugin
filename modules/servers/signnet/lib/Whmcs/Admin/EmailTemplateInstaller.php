@@ -31,8 +31,10 @@ final class EmailTemplateInstaller
         provider (type, name, value):</p>
         <pre>{$signnet_dns_records}</pre>
         {/if}
-        <p>Sign.net has emailed {$signnet_owner_email}, the portal's owner, a link to set a password. The link
-        expires after 24 hours; if it has expired, it can be resent from this service.</p>
+        <p>Sign.net emails {$signnet_owner_email}, the portal's owner, a link to set a password: look for an email
+        from {$signnet_portal_name}. The link opens once the DNS records are in place, and works for 24 hours
+        after it was sent. If it has expired, or stops working, open the portal and choose "Forgot password?", or
+        contact us.</p>
         <p>{$signature}</p>
         HTML;
 

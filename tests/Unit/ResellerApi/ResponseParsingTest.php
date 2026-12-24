@@ -39,6 +39,7 @@ final class ResponseParsingTest extends ClientTestCase
 
         self::assertSame(self::T, $result->tenantId);
         self::assertSame('u-owner', $result->ownerUserId);
+        self::assertTrue($result->ownerEmailed);
         self::assertTrue($result->domainSetup->attached);
         self::assertFalse($result->domainSetup->verified);
         self::assertSame('CNAME', $result->domainSetup->records[0]->type);
@@ -88,6 +89,18 @@ final class ResponseParsingTest extends ClientTestCase
         self::assertSame(AllocationOutcome::FAILED, $package->outcome);
         self::assertSame('NO_SUBSCRIPTION', $package->error);
         self::assertSame([], $package->warnings);
+    }
+
+    #[Test]
+    public function itReadsWhetherTheOwnerWasEmailed(): void
+    {
+        $answer = ApiFixtures::provisionResult();
+        $this->transport->queueData(['ownerEmailed' => false] + $answer);
+        self::assertFalse($this->provision()->ownerEmailed);
+
+        unset($answer['ownerEmailed']);
+        $this->transport->queueData($answer);
+        self::assertTrue($this->provision()->ownerEmailed, 'A server that does not say is taken to have emailed them.');
     }
 
     #[Test]
