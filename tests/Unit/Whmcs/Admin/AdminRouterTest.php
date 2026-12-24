@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SignNet\Tests\Unit\Whmcs\Admin;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use SignNet\Tests\Support\SignNetResponses;
 use SignNet\Tests\Support\WhmcsSchema;
@@ -71,6 +72,37 @@ final class AdminRouterTest extends AdminPageTestCase
         self::assertSame(
             'https://api.sign.test' . SignNetResponses::API . '/billing/packages/search',
             $this->transport->lastRequest()->url,
+        );
+    }
+
+    /**
+     * @return iterable<string, array{string, string, array<string, mixed>}>
+     */
+    public static function actionsOnlyAPostedFormMayRun(): iterable
+    {
+        foreach (['archive', 'activate'] as $action) {
+            yield "$action a package" => ['packages', $action, SignNetResponses::packageList()];
+            yield "$action an add-on" => ['addons', $action, SignNetResponses::addonList()];
+        }
+    }
+
+    /**
+     * WHMCS's token is checked on posted forms only, so nothing a link opens may change anything.
+     *
+     * @param array<string, mixed> $list
+     */
+    #[Test]
+    #[DataProvider('actionsOnlyAPostedFormMayRun')]
+    public function aLinkOnlyShowsTheList(string $page, string $action, array $list): void
+    {
+        $this->queueToken();
+        $this->transport->queueData($list);
+
+        $this->get(['page' => $page, 'action' => $action, 'id' => 'some-id']);
+
+        self::assertSame(
+            [...self::FIRST_CALLS, 'POST ' . SignNetResponses::API . "/billing/$page/search"],
+            $this->calls(),
         );
     }
 

@@ -7,6 +7,7 @@ namespace SignNet\ResellerApi;
 use SignNet\ResellerApi\Auth\TokenProvider;
 use SignNet\ResellerApi\Auth\TokenStore;
 use SignNet\ResellerApi\Exception\ApiException;
+use SignNet\ResellerApi\Exception\PrivateLabelGoneException;
 use SignNet\ResellerApi\Http\Transport;
 use SignNet\ResellerApi\Internal\Assert;
 use SignNet\ResellerApi\Internal\AuthorizedSender;
@@ -74,7 +75,7 @@ final class ResellerClient
         $this->tokens = new TokenProvider($config, $transport, $tokenStore, $clock, $sleeper);
         $this->authorized = new AuthorizedSender(
             new RequestFactory($config),
-            new RequestSender($transport, new ErrorMapper($clock), $sleeper),
+            new RequestSender($transport, new ErrorMapper($clock), $sleeper, $config->retriesTimeouts),
             $this->tokens,
             $clock,
         );
@@ -102,7 +103,7 @@ final class ResellerClient
     public function provisionPrivateLabel(ProvisionRequest $request): ProvisionResult
     {
         return $this->call('POST', '/private-labels', $request->toArray(), $this->config->provisionTimeout)
-            ->data(ProvisionResult::fromArray(...));
+            ->data([ProvisionResult::class, 'fromArray']);
     }
 
     /**
@@ -114,7 +115,7 @@ final class ResellerClient
     {
         return $this->call('GET', '/private-labels')->data(
             static fn (array $data): array => Payload::of($data)
-                ->decodeList('privateLabels', PrivateLabelSummary::fromArray(...)),
+                ->decodeList('privateLabels', [PrivateLabelSummary::class, 'fromArray']),
         );
     }
 
@@ -124,13 +125,15 @@ final class ResellerClient
      */
     public function getPrivateLabel(string $tenantId): PrivateLabel
     {
-        return $this->call('GET', self::path('/private-labels/%s', $tenantId))->data(PrivateLabel::fromArray(...));
+        return $this->call('GET', self::path('/private-labels/%s', $tenantId))
+            ->data([PrivateLabel::class, 'fromArray']);
     }
 
     /**
-     * Soft-deletes the private label for good; its hostname can never be used again. Repeating
-     * the call answers 403, because a deleted label leaves the reseller's subtree.
+     * Deletes the private label for good. Its hostname becomes free again only when its domain was
+     * never connected; otherwise the deleted label keeps it.
      *
+     * @throws PrivateLabelGoneException When it was deleted before, as every other call about it answers too.
      * @throws ApiException
      * @throws \InvalidArgumentException When an argument is blank or unusable in a URL.
      */
@@ -149,7 +152,7 @@ final class ResellerClient
     {
         return $this->call('POST', self::path('/private-labels/%s/suspend', $tenantId), self::optional([
             'reason' => $reason,
-        ]))->data(SuspensionState::fromArray(...));
+        ]))->data([SuspensionState::class, 'fromArray']);
     }
 
     /**
@@ -159,7 +162,7 @@ final class ResellerClient
     public function unsuspendPrivateLabel(string $tenantId): SuspensionState
     {
         return $this->call('POST', self::path('/private-labels/%s/unsuspend', $tenantId), [])
-            ->data(SuspensionState::fromArray(...));
+            ->data([SuspensionState::class, 'fromArray']);
     }
 
     /**
@@ -172,7 +175,7 @@ final class ResellerClient
     {
         return $this->call('POST', self::path('/private-labels/%s/domain/attach', $tenantId), [])->data(
             static fn (array $data): DomainSetup => Payload::of($data)
-                ->decode('domainSetup', DomainSetup::fromArray(...)),
+                ->decode('domainSetup', [DomainSetup::class, 'fromArray']),
         );
     }
 
@@ -185,18 +188,27 @@ final class ResellerClient
     public function listUsers(string $tenantId): array
     {
         return $this->call('GET', self::path('/private-labels/%s/members', $tenantId))->data(
-            static fn (array $data): array => Payload::of($data)->decodeList('members', PortalUser::fromArray(...)),
+            static fn (array $data): array => Payload::of($data)
+                ->decodeList('members', [PortalUser::class, 'fromArray']),
         );
     }
 
     /**
      * Adds a member, or reuses the tenant's existing user with that email.
      *
+     * @param bool $isAdmin Makes them an administrator, someone already on the tenant included. False
+     *     leaves an administrator one.
+     *
      * @throws ApiException
      * @throws \InvalidArgumentException When an argument is blank or unusable in a URL.
      */
-    public function addUser(string $tenantId, string $email, string $firstName, string $lastName): AddUserResult
-    {
+    public function addUser(
+        string $tenantId,
+        string $email,
+        string $firstName,
+        string $lastName,
+        bool $isAdmin = false,
+    ): AddUserResult {
         Assert::notBlank('email', $email);
         Assert::notBlank('first name', $firstName);
         Assert::notBlank('last name', $lastName);
@@ -205,7 +217,8 @@ final class ResellerClient
             'email' => $email,
             'firstName' => $firstName,
             'lastName' => $lastName,
-        ])->data(AddUserResult::fromArray(...));
+            'isAdmin' => $isAdmin,
+        ])->data([AddUserResult::class, 'fromArray']);
     }
 
     /**
@@ -218,9 +231,10 @@ final class ResellerClient
     }
 
     /**
-     * Sends the user a new set-password email; allowed once per user every five minutes.
+     * Sends the user a new set-password email. Sign.net limits how often a person is sent one, and refuses one
+     * too many with how long to wait.
      *
-     * @throws ApiException
+     * @throws ApiException A RateLimitedException when it is too soon.
      * @throws \InvalidArgumentException When an argument is blank or unusable in a URL.
      */
     public function resendInvite(string $tenantId, string $userId): void
@@ -235,7 +249,7 @@ final class ResellerClient
      */
     public function listPackages(): array
     {
-        return $this->search('/billing/packages/search', 'packages', PackageSummary::fromArray(...));
+        return $this->search('/billing/packages/search', 'packages', [PackageSummary::class, 'fromArray']);
     }
 
     /**
@@ -247,7 +261,7 @@ final class ResellerClient
         Assert::notBlank('package id', $packageId);
 
         return $this->call('POST', '/billing/packages/get', ['id' => $packageId], isReadOnly: true)
-            ->data(Package::fromArray(...));
+            ->data([Package::class, 'fromArray']);
     }
 
     /**
@@ -280,7 +294,7 @@ final class ResellerClient
      */
     public function listAddons(): array
     {
-        return $this->search('/billing/addons/search', 'addons', AddonSummary::fromArray(...));
+        return $this->search('/billing/addons/search', 'addons', [AddonSummary::class, 'fromArray']);
     }
 
     /**
@@ -292,7 +306,7 @@ final class ResellerClient
         Assert::notBlank('add-on id', $addonId);
 
         return $this->call('POST', '/billing/addons/get', ['id' => $addonId], isReadOnly: true)
-            ->data(Addon::fromArray(...));
+            ->data([Addon::class, 'fromArray']);
     }
 
     /**
@@ -328,7 +342,7 @@ final class ResellerClient
     {
         return $this->call('GET', self::path('/private-labels/%s/package', $tenantId))->data(
             static fn (array $data): ?Assignment => Payload::of($data)
-                ->decodeOrNull('assignment', Assignment::fromArray(...)),
+                ->decodeOrNull('assignment', [Assignment::class, 'fromArray']),
         );
     }
 
@@ -349,7 +363,7 @@ final class ResellerClient
         return $this->call('POST', self::path('/private-labels/%s/package', $tenantId), self::optional([
             'packageId' => $packageId,
             'confirmationKey' => $confirmationKey,
-        ]))->data(AllocationOutcome::fromArray(...));
+        ]))->data([AllocationOutcome::class, 'fromArray']);
     }
 
     /**
@@ -380,7 +394,7 @@ final class ResellerClient
             'addonId' => $addonId,
             'quantity' => $quantity,
             'confirmationKey' => $confirmationKey,
-        ]))->data(AllocationOutcome::fromArray(...));
+        ]))->data([AllocationOutcome::class, 'fromArray']);
     }
 
     /**
@@ -400,7 +414,7 @@ final class ResellerClient
      */
     public function getQuota(): Quota
     {
-        return $this->call('GET', '/billing/quota')->data(Quota::fromArray(...));
+        return $this->call('GET', '/billing/quota')->data([Quota::class, 'fromArray']);
     }
 
     /**
@@ -416,7 +430,7 @@ final class ResellerClient
         }
         $query = $period === null ? '' : '?period=' . rawurlencode($period);
 
-        return $this->call('GET', '/usage' . $query)->data(Usage::fromArray(...));
+        return $this->call('GET', '/usage' . $query)->data([Usage::class, 'fromArray']);
     }
 
     /**
@@ -479,7 +493,7 @@ final class ResellerClient
      */
     private static function path(string $template, string ...$segments): string
     {
-        return vsprintf($template, array_map(self::segment(...), $segments));
+        return vsprintf($template, array_map([self::class, 'segment'], $segments));
     }
 
     private static function segment(string $value): string

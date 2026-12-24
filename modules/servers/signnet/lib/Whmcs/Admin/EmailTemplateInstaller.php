@@ -10,29 +10,32 @@ use WHMCS\Database\Capsule;
 
 /**
  * The product welcome email WHMCS sends once a portal exists. Its signnet_* merge fields are filled
- * by the EmailPreSend hook (Hooks\WelcomeEmailFields).
+ * by the EmailPreSend hook (Hooks\WelcomeEmailFields). Its text does not name Sign.net: the reseller's customers
+ * may not know that name, and Sign.net's own email to the owner leaves it out too.
  */
 final class EmailTemplateInstaller
 {
     public const NAME = 'Sign.net Portal Welcome';
 
     private const TYPE = 'product';
-    private const SUBJECT = 'Your Sign.net portal is ready';
+    private const SUBJECT = 'Your portal has been set up';
     private const BODY = <<<'HTML'
         <p>Dear {$client_name},</p>
-        <p>Your Sign.net portal <strong>{$signnet_portal_name}</strong> has been set up at
+        <p>Your portal <strong>{$signnet_portal_name}</strong> has been set up at
         <a href="{$signnet_portal_url}">{$signnet_portal_url}</a>.</p>
         {if $signnet_domain_ready eq "no"}
-        <p>We are still connecting {$signnet_portal_host} to Sign.net's hosting. The portal opens once that
-        is done and the DNS records below are in place.</p>
+        <p>The portal does not open yet. It opens once the DNS records for {$signnet_portal_host} are in place
+        and have been confirmed.</p>
         {/if}
         {if $signnet_dns_records}
         <p>If you have not done so yet, create these DNS records for {$signnet_portal_host} with your DNS
         provider (type, name, value):</p>
         <pre>{$signnet_dns_records}</pre>
         {/if}
-        <p>Sign.net has emailed {$signnet_owner_email}, the portal's owner, a link to set a password. The link
-        expires after 24 hours; if it has expired, it can be resent from this service.</p>
+        <p>{$signnet_owner_email}, the portal's owner, is sent a separate email with a link to set a password: look
+        for one from {$signnet_portal_name}. The link opens once the DNS records are in place, and works for
+        24 hours after it was sent. If it has expired, or stops working, open the portal's sign-in page and
+        ask for a new password there, or contact us.</p>
         <p>{$signature}</p>
         HTML;
 

@@ -6,11 +6,14 @@ namespace SignNet\Tests\Unit\Whmcs\Support;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use SignNet\ResellerApi\Exception\TransportException;
+use SignNet\Tests\Support\FakeMysqlConnection;
 use SignNet\Tests\Support\ModuleTestCase;
 use SignNet\Tests\Support\SignNetResponses as R;
 use SignNet\Tests\Support\WhmcsSchema;
 use SignNet\Tests\Unit\ResellerApi\ApiFixtures;
 use SignNet\Whmcs\ClientFactory;
+use SignNet\Whmcs\Patience;
 
 final class ClientFactoryTest extends ModuleTestCase
 {
@@ -54,6 +57,31 @@ final class ClientFactoryTest extends ModuleTestCase
         $mint = $this->requestTo(R::TOKEN_CALL);
         self::assertSame('https://api.other.test/api/v1/auth/token', $mint->url);
         self::assertSame(self::API_KEY, self::bodyOf($mint)['api_key']);
+    }
+
+    /**
+     * @return iterable<string, array{Patience, int}>
+     */
+    public static function waitsForAToken(): iterable
+    {
+        yield 'a command' => [Patience::Command, 15];
+        yield 'the service page' => [Patience::OnePortal, 5];
+        yield 'another page' => [Patience::Page, 5];
+    }
+
+    #[Test]
+    #[DataProvider('waitsForAToken')]
+    public function itWaitsForTheTokenAnotherRequestFetchesAsLongAsItMay(Patience $patience, int $seconds): void
+    {
+        $database = FakeMysqlConnection::open('whmcs', new \ArrayObject());
+        $this->transport->queue(new TransportException('Operation timed out', true, timedOut: true));
+
+        try {
+            ClientFactory::fromParams($this->params(), $patience)->grantedScopes();
+            self::fail('Expected the token call to fail.');
+        } catch (TransportException) {
+            self::assertSame([$seconds], $database->lockWaits);
+        }
     }
 
     #[Test]

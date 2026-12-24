@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SignNet\Tests\Unit\Whmcs\Admin;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use SignNet\ResellerApi\Model\TenantStatus;
 use SignNet\Tests\Support\SignNetResponses;
@@ -26,21 +27,99 @@ final class DashboardPageTest extends AdminPageTestCase
 
         $html = $this->get(['page' => 'dashboard']);
 
-        self::assertStringContainsString(
-            'Plan: Reseller Pro (Monthly). The Used column counts 2025-09-16 to 2025-10-16 (UTC).',
-            $html,
-        );
+        self::assertStringContainsString('Plan: Reseller Pro (Monthly). This cycle began on 2025-09-16 (UTC).', $html);
         self::assertStringContainsString('Low: less than 10% left', $html);
         self::assertStringContainsString('Over-allocated by 10', $html);
         self::assertStringContainsString('<td>Documents</td><td>1000</td><td>950</td><td>5</td><td>45</td>', $html);
         self::assertStringContainsString('<td>Notarisations</td><td>200</td><td>20</td><td>0</td><td>180</td>', $html);
+        self::assertStringContainsString('Remaining is what you can still promise to portals now.', $html);
+        self::assertStringContainsString('lowers your bill only from the next cycle.', $html);
         self::assertStringContainsString('Used outside packages is what your own team used', $html);
-        self::assertStringContainsString('Not in your plan', $html);
+        self::assertStringContainsString('Used counts documents and notarisations since the cycle began.', $html);
         self::assertStringContainsString('Nothing needs your attention.', $html);
         self::assertSame(
             [...self::FIRST_CALLS, SignNetResponses::QUOTA_CALL, 'GET ' . SignNetResponses::LABELS],
             $this->calls(),
         );
+    }
+
+    /**
+     * @param array<string, int|string> $item
+     */
+    #[Test]
+    #[DataProvider('itemsAtTheirLimit')]
+    public function itSaysWhatHappensPastTheAllowance(array $item, string $lastCells): void
+    {
+        $this->queueToken();
+        $this->transport->queueData(['items' => [$item]] + ApiFixtures::quotaWithPlan());
+        $this->transport->queueData(SignNetResponses::labels());
+
+        self::assertStringContainsString($lastCells . '</td></tr>', $this->get(['page' => 'dashboard']));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, int|string>, string}>
+     */
+    public static function itemsAtTheirLimit(): iterable
+    {
+        $full = self::quotaItem('documents', included: 100, allocated: 100, remaining: 0);
+        $notBilled = '<td>Not billed; Sign.net may refuse it</td>';
+        yield 'billed past it' => [
+            ['overageBundleSize' => 50] + $full,
+            '<td>Billed in bundles of 50</td><td><span class="label label-warning">None left</span>',
+        ];
+        yield 'capped at it' => [
+            ['overageBundleSize' => 0] + $full,
+            $notBilled . '<td><span class="label label-warning">None left</span>',
+        ];
+        yield 'not said, as by an older Sign.net API' => [
+            $full,
+            '<td>12</td><td>—</td><td><span class="label label-warning">None left</span>',
+        ];
+        yield 'nothing included, but sold in bundles' => [
+            ['used' => 0, 'overageBundleSize' => 10] + self::quotaItem('documents', 0, 0, 0),
+            '<td>Documents</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>Billed in bundles of 10</td><td>',
+        ];
+        yield 'only included' => [
+            ['used' => 0, 'overageBundleSize' => 0] + self::quotaItem('documents', 100, 0, 100),
+            '<td>Documents</td><td>100</td><td>0</td><td>0</td><td>100</td><td>0</td>' . $notBilled . '<td>',
+        ];
+        yield 'only allocated' => [
+            ['used' => 0, 'overageBundleSize' => 0] + self::quotaItem('documents', 0, 5, -5, overAllocated: 5),
+            $notBilled . '<td><span class="label label-danger">Over-allocated by 5</span>',
+        ];
+        yield 'only used' => [
+            ['overageBundleSize' => 0] + self::quotaItem('documents', 0, 0, 0),
+            '<td>Documents</td><td>0</td><td>0</td><td>0</td><td>0</td><td>12</td>' . $notBilled . '<td>',
+        ];
+        yield 'only used outside packages' => [
+            ['used' => 0, 'overageBundleSize' => 0] + self::quotaItem('seats', 0, 0, -1, overAllocated: 1, ownUsed: 1),
+            $notBilled . '<td><span class="label label-danger">Over-allocated by 1</span>',
+        ];
+        yield 'nothing included, allocated or used' => [
+            ['used' => 0, 'overageBundleSize' => 0] + self::quotaItem('documents', 0, 0, 0),
+            '<td>Documents</td>' . str_repeat('<td>—</td>', 6) . '<td>Not in your plan',
+        ];
+    }
+
+    #[Test]
+    public function itSaysThatAPlanBilledOnceDoesNotRenew(): void
+    {
+        $this->queueToken();
+        $this->transport->queueData([
+            'subscription' => ['packageName' => 'Launch pack', 'billingCycle' => 'OneTime'],
+        ] + ApiFixtures::quotaWithPlan());
+        $this->transport->queueData(SignNetResponses::labels());
+
+        $html = $this->get(['page' => 'dashboard']);
+
+        self::assertStringContainsString(
+            'Plan: Launch pack (One time). It began on 2025-09-16 (UTC) and does not renew.',
+            $html,
+        );
+        self::assertStringContainsString('frees allowance at once but does not lower your bill.', $html);
+        self::assertStringContainsString('Used counts documents and notarisations since the plan began.', $html);
+        self::assertStringNotContainsString('cycle', $html);
     }
 
     #[Test]
@@ -114,6 +193,22 @@ final class DashboardPageTest extends AdminPageTestCase
 
         self::assertStringContainsString('<a href="clientsservices.php?userid=7&amp;id=101">#101</a>', $html);
         self::assertStringContainsString('Suspended in Sign.net, Active in WHMCS', $html);
+        self::assertStringContainsString(
+            'Unless that was Sign.net, run Unsuspend there to open it again.',
+            $html,
+        );
+    }
+
+    #[Test]
+    public function itDoesNotSayThatNothingNeedsAttentionWhenPortalsCouldNotBeRead(): void
+    {
+        $this->transport->queueJson(401, ['error' => 'invalid_client']);
+
+        $html = $this->get([]);
+
+        self::assertStringContainsString('Portals on the server Sign.net were not compared with Sign.net: ', $html);
+        self::assertStringContainsString('Only what WHMCS knows was checked, and none of it needs your ', $html);
+        self::assertStringNotContainsString('Nothing needs your attention.', $html);
     }
 
     #[Test]
@@ -131,7 +226,7 @@ final class DashboardPageTest extends AdminPageTestCase
 
         self::assertStringContainsString('Sign.net refused the API key.', $html);
         self::assertStringContainsString('Environment: Test', $html);
-        self::assertStringContainsString('Portals were not compared with Sign.net', $html);
+        self::assertStringContainsString('Portals on the server Sign.net were not compared with Sign.net: ', $html);
         self::assertStringContainsString('Order held: it would go over your Sign.net allowance', $html);
         self::assertSame([SignNetResponses::TOKEN_CALL], $this->calls());
     }

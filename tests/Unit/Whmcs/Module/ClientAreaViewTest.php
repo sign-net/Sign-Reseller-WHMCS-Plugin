@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SignNet\Tests\Unit\Whmcs\Module;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use SignNet\ResellerApi\Model\PrivateLabel;
@@ -24,14 +25,35 @@ final class ClientAreaViewTest extends TestCase
         'suspendReason' => null,
     ];
 
-    #[Test]
-    public function itDoesNotCallAPortalItCouldNotLoadOneBeingSetUp(): void
+    /**
+     * @return iterable<string, array{string, string, string}> The link's state, WHMCS's status for the service, and
+     *     the state the customer sees.
+     */
+    public static function portalsThatCouldNotBeRead(): iterable
     {
-        $link = new ServiceLink(serviceId: 7, serverId: 1, tenantId: 'tenant-1', hostname: 'sign.acme.test');
+        yield 'an active one' => [ServiceLink::STATE_ACTIVE, 'Active', 'unavailable'];
+        yield 'that of a service WHMCS has ended' => [ServiceLink::STATE_ACTIVE, 'Cancelled', 'unavailable'];
+        yield 'one its link knows is suspended' => [ServiceLink::STATE_SUSPENDED, 'Suspended', 'suspended'];
+    }
 
-        $view = ClientAreaView::variables(7, $link, null, true, 'Active');
+    #[Test]
+    #[DataProvider('portalsThatCouldNotBeRead')]
+    public function itDoesNotSayAPortalItCouldNotReadIsMissingOrBeingSetUp(
+        string $linkState,
+        string $whmcsStatus,
+        string $shown,
+    ): void {
+        $link = new ServiceLink(
+            serviceId: 7,
+            serverId: 1,
+            tenantId: 'tenant-1',
+            hostname: 'sign.acme.test',
+            state: $linkState,
+        );
 
-        self::assertSame(['unavailable', 'Unavailable'], [$view['state'], $view['stateLabel']]);
+        $view = ClientAreaView::variables(7, $link, null, true, $whmcsStatus);
+
+        self::assertSame([$shown, ucfirst($shown)], [$view['state'], $view['stateLabel']]);
     }
 
     #[Test]
@@ -40,6 +62,33 @@ final class ClientAreaViewTest extends TestCase
         $view = ClientAreaView::variables(7, new ServiceLink(serviceId: 7, serverId: 1), null, false, 'Pending');
 
         self::assertSame('setting_up', $view['state']);
+    }
+
+    #[Test]
+    #[DataProvider('servicesWithoutAPortalToCome')]
+    public function itPromisesNoPortalToAServiceThatIsNotGettingOne(string $linkState, string $whmcsStatus): void
+    {
+        $link = new ServiceLink(
+            serviceId: 7,
+            serverId: 1,
+            hostname: 'sign.acme.test',
+            portalName: 'Acme',
+            state: $linkState,
+        );
+
+        $view = ClientAreaView::variables(7, $link, null, false, $whmcsStatus);
+
+        self::assertSame(['no_portal', 'No portal'], [$view['state'], $view['stateLabel']]);
+        self::assertSame(['', '', null], [$view['portalName'], $view['hostname'], $view['portalUrl']]);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function servicesWithoutAPortalToCome(): iterable
+    {
+        yield 'the portal was unlinked' => [ServiceLink::STATE_UNLINKED, 'Active'];
+        yield 'the order was cancelled before it had one' => [ServiceLink::STATE_PENDING, 'Cancelled'];
+        yield 'the order was a fraud' => [ServiceLink::STATE_PENDING, 'Fraud'];
+        yield 'the service was terminated without one' => [ServiceLink::STATE_PENDING, 'Terminated'];
     }
 
     #[Test]
@@ -68,6 +117,86 @@ final class ClientAreaViewTest extends TestCase
         $view = ClientAreaView::variables(7, $link, $label, false, 'Active');
 
         self::assertSame(['dns_pending', [], true], [$view['state'], $view['dnsRecords'], $view['canCheckAgain']]);
+    }
+
+    #[Test]
+    public function aPortalThatWasLiveStaysUsableWhileSignNetCannotConfirmItsDns(): void
+    {
+        $inPlace = ['type' => 'CNAME', 'name' => 'sign.acme.test', 'value' => 'first.example.net'];
+        $guessed = ['value' => 'guess.example.net'] + $inPlace;
+        $view = self::view(
+            ['attached' => false, 'verified' => false, 'records' => [$guessed], 'note' => 'Could not read the host.'],
+            ['attached' => true, 'verified' => true, 'records' => [$inPlace], 'note' => null],
+        );
+
+        self::assertSame(['active', true], [$view['state'], $view['showLinks']]);
+        self::assertSame([true, true], [$view['isDnsUnconfirmed'], $view['canCheckAgain']]);
+        self::assertSame([$inPlace], $view['dnsRecords'], 'The records that were in place, not Sign.net\'s guess.');
+    }
+
+    #[Test]
+    #[DataProvider('statusesOfALivePortal')]
+    public function aClientReachesTheirPortalWhileWhmcsSaysTheServiceIsTheirs(string $whmcsStatus, bool $isShown): void
+    {
+        $setup = ['attached' => true, 'verified' => true, 'records' => [], 'note' => null];
+        $label = PrivateLabel::fromArray(['domainSetup' => $setup, ...self::ACTIVE] + ApiFixtures::privateLabel());
+        $link = new ServiceLink(7, 1, 'tenant-1', hostname: 'sign.acme.test', state: ServiceLink::STATE_ACTIVE);
+
+        $view = ClientAreaView::variables(7, $link, $label, false, $whmcsStatus);
+
+        self::assertSame(['active', $isShown], [$view['state'], $view['showLinks']]);
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function statusesOfALivePortal(): iterable
+    {
+        yield 'billed' => ['Active', true];
+        yield 'paid in full' => ['Completed', true];
+        yield 'ended' => ['Cancelled', false];
+    }
+
+    #[Test]
+    public function aLivePortalAsksForNothing(): void
+    {
+        $live = [
+            'attached' => true,
+            'verified' => true,
+            'records' => [['type' => 'CNAME', 'name' => 'sign.acme.test', 'value' => 'first.example.net']],
+            'note' => null,
+        ];
+
+        $view = self::view($live, $live);
+
+        self::assertSame(['active', true], [$view['state'], $view['showLinks']]);
+        self::assertSame(
+            [false, false, []],
+            [$view['isDnsUnconfirmed'], $view['canCheckAgain'], $view['dnsRecords']],
+        );
+    }
+
+    /**
+     * What the customer sees of an active portal whose domain setup Sign.net reports as $setup, while its link
+     * holds $stored.
+     *
+     * @param array<string, mixed> $setup
+     * @param array<string, mixed> $stored
+     *
+     * @return array<string, mixed>
+     */
+    private static function view(array $setup, array $stored): array
+    {
+        $link = new ServiceLink(
+            serviceId: 7,
+            serverId: 1,
+            tenantId: 'tenant-1',
+            hostname: 'sign.acme.test',
+            domainSetup: $stored,
+        );
+        $label = PrivateLabel::fromArray(['domainSetup' => $setup, ...self::ACTIVE] + ApiFixtures::privateLabel());
+
+        return ClientAreaView::variables(7, $link, $label, false, 'Active');
     }
 
     #[Test]

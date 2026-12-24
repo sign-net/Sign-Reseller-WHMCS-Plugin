@@ -11,6 +11,7 @@ use SignNet\ResellerApi\Exception\EndpointNotAvailableException;
 use SignNet\ResellerApi\Exception\ErrorCode;
 use SignNet\ResellerApi\Exception\ForbiddenException;
 use SignNet\ResellerApi\Exception\NotFoundException;
+use SignNet\ResellerApi\Exception\PrivateLabelGoneException;
 use SignNet\ResellerApi\Exception\RateLimitedException;
 use SignNet\ResellerApi\Exception\ServerException;
 use SignNet\ResellerApi\Exception\ValidationException;
@@ -32,6 +33,7 @@ final class ErrorMapper
 {
     private const CONFLICT_CODES = [
         ErrorCode::HOST_TAKEN,
+        ErrorCode::PRIVATE_LABEL_LIMIT_REACHED,
         ErrorCode::SUSPENDED_BY_PLATFORM,
         ErrorCode::CODE_IN_USE,
         ErrorCode::CATALOGUE_FULL,
@@ -43,12 +45,17 @@ final class ErrorMapper
         ErrorCode::ALREADY_ATTACHED,
         ErrorCode::CANNOT_REMOVE_OWNER,
         ErrorCode::SEAT_QUOTA_REACHED,
+        ErrorCode::ALREADY_IN_DOMAIN,
     ];
     private const NOT_FOUND_CODES = [
         ErrorCode::PACKAGE_NOT_FOUND,
         ErrorCode::ADDON_NOT_FOUND,
         ErrorCode::USER_NOT_FOUND,
         ErrorCode::NOT_ASSIGNED,
+        ErrorCode::NOT_FOUND,
+        ErrorCode::DOMAIN_NOT_FOUND,
+        // At 400 it is said of a portal named by its address that is not a live one of the caller's.
+        ErrorCode::UNAUTHORIZED,
     ];
 
     public function __construct(private readonly Clock $clock)
@@ -77,6 +84,8 @@ final class ErrorMapper
                 $error->code,
                 $requestId,
                 $rateLimit,
+                null,
+                $error->message,
             );
         }
         if (!$error->isRecognized) {
@@ -95,31 +104,29 @@ final class ErrorMapper
             $status,
             $error->code === null ? '' : ' (' . $error->code . ')',
         );
+        $class = self::exceptionClass($status, $error->code);
 
-        return match ($status) {
-            400 => self::refusal($message, $error->code, $requestId, $rateLimit),
-            401 => new AuthenticationException($message, $status, $error->code, $requestId, $rateLimit),
-            403 => new ForbiddenException($message, $status, $error->code, $requestId, $rateLimit),
-            404 => new NotFoundException($message, $status, $error->code, $requestId, $rateLimit),
-            409 => new ConflictException($message, $status, $error->code, $requestId, $rateLimit),
-            default => new ServerException($message, $status, $error->code, $requestId, $rateLimit),
-        };
+        return new $class($message, $status, $error->code, $requestId, $rateLimit, null, $error->message);
     }
 
-    private static function refusal(
-        string $message,
-        ?string $code,
-        ?string $requestId,
-        ?RateLimitInfo $rateLimit,
-    ): ApiException {
-        if (in_array($code, self::CONFLICT_CODES, true)) {
-            return new ConflictException($message, 400, $code, $requestId, $rateLimit);
-        }
-        if (in_array($code, self::NOT_FOUND_CODES, true)) {
-            return new NotFoundException($message, 400, $code, $requestId, $rateLimit);
-        }
-
-        return new ValidationException($message, 400, $code, $requestId, $rateLimit);
+    /**
+     * @return class-string<ConflictException|NotFoundException|ValidationException|AuthenticationException
+     *     |ForbiddenException|PrivateLabelGoneException|ServerException>
+     */
+    private static function exceptionClass(int $status, ?string $code): string
+    {
+        return match ($status) {
+            400 => match (true) {
+                in_array($code, self::CONFLICT_CODES, true) => ConflictException::class,
+                in_array($code, self::NOT_FOUND_CODES, true) => NotFoundException::class,
+                default => ValidationException::class,
+            },
+            401 => AuthenticationException::class,
+            403 => ForbiddenException::class,
+            404 => $code === ErrorCode::ACCOUNT_GONE ? PrivateLabelGoneException::class : NotFoundException::class,
+            409 => ConflictException::class,
+            default => ServerException::class,
+        };
     }
 
     private function rateLimited(
@@ -141,6 +148,8 @@ final class ErrorMapper
             $error->code,
             $requestId,
             $rateLimit,
+            null,
+            $error->message,
         );
     }
 }

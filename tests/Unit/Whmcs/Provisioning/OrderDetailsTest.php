@@ -42,7 +42,6 @@ final class OrderDetailsTest extends TestCase
         self::assertSame('ada@acme.test', $order->ownerEmail);
         self::assertSame('Ada', $order->ownerFirstName);
         self::assertSame('Lovelace', $order->ownerLastName);
-        self::assertSame('https://sign.acme.test', $order->portalUrl());
     }
 
     #[Test]
@@ -116,14 +115,14 @@ final class OrderDetailsTest extends TestCase
     #[Test]
     public function itReadsAddOnQuantitiesFromTheirConfigurableOptions(): void
     {
-        $order = OrderDetails::fromParams(self::params(['configoptions' => [
+        $quantities = OrderDetails::addonQuantitiesFrom(self::params(['configoptions' => [
             'addon_seats5' => '3',
             'addon_DOCS500|500 extra documents' => 0,
             'Support level' => 'Gold',
             'addon_bad' => '-2',
         ]]));
 
-        self::assertSame(['SEATS5' => 3, 'DOCS500' => 0, 'BAD' => 0], $order->addonQuantities);
+        self::assertSame(['SEATS5' => 3, 'DOCS500' => 0, 'BAD' => 0], $quantities);
     }
 
     #[Test]

@@ -63,6 +63,18 @@ final class AdminHtml
     }
 
     /**
+     * Help on a whole group of controls, one point per line.
+     *
+     * @param list<string> $texts
+     */
+    public static function helpList(array $texts): string
+    {
+        $items = array_map(static fn (string $text): string => '<li>' . Html::escape($text) . '</li>', $texts);
+
+        return '<ul class="help-block">' . implode('', $items) . '</ul>';
+    }
+
+    /**
      * @param array<string, string|bool> $attributes Replace the defaults, type="text" and class="form-control".
      */
     public static function input(string $name, string $value, array $attributes = []): string

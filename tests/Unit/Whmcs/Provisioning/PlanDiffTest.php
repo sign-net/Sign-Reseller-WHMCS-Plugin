@@ -28,7 +28,7 @@ final class PlanDiffTest extends TestCase
     {
         $diff = PlanDiff::between(self::assignment('pkg-1', [self::addon('add-1', 2)]), 'pkg-1', ['add-1' => 2]);
 
-        self::assertTrue($diff->isEmpty());
+        self::assertEquals(PlanDiff::attaching([]), $diff);
     }
 
     #[Test]
@@ -67,7 +67,10 @@ final class PlanDiffTest extends TestCase
         self::assertTrue($diff->unassign);
         self::assertTrue($diff->assign);
         self::assertCount(2, $diff->warnings);
-        self::assertStringContainsString('Add-on EXTRA (x1) was attached in Sign.net', $diff->warnings[1]);
+        self::assertSame(
+            'Add-on EXTRA (x1) is not offered on the new product, so it ends with the old package.',
+            $diff->warnings[1],
+        );
     }
 
     /**

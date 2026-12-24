@@ -43,15 +43,19 @@ final class FakeTransport implements Transport
     }
 
     /**
-     * A console endpoint's refusal with error code $code, in its envelope.
+     * A console endpoint's refusal with error code $code, explained by $message, in its envelope.
      *
      * @param array<string, string> $headers
      */
-    public function queueError(int $status, string $code, array $headers = []): void
-    {
+    public function queueError(
+        int $status,
+        string $code,
+        array $headers = [],
+        string $message = 'Refused by the fake Sign.net.',
+    ): void {
         $this->queueJson($status, [
             'status' => $status >= 500 ? 'Fail' : 'Err',
-            'error' => ['code' => strtoupper($code), 'message' => 'Refused by the fake Sign.net.'],
+            'error' => ['code' => strtoupper($code), 'message' => $message],
         ], $headers);
     }
 

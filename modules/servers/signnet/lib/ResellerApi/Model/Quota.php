@@ -40,11 +40,11 @@ final class Quota
         $window = $payload->objectOrNull('window');
 
         return new self(
-            $payload->decodeOrNull('subscription', QuotaPlan::fromArray(...)),
+            $payload->decodeOrNull('subscription', [QuotaPlan::class, 'fromArray']),
             $window?->int('from'),
             $window?->int('to'),
-            $payload->decodeList('items', QuotaItem::fromArray(...)),
-            $payload->decodeList('byPrivateLabel', QuotaPrivateLabel::fromArray(...)),
+            $payload->decodeList('items', [QuotaItem::class, 'fromArray']),
+            $payload->decodeList('byPrivateLabel', [QuotaPrivateLabel::class, 'fromArray']),
         );
     }
 
@@ -53,11 +53,25 @@ final class Quota
         return $this->plan !== null;
     }
 
+    /**
+     * Sign.net lists every item, one the plan has none of with 0 included, so a missing one has nothing left.
+     */
     public function item(string $itemCode): ?QuotaItem
     {
         foreach ($this->items as $item) {
             if ($item->itemCode === $itemCode) {
                 return $item;
+            }
+        }
+
+        return null;
+    }
+
+    public function privateLabel(string $tenantId): ?QuotaPrivateLabel
+    {
+        foreach ($this->privateLabels as $label) {
+            if ($label->tenantId === $tenantId) {
+                return $label;
             }
         }
 

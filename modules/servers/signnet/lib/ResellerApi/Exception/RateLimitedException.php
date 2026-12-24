@@ -23,7 +23,8 @@ final class RateLimitedException extends ApiException
         ?string $requestId = null,
         ?RateLimitInfo $rateLimit = null,
         ?\Throwable $previous = null,
+        ?string $serverMessage = null,
     ) {
-        parent::__construct($message, $httpStatus, $errorCode, $requestId, $rateLimit, $previous);
+        parent::__construct($message, $httpStatus, $errorCode, $requestId, $rateLimit, $previous, $serverMessage);
     }
 }

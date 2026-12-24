@@ -2,7 +2,8 @@
 
 /**
  * Sign.net Reseller addon hooks: checkout validation of portal addresses, the welcome email's merge
- * fields, and a warning when a service with a live portal is deleted.
+ * fields, a warning when a service is deleted whose portal is live, or may exist, and a check of new
+ * portals' addresses whenever WHMCS's cron runs.
  *
  * WHMCS loads this file on every page while the addon is active; each hook hands over to a class in
  * SignNet\Whmcs\Hooks, and HookGuard keeps a plugin failure from breaking the page.
@@ -14,17 +15,32 @@ if (!defined('WHMCS')) {
     die('This file cannot be accessed directly');
 }
 
-require_once __DIR__ . '/../../servers/signnet/lib/autoload.php';
+$signnetAutoload = __DIR__ . '/../../servers/signnet/lib/autoload.php';
+if (is_file($signnetAutoload)) {
+    require_once $signnetAutoload;
+}
 
-add_hook('ShoppingCartValidateCheckout', 1, static function (): array {
-    return \SignNet\Whmcs\Hooks\HookGuard::run(
-        'ShoppingCartValidateCheckout',
-        static fn (): array => (new \SignNet\Whmcs\Hooks\CartValidator())->validate(
-            $_SESSION['cart']['products'] ?? [],
-        ),
-        [],
-    );
-});
+// The classes are in the server module's folder. When it is missing or incomplete, WHMCS's pages must still
+// open, so nothing is hooked; the addon's page says what is wrong.
+if (!class_exists(\SignNet\Whmcs\Hooks\HookGuard::class)) {
+    return;
+}
+
+add_hook(
+    'ShoppingCartValidateCheckout',
+    1,
+    /** @param array<string, mixed> $vars */
+    static function (array $vars): array {
+        return \SignNet\Whmcs\Hooks\HookGuard::run(
+            'ShoppingCartValidateCheckout',
+            static fn (): array => (new \SignNet\Whmcs\Hooks\CartValidator())->validate(
+                $_SESSION['cart']['products'] ?? [],
+                $vars,
+            ),
+            [],
+        );
+    },
+);
 
 add_hook(
     'EmailPreSend',
@@ -38,6 +54,27 @@ add_hook(
         );
     },
 );
+
+add_hook(
+    'ClientAreaPageProductDetails',
+    1,
+    /** @param array<string, mixed> $vars */
+    static function (array $vars): array {
+        return \SignNet\Whmcs\Hooks\HookGuard::run(
+            'ClientAreaPageProductDetails',
+            static fn (): array => (new \SignNet\Whmcs\Hooks\ProductPage())->variables($vars),
+            [],
+        );
+    },
+);
+
+add_hook('AfterCronJob', 1, static function (): void {
+    \SignNet\Whmcs\Hooks\HookGuard::run(
+        'AfterCronJob',
+        static fn () => (new \SignNet\Whmcs\Hooks\AddressCheck())->run(),
+        null,
+    );
+});
 
 add_hook(
     'ServiceDelete',

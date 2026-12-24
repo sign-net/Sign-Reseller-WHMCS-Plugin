@@ -11,6 +11,7 @@ use SignNet\ResellerApi\Auth\TokenStore;
 use SignNet\ResellerApi\ClientConfig;
 use SignNet\ResellerApi\Exception\AuthenticationException;
 use SignNet\ResellerApi\Exception\ErrorCode;
+use SignNet\ResellerApi\Exception\ForbiddenException;
 use SignNet\ResellerApi\Exception\RateLimitedException;
 use SignNet\ResellerApi\Exception\ServerException;
 use SignNet\ResellerApi\Exception\TransportException;
@@ -136,21 +137,50 @@ final class TokenProviderTest extends ApiTestCase
     }
 
     #[Test]
+    public function itPausesMintingForFiveMinutesWhenTheKeyMayNotBeUsedFromHere(): void
+    {
+        $this->transport->queueJson(403, [
+            'error' => 'access_denied',
+            'error_description' => 'This API key cannot be used from this address.',
+        ]);
+        $provider = $this->provider();
+
+        $first = $this->catchForbidden(static fn () => $provider->token());
+        self::assertSame(ErrorCode::ACCESS_DENIED, $first->errorCode);
+        self::assertSame(403, $first->httpStatus);
+        self::assertSame($this->clock->now() + 300, $this->store->blockedUntil($this->fingerprint()));
+
+        $this->clock->advance(299);
+        $paused = $this->catchForbidden(static fn () => $provider->token());
+        self::assertSame(ErrorCode::ACCESS_DENIED, $paused->errorCode);
+        self::assertNull($paused->httpStatus);
+        self::assertCount(1, $this->transport->requests());
+
+        $this->clock->advance(1);
+        $this->queueTokenResponse();
+        self::assertSame(self::MINTED_TOKEN, $provider->token()->token);
+    }
+
+    #[Test]
     public function aKeyRefusedAtOneAddressIsTriedAtAnotherStraightAway(): void
     {
         $this->transport->queueJson(401, ['error' => 'invalid_client']);
         $this->catchAuthentication(fn () => $this->provider()->token());
         $this->queueTokenResponse();
-        $elsewhere = new TokenProvider(
-            new ClientConfig('https://other.example.test', self::API_KEY),
-            $this->transport,
-            $this->store,
-            $this->clock,
-            $this->sleeper,
-        );
+        $elsewhere = $this->provider(config: new ClientConfig('https://other.example.test', self::API_KEY));
 
         self::assertSame(self::MINTED_TOKEN, $elsewhere->token()->token);
         self::assertSame('https://other.example.test/api/v1/auth/token', $this->transport->lastRequest()->url);
+    }
+
+    #[Test]
+    public function anotherKeyAtAnAddressThatRefusedOneIsTriedStraightAway(): void
+    {
+        $this->transport->queueJson(401, ['error' => 'invalid_client']);
+        $this->catchAuthentication(fn () => $this->provider()->token());
+        $this->queueTokenResponse();
+
+        self::assertSame(self::MINTED_TOKEN, $this->provider(config: $this->otherKey())->token()->token);
     }
 
     #[Test]
@@ -165,13 +195,63 @@ final class TokenProviderTest extends ApiTestCase
 
         $first = $this->catchRateLimited(static fn () => $provider->token());
         self::assertSame(120, $first->retryAfterSeconds);
-        self::assertSame($this->clock->now() + 120, $this->store->blockedUntil($this->fingerprint()));
+        self::assertSame($this->clock->now() + 120, $this->store->blockedUntil($this->addressFingerprint()));
 
         $this->clock->advance(20);
         $paused = $this->catchRateLimited(static fn () => $provider->token());
         self::assertSame(100, $paused->retryAfterSeconds);
         self::assertNull($paused->httpStatus);
         self::assertCount(1, $this->transport->requests());
+    }
+
+    #[Test]
+    public function everyKeyAtAnAddressWaitsOnceItIsRateLimited(): void
+    {
+        $this->transport->queueJson(429, ['error' => 'Too many requests'], ['Retry-After' => '120']);
+        $this->catchRateLimited(fn () => $this->provider()->token());
+        $anotherKey = $this->provider(config: $this->otherKey());
+
+        $this->clock->advance(20);
+        $paused = $this->catchRateLimited(static fn () => $anotherKey->token());
+        self::assertSame([null, 100], [$paused->httpStatus, $paused->retryAfterSeconds]);
+        self::assertSame(
+            'Sign.net limits how often one IP address may ask for access tokens, whichever API keys they are for, and '
+                . 'this server\'s has reached that limit. Try again after '
+                . gmdate('Y-m-d H:i:s', $this->clock->now() + 100) . ' UTC.',
+            $paused->getMessage(),
+        );
+        self::assertCount(1, $this->transport->requests());
+
+        $this->clock->advance(100);
+        $this->queueTokenResponse();
+        self::assertSame(self::MINTED_TOKEN, $anotherKey->token()->token);
+    }
+
+    #[Test]
+    public function aRefusedKeyIsToldOfTheWaitACorrectedOneWouldMeetToo(): void
+    {
+        $this->transport->queueJson(401, ['error' => 'invalid_client']);
+        $this->catchAuthentication(fn () => $this->provider()->token());
+        $this->transport->queueJson(429, ['error' => 'Too many requests'], ['Retry-After' => '120']);
+        $this->catchRateLimited(fn () => $this->provider(config: $this->otherKey())->token());
+
+        self::assertSame(120, $this->catchRateLimited(fn () => $this->provider()->token())->retryAfterSeconds);
+
+        $this->clock->advance(120);
+        $paused = $this->catchAuthentication(fn () => $this->provider()->token());
+        self::assertSame([null, ErrorCode::INVALID_CLIENT], [$paused->httpStatus, $paused->errorCode]);
+        self::assertCount(2, $this->transport->requests());
+    }
+
+    #[Test]
+    public function aRateLimitAtOneAddressDoesNotHoldUpAnother(): void
+    {
+        $this->transport->queueJson(429, ['error' => 'Too many requests'], ['Retry-After' => '120']);
+        $this->catchRateLimited(fn () => $this->provider()->token());
+        $this->queueTokenResponse();
+        $elsewhere = $this->provider(config: new ClientConfig('https://other.example.test', self::API_KEY));
+
+        self::assertSame(self::MINTED_TOKEN, $elsewhere->token()->token);
     }
 
     #[Test]
@@ -187,7 +267,7 @@ final class TokenProviderTest extends ApiTestCase
         $exception = $this->catchRateLimited(fn () => $this->provider()->token());
 
         self::assertSame(600, $exception->retryAfterSeconds);
-        self::assertSame($retryAt, $this->store->blockedUntil($this->fingerprint()));
+        self::assertSame($retryAt, $this->store->blockedUntil($this->addressFingerprint()));
     }
 
     #[Test]
@@ -197,7 +277,7 @@ final class TokenProviderTest extends ApiTestCase
 
         $this->catchRateLimited(fn () => $this->provider()->token());
 
-        self::assertSame($this->clock->now() + 900, $this->store->blockedUntil($this->fingerprint()));
+        self::assertSame($this->clock->now() + 900, $this->store->blockedUntil($this->addressFingerprint()));
     }
 
     #[Test]
@@ -278,22 +358,35 @@ final class TokenProviderTest extends ApiTestCase
     }
 
     #[Test]
-    public function itRemembersTheSlugWithTheStoredToken(): void
+    public function itRemembersTheConsoleWithTheStoredToken(): void
     {
         $this->storeUsableToken(slug: null);
 
-        $this->provider()->rememberSlug('reseller.sign.test');
+        $this->provider()->rememberConsole('reseller.sign.test', 'sign.test');
 
         $stored = $this->store->get($this->fingerprint());
-        self::assertSame([self::STORED_TOKEN, 'reseller.sign.test'], [$stored?->token, $stored?->slug]);
+        self::assertSame(
+            [self::STORED_TOKEN, 'reseller.sign.test', 'sign.test'],
+            [$stored?->token, $stored?->slug, $stored?->baseHost],
+        );
     }
 
     #[Test]
-    public function itHasNoTokenToRememberASlugWithOnceTheTokenIsSpent(): void
+    public function itRemembersTheBaseHostOfASlugItKnewAlready(): void
+    {
+        $this->storeUsableToken(slug: 'reseller.sign.test');
+
+        $this->provider()->rememberConsole('reseller.sign.test', 'sign.test');
+
+        self::assertSame('sign.test', $this->store->get($this->fingerprint())?->baseHost);
+    }
+
+    #[Test]
+    public function itHasNoTokenToRememberTheConsoleWithOnceTheTokenIsSpent(): void
     {
         $this->store->put($this->fingerprint(), new AccessToken(self::STORED_TOKEN, [], $this->clock->now() + 60));
 
-        $this->provider()->rememberSlug('reseller.sign.test');
+        $this->provider()->rememberConsole('reseller.sign.test', 'sign.test');
 
         self::assertNull($this->store->get($this->fingerprint())?->slug);
         self::assertSame([], $this->transport->requests());
@@ -313,9 +406,23 @@ final class TokenProviderTest extends ApiTestCase
         self::assertNoSecretsIn(print_r($first, true));
     }
 
-    private function provider(?TokenStore $store = null): TokenProvider
+    private function provider(?TokenStore $store = null, ?ClientConfig $config = null): TokenProvider
     {
-        return new TokenProvider($this->config, $this->transport, $store ?? $this->store, $this->clock, $this->sleeper);
+        return new TokenProvider(
+            $config ?? $this->config,
+            $this->transport,
+            $store ?? $this->store,
+            $this->clock,
+            $this->sleeper,
+        );
+    }
+
+    /**
+     * Another API key, for the same address.
+     */
+    private function otherKey(): ClientConfig
+    {
+        return new ClientConfig(self::BASE_URL, self::API_KEY . 'X');
     }
 
     private function catchAuthentication(callable $call): AuthenticationException
@@ -326,6 +433,16 @@ final class TokenProviderTest extends ApiTestCase
             return $exception;
         }
         self::fail('Expected an AuthenticationException.');
+    }
+
+    private function catchForbidden(callable $call): ForbiddenException
+    {
+        try {
+            $call();
+        } catch (ForbiddenException $exception) {
+            return $exception;
+        }
+        self::fail('Expected a ForbiddenException.');
     }
 
     private function catchRateLimited(callable $call): RateLimitedException

@@ -86,7 +86,7 @@ final class AllocationOutcome
             self::CONFIRMATION_REQUIRED,
             confirmationKey: $confirmation->string('key'),
             confirmationExpiresAt: $confirmation->int('expiresAt'),
-            warnings: $payload->decodeList('warnings', Warning::fromArray(...)),
+            warnings: $payload->decodeList('warnings', [Warning::class, 'fromArray']),
         );
     }
 }

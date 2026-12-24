@@ -25,6 +25,8 @@ final class ClientConfig
      * @param int $timeout Seconds allowed for a whole call.
      * @param int $provisionTimeout Seconds allowed for provisioning, which seeds files and
      *     attaches the hostname before it answers.
+     * @param bool $retriesTimeouts Whether a call that timed out may be sent again, as one that failed
+     *     otherwise may. Without it, nobody waits a second time for what was just too slow.
      *
      * @throws \InvalidArgumentException
      */
@@ -36,6 +38,7 @@ final class ClientConfig
         public readonly int $connectTimeout = 10,
         public readonly int $timeout = 30,
         public readonly int $provisionTimeout = 90,
+        public readonly bool $retriesTimeouts = true,
     ) {
         $this->baseUrl = self::normalizeBaseUrl($baseUrl);
         $this->apiKey = $apiKey instanceof ApiKey ? $apiKey : ApiKey::parse($apiKey);
@@ -48,13 +51,22 @@ final class ClientConfig
     }
 
     /**
-     * The SHA-256 of the API origin and the full key, which tokens and minting pauses are stored
-     * under: a token one deployment issued means nothing to another, and a key refused at a wrong
+     * The SHA-256 of the API origin and the full key, which the key's tokens and minting pauses are
+     * stored under: a token one deployment issued means nothing to another, and a key refused at a wrong
      * address should be tried again as soon as the address is corrected.
      */
     public function fingerprint(): string
     {
         return hash('sha256', $this->baseUrl . "\n" . $this->apiKey->reveal());
+    }
+
+    /**
+     * The SHA-256 of the API origin alone, for a minting pause that holds for every key: Sign.net counts a
+     * server's token requests whichever keys they are for.
+     */
+    public function addressFingerprint(): string
+    {
+        return hash('sha256', strtolower($this->baseUrl));
     }
 
     private static function normalizeBaseUrl(string $baseUrl): string

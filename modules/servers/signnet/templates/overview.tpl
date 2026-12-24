@@ -13,7 +13,7 @@
             <span class="label label-success badge badge-success">{$signnet.stateLabel|escape}</span>
         {elseif $signnet.state eq 'suspended'}
             <span class="label label-danger badge badge-danger">{$signnet.stateLabel|escape}</span>
-        {elseif $signnet.state eq 'deleted'}
+        {elseif $signnet.state eq 'deleted' or $signnet.state eq 'no_portal'}
             <span class="label label-default badge badge-secondary">{$signnet.stateLabel|escape}</span>
         {else}
             <span class="label label-warning badge badge-warning">{$signnet.stateLabel|escape}</span>
@@ -22,6 +22,8 @@
 
     {if $signnet.state eq 'setting_up'}
         <p>Your portal is being set up. We will email you when it is ready.</p>
+    {elseif $signnet.state eq 'no_portal'}
+        <p>This service has no portal. If you expected one, please contact us.</p>
     {elseif $signnet.state eq 'suspended'}
         <p>Your portal is suspended, so nobody can sign in to it. Please contact us.</p>
     {elseif $signnet.state eq 'deleted'}
@@ -42,15 +44,27 @@
     {if $signnet.showLinks}
         <p>
             <a class="btn btn-primary" href="{$signnet.portalUrl|escape}" target="_blank" rel="noopener noreferrer">Open portal</a>
-            <a class="btn btn-default" href="{$signnet.organisationUrl|escape}" target="_blank" rel="noopener noreferrer">Theme and people</a>
+            <a class="btn btn-default" href="{$signnet.organisationUrl|escape}" target="_blank" rel="noopener noreferrer">Colours, logos and people</a>
         </p>
-        <p class="text-muted">Once signed in, change your portal's colours, logos and people on its Organisation page.</p>
+        <p class="text-muted">Once signed in, the portal's administrators can change its colours and logos, and invite
+            and remove people, on its Organisation page.</p>
     {/if}
 
     {if $signnet.canCheckAgain}
-        <h4>Point your domain at your portal</h4>
+        {if $signnet.isDnsUnconfirmed}
+            <h4>Your portal's DNS records</h4>
+            <p>We could not confirm your portal's DNS records just now.
+                {if $signnet.dnsRecords}If your portal does not open, check that these records are still in place.{/if}</p>
+        {else}
+            <h4>Point your domain at your portal</h4>
+            {if $signnet.dnsRecords}
+                <p>Create these records with your DNS provider. Changes can take a few hours to spread.</p>
+            {else}
+                <p>Your portal's address is not connected yet, so there are no DNS records to create. Click Check again
+                    to connect it.</p>
+            {/if}
+        {/if}
         {if $signnet.dnsRecords}
-            <p>Create these records with your DNS provider. Changes can take a few hours to spread.</p>
             <table class="table table-striped">
                 <thead>
                     <tr><th>Type</th><th>Name</th><th>Value</th><th></th></tr>
@@ -68,9 +82,6 @@
                     {/foreach}
                 </tbody>
             </table>
-        {else}
-            <p>Your portal's address is not connected yet, so there are no DNS records to create. Click Check again
-                to connect it.</p>
         {/if}
         <form method="post" action="{$signnet.checkAgainUrl|escape}">
             <input type="hidden" name="token" value="{$signnet.csrfToken|escape}">

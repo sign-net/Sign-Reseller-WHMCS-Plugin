@@ -57,4 +57,31 @@ final class HostnameNormalizerTest extends TestCase
 
         HostnameNormalizer::normalize($typed);
     }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function quotedAddresses(): iterable
+    {
+        yield 'other signs' => ['<acme> (x=1).example', '?acme? ?x?1?.example'];
+        yield 'quotes' => ['sign".acme\'s', 'sign?.acme?s'];
+        yield 'an invisible character' => ["sign.acme.com\u{200B}!", 'sign.acme.com?'];
+        yield 'an email address' => ['ada@acme.com', 'ada@acme.com'];
+        yield 'another script' => ['签名 公司.123', '签名 公司.123'];
+        yield 'bytes that are no text' => ["sign\xFF.acme", '?'];
+        yield 'eighty characters' => [str_repeat('a', 80), str_repeat('a', 80)];
+        yield 'more than eighty' => [str_repeat('ü', 81), str_repeat('ü', 79) . '…'];
+    }
+
+    #[Test]
+    #[DataProvider('quotedAddresses')]
+    public function itQuotesOnlyWhatAnAddressCouldHold(string $typed, string $quoted): void
+    {
+        try {
+            HostnameNormalizer::normalize($typed);
+            self::fail('The address should have been refused.');
+        } catch (InvalidOrderException $refusal) {
+            self::assertStringStartsWith('"' . $quoted . '" is not a valid portal address.', $refusal->getMessage());
+        }
+    }
 }

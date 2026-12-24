@@ -10,9 +10,12 @@ use SignNet\ResellerApi\Model\PrivateLabelSummary;
 use SignNet\ResellerApi\ResellerClient;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
+use SignNet\Whmcs\Db\WhmcsServices;
+use SignNet\Whmcs\Version;
+use WHMCS\Database\Capsule;
 
 /**
- * Looks for the portal a service's unanswered provisioning call made.
+ * Looks for the portal a service's unanswered provisioning call made, and links the service to it.
  *
  * Sign.net has no idempotency keys, so that portal is known by what the call asked for, which the
  * link saved before the call records: it is the reseller's portal on the call's address, no other
@@ -20,7 +23,8 @@ use SignNet\Whmcs\Db\ServiceRepository;
  * the call was sent, and its owner has the email address the call gave, which may since have
  * changed on the client. A new portal can be listed before its owner exists, so one with no owner
  * fits only when looked at on a later run than the call's: right after a call, it may be another
- * order's portal, whose owner is still to come, while a portal with none later never gets one.
+ * order's portal, whose owner is still to come, while a portal with none later gets one only from
+ * MissingOwner.
  */
 final class UnansweredCall
 {
@@ -48,6 +52,33 @@ final class UnansweredCall
     }
 
     /**
+     * Why it cannot be told what became of the service's unanswered call: it was sent with another server than the
+     * service has now, and only that server's key lists the portal it may have made. Null when no such call is in
+     * doubt, or that server is gone.
+     *
+     * @param int $serverId The server the service has now.
+     * @param string $command The command that would look for the portal.
+     */
+    public static function whyOutOfSight(ServiceLink $link, int $serverId, string $command): ?string
+    {
+        if ($link->attemptState !== ServiceLink::ATTEMPT_UNKNOWN || $link->serverId === $serverId) {
+            return null;
+        }
+        $server = Capsule::table('tblservers')
+            ->where('id', $link->serverId)
+            ->where('type', Version::MODULE)
+            ->value('name');
+
+        return $server === null ? null : sprintf(
+            'An earlier provisioning call for this service was never answered, and it was sent with another server: '
+            . '%s. Set the service\'s Server back to that one and run %s again: it looks for the portal that call may '
+            . 'have made.',
+            $server,
+            $command,
+        );
+    }
+
+    /**
      * @param ServiceLink $link As saved before the call: its hostname, owner email and attemptAt are
      *     the call's.
      * @param bool $isRightAfterTheCall Whether the call was sent in this run.
@@ -68,10 +99,10 @@ final class UnansweredCall
             return [self::OTHERS, null];
         }
         $portal = $this->client->getPrivateLabel($label->tenantId);
-        if ($portal->createdAt < ($link->attemptAt - self::CLOCK_SKEW_SECONDS) * 1000) {
+        if (self::isOlder($link, $portal->createdAt)) {
             return [self::OTHERS, $portal];
         }
-        if ($this->links->hasOtherCallInDoubt($link->hostname, $link->serviceId)) {
+        if ((new HostnameClaims($this->links))->hasOtherCallInDoubt($link)) {
             return [self::UNSURE, $portal];
         }
         if ($portal->owner !== null) {
@@ -82,12 +113,58 @@ final class UnansweredCall
     }
 
     /**
-     * Whether the call was sent too recently to be sure it has finished: one whose answer was lost may
+     * Whether a portal is older than the service's call, which therefore did not make it.
+     *
+     * @param int|null $createdAt When Sign.net made the portal, in milliseconds; null when it does not say.
+     */
+    public static function isOlder(ServiceLink $link, ?int $createdAt): bool
+    {
+        return $createdAt !== null
+            && $createdAt < ((int) $link->attemptAt - self::CLOCK_SKEW_SECONDS) * 1000;
+    }
+
+    /**
+     * Whether the latest of the service's unanswered calls was sent too recently to be sure it has finished: it may
      * still be making its portal.
      */
     public static function mayStillBeRunning(ServiceLink $link): bool
     {
-        return $link->attemptAt !== null && time() - $link->attemptAt < self::RUNNING_SECONDS;
+        return time() < self::mayRunUntil($link);
+    }
+
+    /**
+     * When the latest of the service's unanswered calls has surely finished.
+     */
+    public static function mayRunUntil(ServiceLink $link): int
+    {
+        return ($link->lastAttemptAt ?? (int) $link->attemptAt) + self::RUNNING_SECONDS;
+    }
+
+    /**
+     * Links the service to the portal its call made (MADE).
+     */
+    public function adopt(ServiceLink $link, PrivateLabel $portal, int $clientId): ServiceLink
+    {
+        $adopted = $this->links->save(WhmcsSuspension::observe($link, PortalSuspension::of($portal))->with([
+            'tenantId' => $portal->tenantId,
+            'attemptState' => ServiceLink::ATTEMPT_NONE,
+            'attemptAt' => null,
+            'domainSetup' => DomainState::toArray($portal->domainSetup),
+            'lastError' => null,
+        ]));
+        WhmcsServices::showPortal($adopted);
+        logActivity(sprintf(
+            'Sign.net: service #%d linked to the portal %s. Its provisioning call went unanswered, and this portal '
+            . 'fits that call: it has the address the call asked for, was created after the call was sent (allowing '
+            . 'ten minutes for clock differences), and %s.',
+            $adopted->serviceId,
+            $adopted->hostname,
+            $portal->owner === null
+                ? 'had no owner'
+                : sprintf('is owned by %s, the email address the call gave', $portal->owner->email),
+        ), $clientId);
+
+        return $adopted;
     }
 
     /**

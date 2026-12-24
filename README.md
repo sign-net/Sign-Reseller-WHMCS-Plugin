@@ -4,7 +4,7 @@
 [![Latest release](https://img.shields.io/github/v/release/sign-net/Sign-Reseller-WHMCS-Plugin)](https://github.com/sign-net/Sign-Reseller-WHMCS-Plugin/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![PHP 8.1+](https://img.shields.io/badge/PHP-8.1%2B-777bb4.svg)
-![WHMCS 8.13 | 9.0](https://img.shields.io/badge/WHMCS-8.13%20%7C%209.0-0b6e4f.svg)
+![WHMCS 8.13 | 9.0 | 9.1](https://img.shields.io/badge/WHMCS-8.13%20%7C%209.0%20%7C%209.1-0b6e4f.svg)
 
 Sell Sign.net private-label signing portals from WHMCS. Each WHMCS service is one portal, on the
 customer's own hostname, holding one of your Sign.net packages. WHMCS creates, suspends and
@@ -20,7 +20,7 @@ It has two parts:
 ## Features
 
 - **Hands-off provisioning.** A paid order creates the portal with its owner, package and add-ons, and
-  the owner gets Sign.net's set-password email.
+  Sign.net emails the owner a link to set a password.
 - **Safe to retry.** A retried Create finishes what an earlier attempt started, and never makes a second
   portal, even when Sign.net's answer was lost.
 - **Orders over your allowance wait for you.** Nothing is created in Sign.net until you approve one, unless
@@ -47,7 +47,9 @@ What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Requirements
 
-- WHMCS 8.13 LTS (PHP 8.1–8.3) or WHMCS 9.0 (PHP 8.2+).
+- WHMCS 8.13 (PHP 8.1 to 8.3), 9.0 (PHP 8.2 or 8.3) or 9.1 (PHP 8.2 to 8.4).
+- MySQL 5.7.5 or later, or MariaDB 10.0.2 or later. Older ones cannot hold two locks at once, which the plugin
+  needs to run a service's commands one at a time.
 - PHP extensions `curl` and `json`. `intl` is optional; it converts internationalised portal
   addresses (`bücher.example`) to their `xn--` form.
 - A Sign.net reseller account on a Sign.net plan, and an API key (`snk_live_…`) with the scopes
@@ -57,10 +59,10 @@ What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 | WHMCS | Sign.net |
 |---|---|
-| Order paid (auto-setup) or **Create** | Portal created on the "Portal address" custom field (or the domain), with its owner (the client), the product's package and the add-ons the customer chose. The owner gets Sign.net's set-password email. |
-| **Suspend** / **Unsuspend** | Portal suspended with WHMCS's reason (you and Sign.net see it; the portal's own people never do), or unsuspended. A suspension Sign.net made can only be lifted by Sign.net. One made in your Sign.net console stays until you lift it there or from WHMCS's admin area: WHMCS's automatic unsuspension after a client pays leaves it. |
-| **Change Package** (upgrade, downgrade, configurable options) | Package swapped and add-on quantities changed to match. |
-| **Terminate** | Portal deleted: you ask for it, or the cron does when the product allows it. This cannot be undone, and the hostname can never be used again. |
+| Order paid (auto-setup) or **Create** | Portal created on the "Portal address" custom field (or the domain), with its owner (the client), the product's package and the add-ons the customer chose. Sign.net emails the owner a link to set a password. |
+| **Suspend** / **Unsuspend** | Portal suspended with WHMCS's reason (you and Sign.net see it; the portal's own people never do), or unsuspended. A suspension Sign.net made can only be lifted by Sign.net. One made in your Sign.net console stays until you lift it there, or run Unsuspend on the service's page: WHMCS's automatic unsuspension after a client pays leaves it. |
+| **Change Package** (upgrade, downgrade, configurable options) | Package swapped and add-on quantities changed to match, at once. Sign.net bills you for the most the portal held in your plan's cycle: see [Plan changes](docs/INSTALL.md#plan-changes). |
+| **Terminate**, also run by **Cancel Order**, **Cancel & Refund** and **Set as Fraud** on an order | Portal deleted, when the product lets it: by default only after the client asked to cancel, whoever runs Terminate. **Allow deletion** on the service page lets one Terminate through. Deleting cannot be undone, and a hostname whose domain was connected can never be used again. |
 
 Creating is safe to repeat: a retried Create finishes what an earlier attempt started, and never
 makes a second portal. An order that would take you past your Sign.net allowance waits for your
@@ -68,21 +70,35 @@ approval, and nothing is created in Sign.net until then.
 
 ## Known limitations
 
-These come from Sign.net's current API:
+What the plugin tells your customers, on their service's page and at checkout, is in English only. The other limits
+come from Sign.net's current API:
 
-- A hostname that was ever used, even by a deleted portal or another reseller, can never be used
-  again. Checkout can only check the hostnames your own WHMCS knows about.
+- A hostname can be used by one portal only, whichever reseller sold it. Deleting a portal frees its
+  hostname only if the domain was never connected; otherwise nobody can use it again. Checkout can
+  only check the hostnames your own WHMCS knows about, so Sign.net may still refuse one after the
+  order is paid.
+- A portal's address must be on a domain of the customer's own: Sign.net gives none under its own domain,
+  and checkout refuses one.
+- Sign.net limits how many live portals a reseller account can have. An order past the limit fails, and
+  says so; Sign.net can raise it for you.
+- Your Sign.net bill counts the most a portal held at any one time in your plan's cycle, so a downgrade, a
+  smaller add-on quantity or a deleted portal lowers it only from the next cycle. Do not offer downgrades,
+  or credit for them, on these products: [Plan changes](docs/INSTALL.md#plan-changes) says how.
 - Swapping a portal's package is not atomic: for a moment it holds none, and the credit it carried
-  is written off. If the new package can't be assigned, the old one and its add-ons are put back,
-  but the credit stays written off.
+  is written off. The plugin first checks that the new package would fit your allowance, so a change
+  that has to wait for your approval leaves the portal as it is. If Sign.net then refuses the new
+  package all the same, the old one and its add-ons are put back, but the credit stays written off.
 - Sign.net allows five token requests per fifteen minutes per IP address, whichever keys they are
   for. The plugin shares each key's token across every WHMCS process, and once Sign.net refuses a
   key it waits five minutes before asking about that key at that address again, Test Connection
-  included. So this only matters when many different keys are tried.
+  included. Two keys that Sign.net keeps refusing, or several WHMCS installations behind one IP
+  address, can still use up the five. No key can then get a new token until the time Sign.net gives,
+  and the plugin asks for none.
 - Sign.net takes about 20 new portals a minute per reseller account, shared by all its API keys,
   and fewer when orders include add-ons, because each add-on is a write of its own. An order past
   that fails with "Sign.net is rate limiting these requests; try again in <n> seconds." Retry it
-  from WHMCS's module queue: a retry never creates a second portal.
+  from WHMCS's module queue: a retry never creates a second portal, and never deletes one its product
+  protects.
 - There is no sandbox. A key's prefix names the Sign.net deployment that minted it: `snk_live_` on
   production, `snk_test_` on any other, such as staging. A key works only there, and the portals it
   creates there are real.
@@ -96,7 +112,7 @@ vendor/bin/phpstan analyse --memory-limit=1G
 vendor/bin/phpcs          # PSR-12
 ```
 
-CI runs these and the rest of the checks in [CONTRIBUTING.md](CONTRIBUTING.md) on PHP 8.1, 8.2 and 8.3.
+CI runs these and the rest of the checks in [CONTRIBUTING.md](CONTRIBUTING.md) on PHP 8.1 to 8.4.
 
 | Path | Namespace | |
 |---|---|---|

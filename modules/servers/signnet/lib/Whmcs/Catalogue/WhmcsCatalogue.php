@@ -15,12 +15,17 @@ use WHMCS\Database\Capsule;
  */
 final class WhmcsCatalogue
 {
+    /** The modules whose products can be made to sell a package: none, and this one. */
+    public const LINKABLE_MODULES = ['', Version::MODULE];
+
     /**
      * @return array<int, string>
      */
-    public static function products(): array
+    public static function linkableProducts(): array
     {
-        return self::names(Capsule::table('tblproducts'));
+        return self::names(
+            Capsule::table('tblproducts')->whereIn('servertype', self::LINKABLE_MODULES)->orWhereNull('servertype'),
+        );
     }
 
     /**
@@ -30,7 +35,38 @@ final class WhmcsCatalogue
      */
     public static function signNetProducts(): array
     {
-        return self::names(Capsule::table('tblproducts')->where('servertype', Version::MODULE));
+        return self::names(self::ofThisModule());
+    }
+
+    /**
+     * Those of them that suit a price on $billingCycle. WHMCS charges an option whenever it bills the product, so a
+     * one-time price suits one-time products, any other price recurring ones, and no price a free one.
+     *
+     * @return array<int, string>
+     */
+    public static function signNetProductsBilledLike(string $billingCycle): array
+    {
+        return self::names(self::ofThisModule()->where('paytype', PriceMapper::payType($billingCycle)));
+    }
+
+    /**
+     * Those of them set to sell a package.
+     *
+     * @return array<int, string>
+     */
+    public static function signNetProductsSelling(string $packageId): array
+    {
+        return self::names(self::ofThisModule()->where('configoption1', $packageId));
+    }
+
+    /**
+     * Those customers can still order it with: WHMCS stops selling a retired product.
+     *
+     * @return array<int, string>
+     */
+    public static function signNetProductsOnSale(string $packageId): array
+    {
+        return self::names(self::ofThisModule()->where('configoption1', $packageId)->where('retired', 0));
     }
 
     /**
@@ -47,6 +83,11 @@ final class WhmcsCatalogue
     public static function serverGroups(): array
     {
         return self::names(Capsule::table('tblservergroups'));
+    }
+
+    private static function ofThisModule(): Builder
+    {
+        return Capsule::table('tblproducts')->where('servertype', Version::MODULE);
     }
 
     /**

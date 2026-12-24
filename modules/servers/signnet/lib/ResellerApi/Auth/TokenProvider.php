@@ -8,7 +8,9 @@ use SignNet\ResellerApi\ClientConfig;
 use SignNet\ResellerApi\Exception\ApiException;
 use SignNet\ResellerApi\Exception\AuthenticationException;
 use SignNet\ResellerApi\Exception\ErrorCode;
+use SignNet\ResellerApi\Exception\ForbiddenException;
 use SignNet\ResellerApi\Exception\RateLimitedException;
+use SignNet\ResellerApi\Exception\TransportException;
 use SignNet\ResellerApi\Http\Transport;
 use SignNet\ResellerApi\Internal\ErrorMapper;
 use SignNet\ResellerApi\Internal\Exchange;
@@ -26,23 +28,28 @@ use SignNet\ResellerApi\Support\SystemSleeper;
  * left, otherwise a new one. Minting runs under the store's lock and re-reads the store first,
  * so processes that race for a token mint once between them.
  *
- * The token endpoint allows five calls per 15 minutes per IP, so after invalid_client minting
- * pauses for five minutes, and after a 429 until the Retry-After time. While paused, minting
- * throws without calling the network.
+ * The token endpoint allows five calls per 15 minutes per IP, whichever keys they are for. So minting
+ * pauses for five minutes for a key that is refused (invalid_client, or access_denied when it may not be
+ * used from this address), and for every key after a 429, until the Retry-After time. While paused, minting
+ * throws without calling the network. A client that does not retry timeouts asks for no other token once
+ * minting timed out.
  */
 final class TokenProvider
 {
     private const TOKEN_PATH = '/api/v1/auth/token';
-    private const INVALID_CLIENT_BLOCK_SECONDS = 300;
+    private const REFUSED_KEY_BLOCK_SECONDS = 300;
     private const TOKEN_RATE_LIMIT_WINDOW_SECONDS = 900;
     private const BLOCK_REASON_INVALID_CLIENT = ErrorCode::INVALID_CLIENT;
+    private const BLOCK_REASON_ACCESS_DENIED = ErrorCode::ACCESS_DENIED;
     private const BLOCK_REASON_RATE_LIMITED = 'rate_limited';
     private const BEARER_TOKEN_PATTERN = '/^[A-Za-z0-9\-._~+\/]+=*$/D';
 
     private readonly string $fingerprint;
+    private readonly string $addressFingerprint;
     private readonly Clock $clock;
     private readonly RequestFactory $requests;
     private readonly RequestSender $sender;
+    private ?TransportException $timeout = null;
 
     public function __construct(
         private readonly ClientConfig $config,
@@ -52,12 +59,14 @@ final class TokenProvider
         ?Sleeper $sleeper = null,
     ) {
         $this->fingerprint = $config->fingerprint();
+        $this->addressFingerprint = $config->addressFingerprint();
         $this->clock = $clock ?? new SystemClock();
         $this->requests = new RequestFactory($config);
         $this->sender = new RequestSender(
             $transport,
             new ErrorMapper($this->clock),
             $sleeper ?? new SystemSleeper(),
+            $config->retriesTimeouts,
         );
     }
 
@@ -65,6 +74,7 @@ final class TokenProvider
      * @param bool $forceRefresh Mint a new token even if the stored one is still usable.
      *
      * @throws AuthenticationException When the key is refused, or minting is paused because it was.
+     * @throws ForbiddenException When the key may not be used from this address, or minting is paused because of that.
      * @throws RateLimitedException When the token endpoint is rate limited, or minting is paused because it was.
      * @throws ApiException
      */
@@ -105,15 +115,16 @@ final class TokenProvider
     }
 
     /**
-     * Keeps the reseller's console slug with the stored token, so other processes using the key
-     * need not look it up. Without a usable stored token there is nothing to keep it with.
+     * Keeps the reseller's console slug, and Sign.net's base host, with the stored token, so other
+     * processes using the key need not look them up. Without a usable stored token there is nothing to
+     * keep them with.
      */
-    public function rememberSlug(string $slug): void
+    public function rememberConsole(string $slug, ?string $baseHost): void
     {
-        $this->store->withLock($this->fingerprint, function () use ($slug): void {
+        $this->store->withLock($this->fingerprint, function () use ($slug, $baseHost): void {
             $stored = $this->usableStoredToken();
-            if ($stored !== null && $stored->slug !== $slug) {
-                $this->store->put($this->fingerprint, $stored->withSlug($slug));
+            if ($stored !== null && [$stored->slug, $stored->baseHost] !== [$slug, $baseHost]) {
+                $this->store->put($this->fingerprint, $stored->withConsole($slug, $baseHost));
             }
         });
     }
@@ -127,6 +138,9 @@ final class TokenProvider
 
     private function mint(): AccessToken
     {
+        if ($this->timeout !== null) {
+            throw $this->timeout;
+        }
         $this->assertMintingAllowed();
         $request = $this->requests->create(
             'POST',
@@ -139,58 +153,78 @@ final class TokenProvider
             $response = $this->sender->send($request);
         } catch (AuthenticationException $exception) {
             if ($exception->errorCode === ErrorCode::INVALID_CLIENT) {
-                $this->block(self::INVALID_CLIENT_BLOCK_SECONDS, self::BLOCK_REASON_INVALID_CLIENT);
+                $this->blockKey(self::BLOCK_REASON_INVALID_CLIENT);
+            }
+            throw $exception;
+        } catch (ForbiddenException $exception) {
+            if ($exception->errorCode === ErrorCode::ACCESS_DENIED) {
+                $this->blockKey(self::BLOCK_REASON_ACCESS_DENIED);
             }
             throw $exception;
         } catch (RateLimitedException $exception) {
-            $this->block(
-                $exception->retryAfterSeconds ?? self::TOKEN_RATE_LIMIT_WINDOW_SECONDS,
+            $this->store->block(
+                $this->addressFingerprint,
+                $this->clock->now() + ($exception->retryAfterSeconds ?? self::TOKEN_RATE_LIMIT_WINDOW_SECONDS),
                 self::BLOCK_REASON_RATE_LIMITED,
             );
             throw $exception;
+        } catch (TransportException $exception) {
+            if ($exception->timedOut && !$this->config->retriesTimeouts) {
+                $this->timeout = $exception;
+            }
+            throw $exception;
         }
 
-        $token = (new Exchange($request, $response))->decode($this->parseToken(...));
+        $token = (new Exchange($request, $response))->decode(fn (array $data): AccessToken => $this->parseToken($data));
         $this->store->put($this->fingerprint, $token);
 
         return $token;
     }
 
+    /**
+     * The address's pause is told first: a corrected key would have to wait for that one too.
+     *
+     * @throws ApiException While minting is paused for every key at this address, or for this one.
+     */
     private function assertMintingAllowed(): void
     {
-        $blockedUntil = $this->store->blockedUntil($this->fingerprint);
         $now = $this->clock->now();
-        if ($blockedUntil === null || $blockedUntil <= $now) {
-            return;
+        foreach ([$this->addressFingerprint, $this->fingerprint] as $fingerprint) {
+            $blockedUntil = $this->store->blockedUntil($fingerprint);
+            if ($blockedUntil !== null && $blockedUntil > $now) {
+                throw self::paused($this->store->blockReason($fingerprint), $blockedUntil, $blockedUntil - $now);
+            }
         }
-
-        $pausedUntil = gmdate('Y-m-d H:i:s', $blockedUntil) . ' UTC';
-        if ($this->store->blockReason($this->fingerprint) === self::BLOCK_REASON_INVALID_CLIENT) {
-            throw new AuthenticationException(
-                sprintf(
-                    'Token minting for this Sign.net API key is paused until %s because the key was refused '
-                    . '(invalid_client).',
-                    $pausedUntil,
-                ),
-                null,
-                ErrorCode::INVALID_CLIENT,
-            );
-        }
-
-        throw new RateLimitedException(
-            sprintf(
-                'Token minting for this Sign.net API key is paused until %s because the token endpoint '
-                . 'rate limit was reached.',
-                $pausedUntil,
-            ),
-            $blockedUntil - $now,
-            null,
-        );
     }
 
-    private function block(int $seconds, string $reason): void
+    private static function paused(?string $reason, int $until, int $secondsLeft): ApiException
     {
-        $this->store->block($this->fingerprint, $this->clock->now() + $seconds, $reason);
+        $time = gmdate('Y-m-d H:i:s', $until) . ' UTC';
+        $keyPaused = 'Token minting for this Sign.net API key is paused until ' . $time . ' because ';
+
+        return match ($reason) {
+            self::BLOCK_REASON_INVALID_CLIENT => new AuthenticationException(
+                $keyPaused . 'the key was refused (invalid_client).',
+                null,
+                ErrorCode::INVALID_CLIENT,
+            ),
+            self::BLOCK_REASON_ACCESS_DENIED => new ForbiddenException(
+                $keyPaused . 'the key may not be used from this address (access_denied).',
+                null,
+                ErrorCode::ACCESS_DENIED,
+            ),
+            default => new RateLimitedException(
+                'Sign.net limits how often one IP address may ask for access tokens, whichever API keys they are '
+                    . 'for, and this server\'s has reached that limit. Try again after ' . $time . '.',
+                $secondsLeft,
+                null,
+            ),
+        };
+    }
+
+    private function blockKey(string $reason): void
+    {
+        $this->store->block($this->fingerprint, $this->clock->now() + self::REFUSED_KEY_BLOCK_SECONDS, $reason);
     }
 
     /**

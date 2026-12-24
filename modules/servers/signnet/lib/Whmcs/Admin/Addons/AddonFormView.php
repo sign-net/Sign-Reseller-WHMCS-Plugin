@@ -8,6 +8,7 @@ use SignNet\ResellerApi\Model\ItemCode;
 use SignNet\Whmcs\Admin\AdminHtml;
 use SignNet\Whmcs\Admin\AdminRequest;
 use SignNet\Whmcs\Admin\CatalogueLabels;
+use SignNet\Whmcs\Admin\PlanCycle;
 use SignNet\Whmcs\Support\Html;
 
 /**
@@ -18,8 +19,12 @@ final class AddonFormView
     /**
      * @param list<string> $currencies WHMCS's currency codes; the add-on's price is in one of them.
      */
-    public static function create(AdminRequest $request, AddonFormValues $values, array $currencies): string
-    {
+    public static function create(
+        AdminRequest $request,
+        AddonFormValues $values,
+        array $currencies,
+        PlanCycle $planCycle,
+    ): string {
         $fields = AdminHtml::field(
             'Code',
             AdminHtml::input('code', $values->code, ['required' => true, 'maxlength' => '50']),
@@ -34,9 +39,11 @@ final class AddonFormView
             . AdminHtml::field(
                 'Billing cycle',
                 AdminHtml::select('billing_cycle', CatalogueLabels::CYCLES, $values->billingCycle),
+                'It cannot be changed later. WHMCS can sell a one-time add-on only on one-time products, and any other '
+                    . 'only on recurring ones.',
             )
             . self::priceField($values)
-            . self::grantsTable($values, false);
+            . self::grantsTable($values, false, $planCycle);
 
         return '<h2>New add-on</h2>' . AdminHtml::form(
             $request->url('addons', ['action' => 'create']),
@@ -49,6 +56,7 @@ final class AddonFormView
         string $addonId,
         AddonFormValues $values,
         bool $grantsLocked,
+        PlanCycle $planCycle,
     ): string {
         $fixed = sprintf(
             'Code %s, priced in %s, billed %s. These cannot change.',
@@ -62,16 +70,18 @@ final class AddonFormView
             . AdminHtml::hidden('billing_cycle', $values->billingCycle)
             . self::nameAndDescription($values)
             . self::priceField($values)
-            . self::grantsTable($values, $grantsLocked)
+            . self::grantsTable($values, $grantsLocked, $planCycle)
             . AdminHtml::checkbox('is_active', $values->isActive, 'Active: portals can be given this add-on');
 
-        return '<h2>' . Html::escape('Edit add-on ' . $values->code) . '</h2>' . AdminHtml::form(
-            $request->url('addons', ['action' => 'edit', 'id' => $addonId]),
-            $fields . self::buttons($request, 'Save changes'),
-        );
+        return '<h2>' . Html::escape('Edit add-on ' . $values->code) . '</h2>'
+            . $planCycle->mismatch('add-on', $values->billingCycle, $values->grants)
+            . AdminHtml::form(
+                $request->url('addons', ['action' => 'edit', 'id' => $addonId]),
+                $fields . self::buttons($request, 'Save changes'),
+            );
     }
 
-    /** Sign.net's limits, which its refusal does not name; a browser counts them as Sign.net does. */
+    /** With Sign.net's limits, so the browser stops there; it counts characters as Sign.net does. */
     private static function nameAndDescription(AddonFormValues $values): string
     {
         $name = AdminHtml::input('name', $values->name, ['required' => true, 'maxlength' => '255']);
@@ -90,7 +100,7 @@ final class AddonFormView
         );
     }
 
-    private static function grantsTable(AddonFormValues $values, bool $locked): string
+    private static function grantsTable(AddonFormValues $values, bool $locked, PlanCycle $planCycle): string
     {
         $rows = [];
         foreach (ItemCode::ALL as $itemCode) {
@@ -108,7 +118,7 @@ final class AddonFormView
                 . 'attached to a portal, this can no longer change.';
 
         return Html::table(['Item', 'Granted per unit'], $rows)
-            . '<p class="help-block">' . Html::escape($help) . '</p>';
+            . AdminHtml::helpList([$planCycle->explanation('add-on'), $help]);
     }
 
     private static function buttons(AdminRequest $request, string $submit): string

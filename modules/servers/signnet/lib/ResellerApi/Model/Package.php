@@ -41,7 +41,7 @@ final class Package
     public static function fromArray(array $data): self
     {
         $payload = Payload::of($data);
-        $summary = $payload->decode('billingPackage', PackageSummary::fromArray(...));
+        $summary = $payload->decode('billingPackage', [PackageSummary::class, 'fromArray']);
 
         return new self(
             $summary->packageId,
@@ -54,7 +54,7 @@ final class Package
             $summary->isActive,
             $summary->createdAt,
             $summary->updatedAt,
-            $payload->decodeList('items', PackageItem::fromArray(...)),
+            $payload->decodeList('items', [PackageItem::class, 'fromArray']),
             $payload->int('assignedCount'),
         );
     }

@@ -15,6 +15,9 @@ final class ApiFixtures
     /** The reseller's primary host, which addresses its console endpoints. */
     public const SLUG = 'reseller.sign.test';
 
+    /** Sign.net's own domain on this server. */
+    public const BASE_HOST = 'sign.test';
+
     /**
      * GET /console/dashboard, as a key sees it.
      *
@@ -28,6 +31,9 @@ final class ApiFixtures
             'domains' => [['domain' => 'sign.acme.test', 'companyName' => 'Acme Sign', 'userCount' => 3]],
             'isReseller' => true,
             'slug' => $slug,
+            'supportEmail' => null,
+            'supportUrl' => null,
+            'baseHost' => self::BASE_HOST,
         ];
     }
 
@@ -232,6 +238,7 @@ final class ApiFixtures
                     'labelsBeyondAllocation' => 0,
                     'remaining' => 18,
                     'overAllocatedBy' => 0,
+                    'overageBundleSize' => 5,
                 ],
             ],
             'byPrivateLabel' => [
@@ -285,7 +292,12 @@ final class ApiFixtures
      */
     public static function provisionResult(?array $package = null): array
     {
-        $result = ['tenantId' => self::TENANT_ID, 'ownerUserId' => 'u-owner', 'domainSetup' => self::domainSetup()];
+        $result = [
+            'tenantId' => self::TENANT_ID,
+            'ownerUserId' => 'u-owner',
+            'ownerEmailed' => true,
+            'domainSetup' => self::domainSetup(),
+        ];
 
         return $package === null ? $result : $result + ['package' => $package];
     }

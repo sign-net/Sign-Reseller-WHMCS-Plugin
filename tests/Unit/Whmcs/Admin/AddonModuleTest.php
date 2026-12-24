@@ -46,16 +46,28 @@ final class AddonModuleTest extends DatabaseTestCase
                 Settings::DEFAULT_SERVER,
                 ...array_keys(Settings::URL_SETTINGS),
                 ...array_keys(Settings::COLOUR_SETTINGS),
-                ...array_keys(Settings::FEATURE_SETTINGS),
                 Settings::LOW_ALLOWANCE_PERCENT,
             ],
             array_keys($config['fields']),
         );
-        $stamps = $config['fields']['feature_stamps'];
-        self::assertSame('dropdown', $stamps['Type']);
-        self::assertSame(['default' => 'Sign.net default', 'on' => 'On', 'off' => 'Off'], $stamps['Options']);
-        self::assertSame('default', $stamps['Default']);
         self::assertSame('10', $config['fields'][Settings::LOW_ALLOWANCE_PERCENT]['Default']);
+    }
+
+    #[Test]
+    public function itSaysWhatABlankUrlMeansForNewPortals(): void
+    {
+        $fields = signnet_reseller_config()['fields'];
+
+        self::assertSame(
+            'Your own help page, which new portals link to (https://…). Left blank, they link to Sign.net\'s help '
+            . 'centre or show no help link.',
+            $fields['support_url']['Description'],
+        );
+        self::assertSame(
+            'Your website, which new portals and their emails link to (https://…). Left blank, the emails link to the '
+            . 'portal\'s own address.',
+            $fields['website_url']['Description'],
+        );
     }
 
     #[Test]
@@ -98,12 +110,43 @@ final class AddonModuleTest extends DatabaseTestCase
         $template = Rows::first(Capsule::table('tblemailtemplates')->where('id', EmailTemplateInstaller::findId()));
         self::assertNotNull($template);
         self::assertSame(
-            ['product', 'Sign.net Portal Welcome', 'Your Sign.net portal is ready'],
+            ['product', 'Sign.net Portal Welcome', 'Your portal has been set up'],
             [$template['type'], $template['name'], $template['subject']],
         );
         foreach (['{$client_name}', '{$signnet_portal_url}', '{$signnet_dns_records}', '24 hours'] as $expected) {
             self::assertStringContainsString($expected, (string) $template['message']);
         }
+        self::assertMatchesRegularExpression(
+            '/{if \$signnet_domain_ready eq "no"}\s+<p>The portal does not open yet\./',
+            (string) $template['message'],
+        );
+    }
+
+    #[Test]
+    public function theWelcomeEmailDoesNotNameSignNetToTheResellersCustomer(): void
+    {
+        signnet_reseller_activate();
+
+        $template = Rows::first(Capsule::table('tblemailtemplates')->where('id', EmailTemplateInstaller::findId()));
+        self::assertNotNull($template);
+        $text = (string) preg_replace('/{[^}]*}/', '', $template['subject'] . "\n" . $template['message']);
+
+        self::assertDoesNotMatchRegularExpression('/sign\.?net/i', $text);
+    }
+
+    #[Test]
+    public function theWelcomeEmailSaysWhatTheCustomerCanDoOnceTheOwnersLinkHasExpired(): void
+    {
+        signnet_reseller_activate();
+
+        $message = (string) preg_replace('/\s+/', ' ', (string) Capsule::table('tblemailtemplates')->value('message'));
+
+        self::assertStringContainsString(
+            'works for 24 hours after it was sent. If it has expired, or stops working, open the portal\'s sign-in '
+                . 'page and ask for a new password there, or contact us.',
+            $message,
+        );
+        self::assertStringNotContainsString('resent from this service', $message, 'Only an administrator can resend.');
     }
 
     #[Test]

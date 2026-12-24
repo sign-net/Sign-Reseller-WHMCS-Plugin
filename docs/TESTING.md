@@ -7,25 +7,30 @@ The automated tests (see [Development](../README.md#development)) run with WHMCS
 that the plugin works inside a real WHMCS. This run can. It also checks the WHMCS behaviours the plugin had to
 assume: [What this run proves](#what-this-run-proves) lists them.
 
-Run it on WHMCS 8.13 first. Then repeat the critical cases on WHMCS 9.0 ([J](#j-whmcs-90)).
+Run it on WHMCS 9.1 first, the version WHMCS recommends. Then repeat the critical cases on WHMCS 8.13, the oldest
+the plugin supports ([J](#j-whmcs-813)).
 
 ## Before you start
 
 - **Test on Sign.net staging, never production.** Sign.net has no sandbox: every portal this run creates is
   real. A key made in the staging console starts `snk_test_` and works only on staging; production's keys start
   `snk_live_`.
-- **A portal address can be used once, ever.** Deleting a portal does not free its address, so each case
-  below gives its portal a new one.
+- **Give every portal a new address.** Deleting a portal frees its address only when the domain was never
+  connected, so each case below uses a new one, except those that test this (G3, G4, G5 and G11).
 - **Package and add-on codes are permanent too**, and a reseller can hold 100 of each, archived ones
   included. Start this run's codes with its run number (`QA1-…`, and `QA2-…` next time). Use a reseller that
   exists only for testing.
 - **Sign.net allows five token requests per IP address every 15 minutes.** The plugin keeps one token per
   key and renews it about hourly, so A2 to A4, which try three keys, use three of the five. If a message says
-  “Sign.net is rate limiting these requests; try again in <n> seconds.” or “Token minting for this Sign.net API
-  key is paused until …” where the case does not expect it, wait that long. A3 expects the second.
+  “Sign.net is rate limiting these requests; try again in <n> seconds.”, “Sign.net limits how often one IP address
+  may ask for access tokens, …” or “Token minting for this Sign.net API key is paused until …” where the case does
+  not expect it, wait that long. A3 expects the last, and A7 the other two.
+- **Deleting a portal takes two steps.** The test products delete a portal only after a cancellation request. So
+  where a case says to terminate a service, click “Allow deletion” on it first, then run “Terminate” within an
+  hour. G1, G6, G7, G10, G13 and G15 test what happens without it.
 - **The service page's Sign.net fields can be up to a minute old.** While Sign.net is rate limiting, failing or
-  out of reach, they wait a minute before asking again, or longer when Sign.net asks, and for a portal deleted
-  outside WHMCS a day. After changing something outside WHMCS, click “Refresh from Sign.net”.
+  out of reach, they wait a minute before asking again, or longer when Sign.net asks. After changing something
+  outside WHMCS, click “Refresh from Sign.net”.
 - **Every case has an id and a priority:**
   - **critical** cases are the smoke test;
   - **high** cases cover the rest of the plugin's main job;
@@ -44,10 +49,10 @@ Run it on WHMCS 8.13 first. Then repeat the critical cases on WHMCS 9.0 ([J](#j-
 
 | | |
 |---|---|
-| **WHMCS 8.13** | A licensed install you may test on. It needs PHP 8.1, 8.2 or 8.3 with the `curl` and `json` extensions, HTTPS access to the Sign.net staging API, and a working cron. |
-| **WHMCS 9.0** | A second install on PHP 8.2 or later, for [J](#j-whmcs-90). |
-| **A test reseller on Sign.net staging** | Ask Sign.net for one, set up as [On Sign.net staging](#on-signnet-staging) says, and for the staging API host. You use its reseller console and the portals this run creates. |
-| **A domain you control** | For the test portals' addresses. Each run adds one DNS record, in C8. This guide writes `example.com`: use your own domain instead. |
+| **WHMCS 9.1** | A licensed install you may test on. It needs PHP 8.2, 8.3 or 8.4 with the `curl` and `json` extensions, HTTPS access to the Sign.net staging API, and a working cron. |
+| **WHMCS 8.13** | A second install on PHP 8.1, 8.2 or 8.3, for [J](#j-whmcs-813). If one of the two can run on MariaDB and the other on MySQL, both databases are covered. |
+| **A test reseller on Sign.net staging** | Ask Sign.net for one, set up as [On Sign.net staging](#on-signnet-staging) says. Ask too for the staging API host, and for staging's own domain (production's is `sign.net`), which C14 needs. You use its reseller console and the portals this run creates. |
+| **A domain you control** | For the test portals' addresses. Each run adds one DNS record, in C8, and a second if you do C13. This guide writes `example.com`: use your own domain instead. |
 | **Two mailboxes** | One for the test reseller's console owner. One for the WHMCS test client, who owns every test portal and so gets Sign.net's set-password emails. |
 
 ### Test data
@@ -56,19 +61,20 @@ Use these values, so the messages you see match this guide.
 
 | What | Values |
 |---|---|
-| Your own packages | `QA1-START` “QA Starter”: Monthly, base price 19.00, Documents 100, Seats 5, Templates 3.<br>`QA1-PRO` “QA Pro”: Monthly, base price 49.00, Documents 500, Seats 20, Templates 10, Notarisations 20. |
-| Add-ons | `QA1-SEATS` “5 extra seats”: Monthly, 5.00 per unit, grants Seats 5.<br>`QA1-TAGS`, named `<i>QA</i> & "tags" &amp;`: Monthly, 1.00 per unit, grants Seats 1 (B10).<br>`QA1.DOT` “QA dot”: Monthly, 1.00 per unit, grants Seats 1 (B11). |
-| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p12.qa1.example.com`, as each case says. Only p01 needs DNS. |
+| Your own packages | `QA1-START` “QA Starter”: Monthly, base price 19.00, Documents 100, Seats 5, Templates 3.<br>`QA1-PRO` “QA Pro”: Monthly, base price 49.00, Documents 500, Seats 20, Templates 10, Notarisations 20.<br>`QA1-YEAR` “QA Yearly”: Annually, base price 190.00, Documents 100, Seats 5 (B13). |
+| Add-ons | `QA1-SEATS` “5 extra seats”: Monthly, 5.00 per unit, grants Seats 5.<br>`QA1-TAGS`, named `<i>QA</i> & "tags" &amp;`: Monthly, 1.00 per unit, grants Seats 1 (B10).<br>`QA1.DOT` “QA dot”: Monthly, 1.00 per unit, grants Seats 1 (B11).<br>`QA1-ONCE` “QA once”: One time, 20.00 per unit, grants Documents 50 (B14). |
+| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p24.qa1.example.com`, as each case says, and `late.qa1-dns.example.com` in C13. Only p01 needs DNS; from its fourth day the Dashboard lists an active portal without it (C13). |
 
 ### On Sign.net staging
 
 1. **Ask Sign.net for a test reseller.** It should exist only for testing, and have:
    - a Sign.net plan billed Monthly that includes Documents 2000, Seats 100, Templates 50 and Notarisations 100;
    - the primary host `reseller.qa1.example.com`, which needs no DNS for this run;
-   - the first mailbox as its owner, able to sign in to the reseller console. Sign.net's set-password link
-     opens on the primary host, so while that host has no DNS, ask Sign.net to set an initial password instead.
-2. **Create the API keys.** Open the reseller console, sign in as the owner, and click “Keys” under “API” in the
-   sidebar. The page is headed “API Keys”.
+   - the first mailbox as its owner. Sign.net emails it a link that sets the owner's password on the reseller
+     console.
+2. **Create the API keys.** Open the reseller console and sign in as the owner. After the password it asks for the
+   code it has just emailed to the first mailbox, or for a passkey once the owner has one. Click “Keys” under “API” in
+   the sidebar. The page is headed “API Keys”.
    - **The full key**: “Read (list private labels, usage)” is already ticked. Also tick “Provision
      (create/manage private labels)” and “Packages (author your catalogue, assign it to a label)”, then click
      “Create key”. Copy the key shown under “Your new secret — copy it now, it will not be shown again:”. It
@@ -76,7 +82,8 @@ Use these values, so the messages you see match this guide.
    - **The read-only key**: untick “Provision (create/manage private labels)” and “Packages (author your
      catalogue, assign it to a label)”, so only “Read (list private labels, usage)” is ticked, and click
      “Create key” again. A4 uses this key.
-3. On the console's Dashboard, note the “Package quota” card. B1 compares WHMCS's figures with it.
+3. On the console's Dashboard, note the card with your plan's quota: “Package quota”, or “Your sign.net plan” on
+   newer versions of the console. B1 compares WHMCS's figures with it.
 
 ### In WHMCS
 
@@ -86,7 +93,9 @@ Use these values, so the messages you see match this guide.
    *Sign.net portals*.
 3. **Activate a payment gateway you can mark paid by hand**, such as Bank Transfer, so you can pay test
    orders from the admin area.
-4. **Turn on module debug logging** (System Logs → Module Log → Enable Debug Logging). I1 reads the log.
+4. **Let clients cancel**, for the cases in G: tick “Show Cancellation Link” (System Settings → General Settings →
+   Other) and “Cancellation Requests” (System Settings → Automation Settings).
+5. **Turn on module debug logging** (System Logs → Module Log → Enable Debug Logging). I1 reads the log.
 
 ## 2. The test run
 
@@ -104,7 +113,7 @@ Use these values, so the messages you see match this guide.
   Servers, module Sign.net Private Label, the API host as Hostname and your snk_ key as Password), then open
   Addons > Sign.net Reseller.”
 - [ ] System Settings → Email Templates lists “Sign.net Portal Welcome” among the product emails, with the
-  subject “Your Sign.net portal is ready”.
+  subject “Your portal has been set up”.
 - [ ] The addon shows the tabs “Dashboard”, “Packages” and “Add-ons”. Because no server exists yet, it says
   “Add a Sign.net server first (System Settings > Servers), with the API host as Hostname and the snk_ key as
   Password.”
@@ -165,21 +174,48 @@ Use these values, so the messages you see match this guide.
 - [ ] After step 1, “Needs attention” lists “Addon setting "Primary colour" is not valid”, with “It must be a
   colour (#rrggbb). New portals ignore it until it is fixed under System Settings > Addon Modules.”
 - [ ] After step 2, the entry is gone.
+- [ ] Configure lists “Sign.net server”, “Portal support URL”, “Portal website URL”, six colours and “Low
+  allowance warning (%)”. It has no switches for a portal's features.
+- [ ] “Portal support URL” says “Left blank, they link to Sign.net's help centre or show no help link.”, and
+  “Portal website URL” says “Left blank, the emails link to the portal's own address.”
 
-**A6 · normal · Upgrading from 1.0**
+**A6 · high · Upgrading from an earlier version**
 
-Only on a WHMCS where version 1.0 of the plugin was installed and linked to at least one portal. Version 1.0
-calls the API Sign.net has retired, so on staging its calls now fail.
+Only on a WHMCS where version 1.1.0 or 1.0 of the plugin was installed and linked to at least one portal. Version
+1.0 calls the API Sign.net has retired, so on staging its calls now fail.
 
-1. Copy this version's `modules/servers/signnet/` and `modules/addons/signnet_reseller/` over the old ones.
-2. Open Addons → Sign.net Reseller.
-3. Open a service linked under 1.0, and click “Refresh from Sign.net”.
+1. Open a linked service's page as its client, and take a screenshot.
+2. Without deactivating the addon, copy this version's `modules/servers/signnet/` and
+   `modules/addons/signnet_reseller/` over the old ones, and run WHMCS's cron.
+3. Open Addons → Sign.net Reseller.
+4. Open the linked service, and click “Refresh from Sign.net”. Open its page as the client again.
 
+- [ ] The activity log has no new line that starts with “Sign.net”.
 - [ ] The Dashboard opens and shows “Plan and allowance”.
-- [ ] The service still shows its portal, with its status read from Sign.net.
+- [ ] The service still shows its portal, with its status read from Sign.net, and its product's Module Settings tab
+  shows the choices it had.
+- [ ] The client's page shows the same portal and address as in the screenshot.
 - [ ] In the module log, the first call after a new token is “GET /console/dashboard [<id>]”, and the calls
   after it name paths under “/console/<your reseller's host>/reseller/”. No entry after the upgrade names
   “/api/v1/reseller/”.
+
+**A7 · normal · Too many token requests**
+
+Sign.net gives this WHMCS no new token for up to 15 minutes after this. Do it when the full key's own token is
+fresh, soon after A2 or after a call that logged “POST /api/v1/auth/token”: a token lasts an hour, so the other
+cases can go on meanwhile.
+
+1. In the server's Password field, change the key's last character to a different letter or digit, and click
+   “Test Connection”. Do it again, with another character each time, until the message is no longer that Sign.net
+   refused the API key. The sixth click at the latest says so.
+2. Change the last character once more, and click “Test Connection”.
+3. Put the full key back, test, and save.
+
+- [ ] Step 1 ends with “Sign.net is rate limiting these requests; try again in <n> seconds. (request <id>)”.
+- [ ] Step 2 says “Sign.net limits how often one IP address may ask for access tokens, whichever API keys they are
+  for, and this server's has reached that limit. Try again after <date> <time> UTC.”, a time <n> seconds after
+  step 1, and the module log has no new “POST /api/v1/auth/token” entry for it.
+- [ ] Step 3 succeeds: the full key's own token still works.
 
 ### B. Packages and add-ons
 
@@ -187,12 +223,17 @@ calls the API Sign.net has retired, so on staging its calls now fail.
 
 Open Addons → Sign.net Reseller → Dashboard.
 
-- [ ] “Plan and allowance” shows “Plan: <your plan's name> (Monthly).”, then “The Used column counts” and the
-  dates from one month ago to today (UTC).
+- [ ] “Plan and allowance” shows “Plan: <your plan's name> (Monthly). This cycle began on <date> (UTC).” The
+  date is less than a month ago.
 - [ ] A table lists Documents, Seats, Templates and Notarisations under “Included”, “Allocated now”, “Used
-  outside packages”, “Remaining” and “Used”.
-  The figures match the console's “Package quota” card, which calls Documents “Documents sent”. “Used outside
+  outside packages”, “Remaining”, “Used” and “Past the allowance”.
+  The figures match the quota card on the console, which calls Documents “Documents sent”. “Used outside
   packages” is the card's “Also taken from your allowance” figures added together, or 0 where it shows none.
+- [ ] “Past the allowance” reads “Billed in bundles of <n>”, or “Not billed; Sign.net may refuse it”, as your
+  plan has it for each item.
+- [ ] Below the table, three notes start “Remaining is what you can still promise to portals now.”, “Used
+  outside packages is what your own team used” and “Used counts documents and notarisations since the cycle
+  began.”
 - [ ] “API key” shows “Environment: Test”, since a staging key starts `snk_test_`, and all three scopes read
   “Granted”.
 - [ ] “Needs attention” says “Nothing needs your attention.”
@@ -208,8 +249,10 @@ Open Addons → Sign.net Reseller → Dashboard.
 2. Click “Create package”.
 3. Create `QA1-PRO` the same way, with the values from [Test data](#test-data).
 
-- [ ] Below the items, the form says “Leave Included blank to leave an item out. A portal given no
-  notarisations notarises from your own pool instead, and you are billed what it uses.”
+- [ ] Below the items, the form says that documents and notarisations are given “for each cycle of your own
+  Sign.net plan, which is billed monthly, whatever billing cycle the package has”. It also says that the
+  portal's owner takes one seat, to “expect about one notarisation per document”, and that the overage bundles
+  “are a note for yourself”.
 - [ ] Each shows “Package QA1-START was created in Sign.net.” (or QA1-PRO).
 - [ ] The list shows the codes in upper case, “Monthly”, the base price with its currency, and “Active”.
 - [ ] Above the list, “<n> of 100 packages used, <m> of them archived. Archived packages still count, and
@@ -225,11 +268,14 @@ Create another package with code `QA1-START`.
 
 **B4 · high · Edit a package**
 
-1. On QA1-START, click “Edit”, change the Description, and click “Save changes”.
+1. On QA1-START, click “Edit”, change the Description to two lines of text that fill the field (it takes 1,024
+   characters), and click “Save changes”.
 2. Click “Edit” again, and click “Save changes” without changing anything.
 3. Click “Edit” again, set Included Seats to `10000001`, and click “Save changes”. Then click “Cancel”.
 
 - [ ] The edit form says “Code QA1-START, priced in <currency>, billed monthly. These cannot change.”
+- [ ] It also says “No portal holds this package now. New quantities only reach portals given the package
+  afterwards: a portal that already holds it keeps the ones it was given, from cycle to cycle.”
 - [ ] Step 1 says “Package QA1-START was saved.”
 - [ ] Step 2 says “Nothing was changed.”
 - [ ] Step 3 says “Included seats can be at most 10,000,000.”, and QA1-START still includes 5 seats.
@@ -246,7 +292,8 @@ On QA1-PRO, click “Archive”, then “WHMCS product”. Go back to packages a
 
 **B6 · critical · Create a WHMCS product from a package**
 
-1. On QA1-START, click “WHMCS product”. The page is headed “Sell QA Starter (QA1-START) in WHMCS”.
+1. On QA1-START, click “WHMCS product”. The page is headed “Sell QA Starter (QA1-START) in WHMCS”, with “On the
+   product's Upgrades tab, offer only products with larger packages. …” under it.
 2. Under “Create a product”, set:
    - Product group: yours.
    - Product name: keep “QA Starter”.
@@ -271,11 +318,14 @@ On QA1-PRO, click “Archive”, then “WHMCS product”. Go back to packages a
 
 **B7 · high · Link an existing product**
 
-1. Create a product by hand in your product group, named “QA Pro”, with no module and a Monthly price of 49.00.
+1. Create two products by hand in your product group: “QA Pro”, with no module and a Monthly price of 49.00, and
+   “QA Other”, with the module “Auto Release”.
 2. On QA1-PRO, click “WHMCS product”. Under “Or link an existing product”, choose “QA Pro (#<id>)” and
    click “Link product”.
 3. Open the product. Set its server group to the one from A2 (linking leaves this alone), and save.
+4. Delete QA Other.
 
+- [ ] The list in step 2 offers QA Starter and QA Pro, but not QA Other.
 - [ ] It says “WHMCS product #<id> now sells package QA1-PRO through Sign.net.”
 - [ ] The product now uses “Sign.net Private Label” with “QA Pro (QA1-PRO)” selected. It has gained the
   “Portal address” and “Portal name” fields, and its price is unchanged.
@@ -290,6 +340,10 @@ On QA1-PRO, click “Archive”, then “WHMCS product”. Go back to packages a
    - Granted per unit: Seats 5.
 2. Click “Create add-on”.
 
+- [ ] Under “Billing cycle”, the form says “It cannot be changed later. WHMCS can sell a one-time add-on only on
+  one-time products, and any other only on recurring ones.”
+- [ ] Below the items, the form says that documents and notarisations are given “for each cycle of your own
+  Sign.net plan, which is billed monthly, whatever billing cycle the add-on has”.
 - [ ] It says “Add-on QA1-SEATS was created in Sign.net.”, and the list shows “5.00 <currency>” and
   “Active”.
 
@@ -303,7 +357,7 @@ On QA1-PRO, click “Archive”, then “WHMCS product”. Go back to packages a
 
 - [ ] Under “Maximum quantity”, the form says “The most units one order can take: 1 or more, because WHMCS reads
   a maximum of 0 as no limit. Customers can always choose 0. To stop selling the add-on, untick every product
-  under "Offer it on".”
+  under "Offer it on" or, if customers already have it, hide the option in its option group.”
 - [ ] Before you save, the page says “Creates the option group "Sign.net add-on: 5 extra seats" with a Quantity
   option named "addon_QA1-SEATS|5 extra seats", priced at 5.00 <currency> per unit, monthly, and the same per
   month on products billed on other cycles.”
@@ -360,20 +414,138 @@ On QA1-SEATS, click “Configurable option”, set “Maximum quantity” to 0, 
   page says “Maximum quantity must be a whole number, 1 or more.”
 - [ ] In WHMCS, the option `addon_QA1-SEATS|5 extra seats` still has maximum 10.
 
+**B13 · high · A package billed on another cycle than your plan**
+
+1. Go to Packages → “New package”, and create `QA1-YEAR` with the values from [Test data](#test-data).
+2. Click “Edit” on QA1-YEAR, then “Cancel”. Do the same on QA1-START.
+
+- [ ] Step 1 says “Package QA1-YEAR was created in Sign.net.” and, as a warning, “This package is billed
+  annually, but your own Sign.net plan is billed monthly. A portal gets the package's documents and notarisations
+  once for each cycle of your plan, so set how many it should have for that whole cycle.”
+- [ ] QA1-YEAR's edit form shows the same warning, and QA1-START's shows none.
+
+**B14 · high · A one-time add-on is offered on one-time products only**
+
+1. Create the add-on `QA1-ONCE` with the values from [Test data](#test-data).
+2. Click “Configurable option” on QA1-ONCE.
+3. In WHMCS, create a hidden product named “QA Lifetime” with the module “Sign.net Private Label”, Payment Type
+   “One Time” and a price of 1.00. Click “Configurable option” on QA1-ONCE again, then on QA1-SEATS.
+4. In WHMCS, change QA Lifetime's Payment Type to “Recurring”, with a monthly price of 1.00. Click
+   “Configurable option” on QA1-SEATS, tick QA Lifetime as well, and click “Save”. Then change its Payment Type to
+   “Free”, and reload the addon's Add-ons page.
+5. Delete QA Lifetime.
+
+- [ ] In step 2, the page says “priced at 20.00 <currency> per unit, one time.” Under “Offer it on” it names no
+  product: it says “No one-time WHMCS product uses the Sign.net module yet.” and “On a recurring product, WHMCS
+  would charge this add-on's price every month, or not at all. To sell it there, create an add-on with a
+  recurring billing cycle instead.”
+- [ ] In step 3, QA1-ONCE offers “QA Lifetime (#<id>)” and nothing else. QA1-SEATS offers QA Starter and QA Pro
+  but not QA Lifetime, and says “On a one-time product, WHMCS would charge this add-on for one month only, and on
+  a free one not at all.”
+- [ ] In step 4, the Add-ons page says “WHMCS charges add-on QA1-SEATS wrongly on QA Lifetime (#<id>): an add-on
+  and its product must both be recurring, or both one-time. Untick it there.”
+
+**B15 · high · An archived add-on is not sold**
+
+1. On the addon's Add-ons page, click “Archive” on QA1-ONCE, then “Configurable option”.
+2. Go back to add-ons. Click “Archive” on QA1-SEATS, then “Configurable option”.
+3. Go back to add-ons, and click “Activate” on QA1-SEATS.
+4. In WHMCS, set the maximum of the option `addon_QA1-SEATS|5 extra seats` to 0 and save. Reload the add-ons page,
+   then click “Open its configurable option”, enter 10 and click “Save”.
+
+- [ ] Archiving says “The add-on is archived. It still counts towards your 100, and its code stays taken.”
+- [ ] In step 1, “Configurable option” offers no form, and says “Add-on QA1-ONCE is archived in Sign.net, so
+  orders for it would fail. Activate it to sell it in WHMCS.”
+- [ ] In step 2, archiving also says “Add-on QA1-SEATS is archived in Sign.net, but WHMCS still offers it on QA
+  Pro (#<id>), QA Starter (#<id>), and orders for it fail. Activate it, untick every product or, if customers
+  already have it, hide the option in its option group.” Step 3 takes this away.
+- [ ] In step 2, the form is there, since the option exists already. It says “This add-on is archived in
+  Sign.net, so orders for it fail. Activate it, untick every product or, if customers already have it, hide the
+  option in its option group.”
+- [ ] In step 4, the add-ons page says “One order can take any number of add-on QA1-SEATS: its maximum is 0, which
+  WHMCS reads as no limit. Enter a maximum and save.” After saving, it no longer does.
+
+**B16 · high · A product whose package is archived**
+
+1. On the addon's Packages page, click “Archive” on QA1-PRO, and on QA1-YEAR, which no product sells.
+2. Click “Open the product” in the warning. On Module Settings, change nothing, and save.
+3. On the product's Details tab, tick “Retired” and save. Reload the Packages page.
+4. Untick “Retired” and save. On the Packages page, click “Activate” on QA1-PRO.
+
+- [ ] Step 1 says “QA Pro (#<id>) sells package QA1-PRO, which is archived in Sign.net, so orders for it fail.
+  Retire the product on its Details tab, choose another package on its Module Settings tab, or activate the
+  package.” Nothing is said about QA1-YEAR.
+- [ ] In step 2, “Sign.net package” has “QA Pro (QA1-PRO) (archived)” selected, the last in its list, before and
+  after you save. QA1-YEAR is not in the list.
+- [ ] After step 3, the Packages page no longer warns about QA Pro.
+- [ ] After step 4, the setting reads “QA Pro (QA1-PRO)”.
+
+**B17 · high · A currency without a price**
+
+1. In WHMCS, add a second currency under System Settings → Currencies, for example EUR, and a client who pays in it.
+2. On the addon's Add-ons page, click “Configurable option” on QA1-SEATS.
+3. On its Packages page, click “WHMCS product” on QA1-PRO, and create the product “QA Currency” in your product
+   group.
+4. As the new client, open the order form of QA Starter, then of QA Currency. Do not order.
+5. On the addon, click “Open the option group” in step 2's warning. Open the option there, leave its prices in EUR
+   as they are, and save. Reload the Add-ons page. Then enter a price in EUR, save, and reload the page again.
+6. Delete QA Currency, the client and the currency.
+
+- [ ] Step 2 says “The option has no price in EUR. Enter it in the option group: Sign.net prices the add-on in
+  <currency> only.” The Add-ons page says “WHMCS has no price for add-on QA1-SEATS in EUR. Enter it in the option
+  group.”
+- [ ] Step 3 says “The product has no price in EUR. Enter it on the Pricing tab: Sign.net prices the package in
+  <currency> only.”
+- [ ] In step 4, write down what WHMCS charges for each product and for one unit of the option: its documentation
+  does not say. Report it if anything is free.
+- [ ] In step 5, the Add-ons page still names EUR after the first save. After the second, neither page of the addon
+  says that QA1-SEATS has no price.
+
+**B18 · normal · The Dashboard without Sign.net**
+
+1. Replace the server's key with `hello` and save. Open Addons → Sign.net Reseller → Dashboard.
+2. Put the full key back, save, and open the Dashboard again.
+
+- [ ] In step 1, “Needs attention” starts with “Portals on the server <its name> were not compared with Sign.net:”
+  and A3's message about a malformed key. Below it, it says “Only what WHMCS knows was checked, and none of it
+  needs your attention.”
+- [ ] In step 2, it says “Nothing needs your attention.” again.
+
+**B19 · normal · What Sign.net says of a refusal**
+
+1. In WHMCS, go to System Settings → Currencies and add a currency with the code `QAXX`, one letter too many on
+   purpose. If WHMCS refuses it, skip this case.
+2. On the addon, go to Packages → “New package”. Fill in Code `QA1-WORDS`, Name “QA words”, Currency `QAXX`,
+   Base price `1.00` and Included Documents 1, and click “Create package”. Then click “Cancel”.
+3. Delete the currency from WHMCS.
+
+- [ ] Step 2 is refused: “Sign.net refused the request as invalid. Sign.net says: "Invalid request: Value at key
+  "currency": Currency must be a three-letter ISO code, such as SGD." (request <id>)”
+- [ ] The form keeps what you typed, and the list has no QA1-WORDS.
+
 ### C. The first order
 
-**C1 · high · Checkout checks the portal address**
+**C1 · high · Checkout checks the portal address and the owner's name**
 
 1. As the test client, open the store and add QA Starter with Portal address `not a host`. Go to checkout
    and complete the order.
 2. Empty the cart. Add QA Starter twice, both times with Portal address `p08.qa1.example.com`, and complete
    the order.
-3. Empty the cart.
+3. Empty the cart. Add QA Starter with Portal address `<b>qa1</b>`, and complete the order.
+4. Empty the cart.
+5. In the admin area, blank the test client's last name and save. As the client, add QA Starter with Portal
+   address `p08.qa1.example.com`, and complete the order.
+6. Empty the cart, and put the last name back.
 
 - [ ] Step 1 is refused: “QA Starter: "not a host" is not a valid portal address. Use a hostname such as
   sign.example.com: letters, digits and hyphens, with at least one dot.”
 - [ ] Step 2 is refused: “p08.qa1.example.com is in your cart more than once. Each portal needs its own
   address.”
+- [ ] Step 3 is refused as step 1 is, with “?” for what no address holds: “QA Starter: "?b?qa1?/b?" is not a
+  valid portal address. …”
+- [ ] Step 5 is refused: “Your first and last name are both needed to set up your portal. Add them to your
+  details, then check out again.” Without a name for its owner, the portal could not be made once the order is
+  paid. WHMCS may refuse to save a client without a last name; if it does, note that and skip step 5.
 
 **C2 · critical · Order and pay**
 
@@ -403,30 +575,36 @@ Open the service in the admin area.
   names each item, such as “Seats 10”. Notarisations, if listed, read “Notarisations from your allowance”.
 - [ ] “Portal users” counts the portal's seats. For now that is 1: the owner.
 - [ ] “Domain” reads “DNS pending”, with a Type / Name / Value table. The table is usually one CNAME record for
-  p01.qa1-dns.example.com.
+  p01.qa1-dns.example.com, and never holds two CNAMEs for the same name.
 - [ ] There is no “Needs attention” row.
 
 **C4 · high · Resending the owner's invite**
 
-1. Within five minutes of C2, click “Resend owner invite”.
-2. After five minutes, click it again.
+Sign.net limits how often it sends a person this email, and may count the one from C2.
 
-- [ ] Step 1 is refused: “Sign.net sends a person at most one set-password email every five minutes, counting
-  the one sent when the portal was created. Try again in <n> seconds. (request <id>)”, where <n> is what is left
-  of the five minutes.
-- [ ] Step 2 succeeds, and the client's mailbox gets another set-password email.
-- [ ] The activity log has “Sign.net: set-password email resent to the owner of p01.qa1-dns.example.com.”
+1. Click “Resend owner invite” until it is refused. The sixth click at the latest is.
+2. Wait as long as the refusal says, then click it once more. Go on with the next cases meanwhile.
+
+- [ ] The refusal reads “Sign.net limits how often a person is sent the set-password email. Try again in <n>
+  minutes. (request <id>)”, or “in <n> seconds” when less than two minutes are left.
+- [ ] Step 2 succeeds. Each click that does sends the client's mailbox another set-password email.
+- [ ] For each of those, the activity log has “Sign.net: set-password email resent to the owner of
+  p01.qa1-dns.example.com.”
 
 **C5 · critical · The emails**
 
 Check the test client's mailbox, or the client's Emails tab in WHMCS.
 
-- [ ] WHMCS's “Your Sign.net portal is ready” names the portal `Tom & Jerry's "QA" <1> &amp;` exactly. The
+- [ ] WHMCS's “Your portal has been set up” names the portal `Tom & Jerry's "QA" <1> &amp;` exactly. The
   first `&` is a plain ampersand, and the typed `&amp;` is still `&amp;`, not `&`. It also gives:
   - the address https://p01.qa1-dns.example.com;
-  - the DNS record to create;
-  - that the owner's link expires after 24 hours.
-- [ ] Sign.net's own email with the set-password link has arrived too.
+  - that the portal does not open yet, and opens once its DNS records are in place;
+  - the DNS record to create, the same as the service page lists (C3);
+  - that the owner is sent a separate email with a link to set a password, which opens once the DNS records are in
+    place and works for 24 hours, and what to do once it has expired: ask for a new password on the portal's
+    sign-in page.
+- [ ] It does not name Sign.net.
+- [ ] Sign.net's own email with the set-password link has arrived too, from the portal's name.
 
 **C6 · high · What Sign.net shows**
 
@@ -440,9 +618,12 @@ As the test client, open the service.
 
 - [ ] The Overview is headed `Tom & Jerry's "QA" <1> &amp;` and shows Status “DNS pending”. The address shows
   as plain text, not a link.
-- [ ] “Point your domain at your portal” lists the record. Its “Copy” button changes to “Copied”.
+- [ ] Above that heading, WHMCS shows the portal's address as the Domain, and no Username, Server Name or IP address.
+- [ ] “Point your domain at your portal” lists the same record as the service page. Its “Copy” button changes to
+  “Copied”.
 - [ ] “Your package: QA Starter” lists “Documents: 100”, “Seats: 10” and “Templates: 3”, with no Notarisations line
-  (QA Starter gives none, so the portal notarises from your pool), and under “Add-ons:” shows “5 extra seats × 1”.
+  (QA Starter gives none, so the portal notarises from your own allowance), and under “Add-ons:” shows “5 extra
+  seats × 1”.
 - [ ] There is no “Open portal” button.
 - [ ] Clicking “Check again” twice within a minute gives “You can check again in a minute.” the second time.
   A check that fails gives only “We could not check your portal's address right now. Please try again later.”,
@@ -450,24 +631,24 @@ As the test client, open the service.
 
 **C8 · critical · Going live**
 
-1. Create the DNS record the service page shows. If it lists more than one CNAME for the same name, they are
-   alternatives: create only the first.
+1. Create the DNS record the service page shows.
 2. When it resolves, click “Check again” as the client. The browser may warn about the certificate for a few
    minutes while one is issued.
 
-- [ ] The Status is “Active”. The address is a link, and “Open portal” and “Theme and people” appear.
+- [ ] The Status is “Active”. The address is a link, and “Open portal” and “Colours, logos and people” appear.
 - [ ] The DNS table is gone.
 - [ ] In the admin area, “Domain” reads “Live”.
 
 **C9 · critical · The owner signs in**
 
-1. Open the set-password link from Sign.net's email and set a password.
+1. Open the set-password link from Sign.net's newest email and set a password.
 2. Sign in at https://p01.qa1-dns.example.com.
 
 - [ ] The portal opens, using the primary colour from A5.
 - [ ] The browser tab's title ends with `Tom & Jerry's "QA" <1> &amp;`, exactly as typed: the portal takes it from
   the name Sign.net holds.
-- [ ] “Theme and people” in the client area opens the portal's Organisation page.
+- [ ] “Colours, logos and people” in the client area opens the portal's own page for its organisation. There the owner
+  can do what the line under the button says: change the portal's colours and logos, and invite and remove people.
 
 **C10 · high · Create is safe to repeat**
 
@@ -476,11 +657,62 @@ On the active service, run Module Commands → “Create”.
 - [ ] It succeeds, and nothing changes: the console still lists one portal on p01.
 - [ ] The activity log has no second “created” entry.
 
-**C11 · high · An address is used only once**
+**C11 · high · An address in use is refused**
 
 As the test client, order QA Starter again with Portal address `p01.qa1-dns.example.com`.
 
 - [ ] Checkout refuses it: “p01.qa1-dns.example.com is already in use. Choose another portal address.”
+
+**C12 · normal · An order refused before Sign.net is asked**
+
+1. In the admin area, create a QA Starter order (Orders → Add New Order) with its “Portal address” left blank,
+   and leave it unpaid.
+2. On its service, check that Domain is blank, and run “Create”.
+3. Open Addons → Sign.net Reseller → Dashboard.
+4. On the service, set Status to “Cancelled” and save. Open the Dashboard again.
+
+- [ ] Step 2 answers “Enter the portal address, for example sign.example.com.” The service's “Needs attention”
+  repeats it, and the module log has no new call.
+- [ ] In step 3 the Dashboard lists “Provisioning failed” against the service, with the same message. In step 4 it
+  no longer does.
+
+**C13 · normal · An address the client never connects**
+
+Do this case last, because it takes four days, or skip it.
+
+1. As the test client, order QA Starter on `late.qa1-dns.example.com` and pay. Do not add its DNS record. Open Addons →
+   Sign.net Reseller → Dashboard.
+2. From the portal's fourth day, open the Dashboard again.
+3. Add the DNS record the service page shows. When it resolves, open the service, then the Dashboard again.
+
+- [ ] In step 1, the Dashboard does not list the new portal.
+- [ ] In step 2, “Needs attention” lists “Portal address never connected” against the service, with “Sign.net has no
+  record that late.qa1-dns.example.com ever pointed to the portal, so its people may be unable to open it. Open the
+  service: Sign.net then checks the address again, and the page shows any DNS record the client still has to add.”
+- [ ] After step 3 the Dashboard no longer lists it.
+
+**C14 · normal · An address under Sign.net's own domain**
+
+As the test client, order QA Starter with Portal address `qa1.<staging's own domain>`.
+
+- [ ] Checkout refuses it: “QA Starter: Choose an address on a domain of your own, such as sign.example.com.”
+
+**C15 · normal · A live portal whose DNS Sign.net cannot confirm**
+
+1. Remove the DNS record you made in C8. When it no longer resolves, click “Refresh from Sign.net” on the p01
+   service.
+2. Open the service as the test client.
+3. Put the record back. When it resolves, click “Check again” as the client.
+
+- [ ] In step 1:
+  - “Domain” reads “Live before; Sign.net cannot confirm its DNS right now”, with “If the portal does not open,
+    check its DNS records, then use "Retry domain attach".” and the record you removed;
+  - the addon's Dashboard does not list the service.
+- [ ] In step 2:
+  - the Status is still “Active”, and “Open portal” and “Colours, logos and people” are still there;
+  - “Your portal's DNS records” says “We could not confirm your portal's DNS records just now. If your portal does
+    not open, check that these records are still in place.”, and lists the record with “Check again” under it.
+- [ ] After step 3 the DNS records are gone from the page, and “Domain” reads “Live”.
 
 ### D. Suspension
 
@@ -494,8 +726,8 @@ Run Module Commands → “Suspend”, with the reason `QA suspension test`.
 - [ ] The client area shows “Suspended” and “Your portal is suspended, so nobody can sign in to it. Please
   contact us.” It has no “Open portal” button.
 - [ ] On the portal, the owner has been signed out:
-  - signing in with the right password says “This portal is suspended. Please contact your provider.”;
-  - a wrong password says “Invalid email or password”.
+  - signing in with the right password is refused, and the page says the portal is suspended;
+  - with a wrong password, it says only that the email or password is wrong.
 - [ ] The console's Accounts list shows “Suspended by you” beside the address. Opening the row shows, under
   “Suspension”, “Since <date> · Reason: QA suspension test”.
 
@@ -518,7 +750,7 @@ D3 and D4 need Sign.net to act on staging while you test, so arrange a time with
   - “Portal status” reads “Suspended”, with “by Sign.net since <date>, and only Sign.net can lift it. Reason:
     QA platform test”;
   - “Needs attention” says “WHMCS shows this service Active, but the portal is suspended.”;
-  - the addon's Dashboard lists “Suspended in Sign.net, Active in WHMCS”.
+  - the addon's Dashboard lists “Suspended in Sign.net, Active in WHMCS”, and says that “Its users cannot sign in”.
 - [ ] In step 3, Suspend succeeds, the activity log says the portal “was already suspended outside WHMCS”, and the
   console still says “Suspended by sign.net”: your suspension never takes over Sign.net's.
 - [ ] Unsuspend is refused: “Suspended by Sign.net: QA platform test. Only Sign.net can lift this suspension;
@@ -557,9 +789,9 @@ the way it does when a client pays an overdue invoice.
 4. Make sure System Settings → Automation Settings has “Enable Unsuspension” ticked. On the p01 service, set Next
    Due Date to today and save, then generate the client's due invoices from the client's summary page, so the
    service has an unpaid invoice. Add credit of at least that invoice's total to the client, then sign in to the
-   client area as the client, open the invoice and apply the credit. Pay it as the client: a payment you add in
-   the admin area counts as your own action, and lifts the suspension.
-5. In the admin area, run Module Commands → “Unsuspend”.
+   client area as the client, open the invoice and apply the credit.
+5. In Utilities → Module Queue, click “Retry” on that service's Unsuspend.
+6. On the service's page, run Module Commands → “Unsuspend”.
 
 - [ ] Step 2 succeeds, and the activity log has “Sign.net: portal p01.qa1-dns.example.com was already suspended
   outside WHMCS, and stays so for service #<id>. WHMCS does not lift that suspension on its own.”
@@ -569,10 +801,11 @@ the way it does when a client pays an overdue invoice.
 - [ ] After step 4:
   - the invoice is paid, but the service is still Suspended;
   - WHMCS's module queue lists the failed Unsuspend, answered “Not unsuspended: the portal was suspended outside
-    WHMCS, so WHMCS does not lift that suspension on its own. Lift it in the Sign.net console, or unsuspend the
-    service from the WHMCS admin area.”;
+    WHMCS, so WHMCS does not lift that suspension on its own. Lift it in the Sign.net console, or run Unsuspend on
+    the service's page in WHMCS.”;
   - the console still shows p01 “Suspended by you”, with the reason QA console test.
-- [ ] Step 5 succeeds:
+- [ ] Step 5 is refused with the same message, and p01 stays suspended.
+- [ ] Step 6 succeeds:
   - “Portal status” reads “Active”, and the console no longer shows p01 suspended;
   - the Dashboard no longer lists the service;
   - the activity log has “Sign.net: portal p01.qa1-dns.example.com unsuspended for service #<id>, lifting a
@@ -587,13 +820,13 @@ WHMCS lifts on its own only the suspension it made, so not one the console makes
    “Suspend” in its Suspension box, give the reason `QA console test`, and click “Suspend” in the dialog.
 3. Pay an overdue invoice as the client, as D6 step 4 does.
 4. Open the addon's Dashboard.
-5. In the admin area, run Module Commands → “Unsuspend”.
+5. On the service's page, run Module Commands → “Unsuspend”.
 
 - [ ] After step 3:
   - the invoice is paid, but the service is still Suspended;
   - WHMCS's module queue lists the failed Unsuspend, answered “Not unsuspended: the portal was suspended outside
-    WHMCS, so WHMCS does not lift that suspension on its own. Lift it in the Sign.net console, or unsuspend the
-    service from the WHMCS admin area.”;
+    WHMCS, so WHMCS does not lift that suspension on its own. Lift it in the Sign.net console, or run Unsuspend on
+    the service's page in WHMCS.”;
   - the console still shows p01 “Suspended by you”, with the reason QA console test.
 - [ ] In step 4, the Dashboard lists “Suspended outside WHMCS”.
 - [ ] Step 5 succeeds, and “Portal status” reads “Active”.
@@ -631,6 +864,18 @@ WHMCS's suspension reason instead. This case clears that record, which looks the
 - [ ] In step 3, the Dashboard does not list the service: its portal's suspension has WHMCS's reason.
 - [ ] In step 5, the Dashboard lists “Suspended outside WHMCS”: the console's reason is not WHMCS's.
 - [ ] Step 6 succeeds, and “Portal status” reads “Active”.
+
+**D10 · normal · Two commands at once**
+
+WHMCS can hold back a second request of the same browser session until the first is done, so this case needs two.
+
+1. Sign in to the admin area in a second browser too, and open the p01 service in both.
+2. In the first, run Module Commands → “Suspend”, and straight after it “Unsuspend” in the second.
+
+- [ ] Unsuspend waits for Suspend: both succeed, the activity log has “Sign.net: portal p01.qa1-dns.example.com
+  suspended for service #<id>.”, then “… unsuspended for service #<id>.”, and “Portal status” reads “Active”.
+- [ ] If Sign.net takes more than five seconds over Suspend, Unsuspend answers “Another command on this service is
+  still running. Try again in a minute.” and changes nothing. Run it again.
 
 ### E. Plan changes
 
@@ -684,11 +929,69 @@ Click “Apply plan”.
 1. On the addon's Packages page, click “Archive” on QA1-START.
 2. Change the p01 service's product to QA Starter and save. Run “Change Package”.
 3. Click “Refresh from Sign.net”.
-4. Click “Activate” on QA1-START, then change the service's product back to QA Pro and save.
+4. Click “Activate” on QA1-START, then change the service's product back to QA Pro, save, and click “Apply plan”.
 
 - [ ] Step 2 answers “The package QA1-START is archived in Sign.net.”
+- [ ] After step 2, the Dashboard lists “Package or add-ons not applied”, with the same message and “Run Apply plan
+  on the service.” After step 4 it no longer does.
 - [ ] The activity log has no new “Sign.net: Package QA1-PRO is swapped…” line.
 - [ ] After step 3, “Package” still reads “QA Pro (QA1-PRO)”, with “Add-ons: QA1-SEATS × 1”.
+
+**E7 · normal · A smaller package frees the allowance at once**
+
+1. Change the p01 service's product to QA Starter and save. Run “Change Package”, then open the Dashboard.
+2. Change the product back to QA Pro and save. Run “Change Package” again.
+
+- [ ] After step 1, “Allocated now” counts QA Starter's quantities plus the add-on's 5 seats for p01 (Documents
+  100, Seats 10, Templates 3, Notarisations 0).
+- [ ] After step 2, it is back at E3's figures.
+
+Sign.net still counts QA Pro's quantities in this cycle's bill, as INSTALL.md's “Plan changes” says.
+
+**E8 · high · A package changed in the console**
+
+p01 holds QA Pro, as its product sells.
+
+1. On the console's Accounts list, click p01 to open it, then “Remove package”, and confirm.
+2. Open Addons → Sign.net Reseller → Dashboard. On the service, click “Refresh from Sign.net”.
+3. Click “Apply plan”. Open the Dashboard again.
+4. In the console, click “Remove package” on p01 again, then “Assign package”, and give it QA Starter. Open the
+   Dashboard again.
+5. On the service, click “Apply plan”. Open the Dashboard again.
+
+- [ ] In step 2, “Needs attention” lists “Portal holds no package” against the service, with “Its people cannot
+  make templates until it has one, and what else they use comes straight from your allowance. Run Apply plan on
+  the service.” The service's “Package” reads “None” in red, then “The portal holds no package.” and the same
+  sentence about what its people can do.
+- [ ] After step 3, “Package” reads “QA Pro (QA1-PRO)”, with “Add-ons: QA1-SEATS × 1”, and the Dashboard no longer
+  lists the service.
+- [ ] In step 4, the Dashboard lists “Portal holds another package than its product sells”, with “Sign.net lists it
+  with QA Starter (QA1-START). Run Apply plan on the service to give it the package its product sells, or change
+  the service's product.”
+- [ ] After step 5, the Dashboard no longer lists the service.
+
+**E9 · high · An edited package leaves the portals that hold it as they are**
+
+1. On the addon's Packages page, click “Edit” on QA1-PRO, set Included Documents to 600, and click “Save
+   changes”.
+2. On the p01 service, click “Apply plan”, then “Refresh from Sign.net”.
+3. Click “Edit” on QA1-PRO again, set Documents back to 500, and click “Save changes”.
+
+- [ ] In step 1, the edit form says “1 portal(s) hold this package now.”
+- [ ] After step 2, “Package” still shows “Documents 500” under “Allocated:”.
+
+**E10 · high · A product add-on leaves the portal alone**
+
+1. In **System Settings → Product Addons**, create “QA add-on”. In its Module Settings, choose “Sign.net Private
+   Label” and the package QA Starter, and set “Automated termination” to “Always”. Let QA Pro offer it.
+2. On the p01 service, add “QA add-on” with the status Active.
+3. On the add-on's own page, run “Create”, “Suspend” and “Terminate”.
+4. Open the p01 service in the console, and as the test client.
+5. Delete “QA add-on”, first from the service, then in Product Addons.
+
+- [ ] Each command of step 3 answers “Sign.net extras are sold as configurable options, not as product add-ons. Set
+  this add-on's module to none. Nothing was changed on the portal.”
+- [ ] In step 4, p01 is live on QA Pro, and the client's page shows it as before.
 
 ### F. Existing portals
 
@@ -701,24 +1004,29 @@ Click “Apply plan”.
    cannot see Sign.net's addresses, so checkout accepts it.
 
 - [ ] After step 2, the console says “Account provisioned: p02.qa1.example.com, on its package.”
-- [ ] The service stays Pending. Its Create failed with “p02.qa1.example.com is already in use on Sign.net, and a
-  hostname can never be reused. Ask the customer for another portal address, or use "Link existing portal" if
-  the portal is already yours.”
+- [ ] The service stays Pending. Its Create failed with “p02.qa1.example.com is already in use on Sign.net, by a
+  live portal or by a deleted one whose domain was connected. Ask the customer for another portal address, or use
+  "Link existing portal" if a live portal of yours has it. Then run Create again.”
 - [ ] The Dashboard lists “Provisioning failed”, with the same message.
 
 **F2 · high · Link an existing portal**
 
-1. On the F1 service, set Domain to `p02.qa1.example.com` and save. Its Create failed, so WHMCS has not filled
-   the field in.
-2. Click “Link existing portal”.
-3. Click “Apply plan”.
+1. On the F1 service, set Domain to `https://p02.qa1.example.com/`, as a browser shows the address, and save. Its
+   Create failed, so WHMCS has not filled the field in.
+2. Click “Link existing portal”. Open Addons → Sign.net Reseller → Dashboard.
+3. Run “Create” on the service.
 
-- [ ] Step 2 succeeds.
-- [ ] The Username becomes the console portal's tenant id.
-- [ ] The Sign.net fields show p02.
+- [ ] Step 2 succeeds. On the service page:
+  - the Username is the console portal's tenant id, and Domain reads `p02.qa1.example.com`;
+  - the Sign.net fields show p02;
+  - “Needs attention” says “WHMCS shows this service Pending, but the portal is live. Run Create: the portal then gets
+    the package the service sells, and WHMCS activates the service and sends the client its welcome email.”
+- [ ] The Dashboard lists “Pending in WHMCS, live in Sign.net”.
 - [ ] The activity log has “Sign.net: service #<id> linked to the existing portal p02.qa1.example.com, owned by
   <owner>.”, where <owner> is the email address you gave the owner in F1.
-- [ ] Step 3 succeeds, and “Package” reads “QA Starter (QA1-START)”.
+- [ ] Step 3 succeeds: the service is Active, “Package” reads “QA Starter (QA1-START)”, the Dashboard no longer lists
+  the service, and WHMCS's “Your portal has been set up” arrives.
+- [ ] As the client, the service's page has the “App Name” you gave p02 in F1 as its heading.
 
 **F3 · normal · When linking is refused**
 
@@ -736,14 +1044,27 @@ Click “Apply plan”.
 
 1. On the F2 service, click “Unlink (keeps the portal)”.
 2. Click “Link existing portal”.
+3. Click “Unlink (keeps the portal)” again. Set Domain to `p01.qa1-dns.example.com`, save, and click “Link existing
+   portal”.
+4. Set Domain back to `p02.qa1.example.com`, and Username to `00000000000000000000000000000000`, a tenant id no
+   portal has. Save, and click “Link existing portal”.
+5. Empty Username, save, and click “Link existing portal”.
 
 - [ ] After step 1:
   - “Sign.net portal” reads “Unlinked: this service no longer manages a portal. Portal address:
     p02.qa1.example.com”;
+  - the service's Username is empty, and its Domain still reads `p02.qa1.example.com`;
+  - the client area shows “No portal” and “This service has no portal. If you expected one, please contact us.”,
+    and not p02's address;
   - the console still lists p02;
   - the activity log has “Sign.net: service #<id> unlinked from the portal p02.qa1.example.com (tenant <id>); the
     portal itself was not changed.”
 - [ ] Step 2 links it again.
+- [ ] Step 3 says “That portal is linked to service #<id>.”, with the p01 service's id: the address in Domain says
+  which portal is meant.
+- [ ] Step 4 says “Username and Domain do not name the same portal. Correct or empty the wrong one, save, and try
+  again.”
+- [ ] Step 5 links p02 again.
 
 **F5 · normal · Retry domain attach**
 
@@ -752,19 +1073,84 @@ On the p01 service, click “Retry domain attach”.
 - [ ] It succeeds and changes nothing, because p01 is already attached. It is the fix for a “Domain” that
   reads “Not attached”.
 
+**F6 · normal · Unlinking needs no working server**
+
+You type the API key in again in step 5, so have it at hand.
+
+1. Edit the server, clear its Password, and save.
+2. On the F2 service, click “Unlink (keeps the portal)”.
+3. Run “Terminate” on it. Then set its status back to Active, and save.
+4. Run “Create” on it. Open Addons → Sign.net Reseller → Dashboard.
+5. Enter the API key in the server's Password again, and save.
+6. On the F2 service, click “Link existing portal”. Open the Dashboard again.
+
+- [ ] Step 2 succeeds, and “Sign.net portal” reads “Unlinked: this service no longer manages a portal. Portal
+  address: p02.qa1.example.com”.
+- [ ] Step 3 succeeds too: with no portal left to delete, WHMCS marks the service Terminated.
+- [ ] Step 4 is refused with “The Sign.net server has no API key: enter the snk_ key in its Password field.”, and the
+  Dashboard lists “Provisioning failed” against the service, with the same message.
+- [ ] Step 6 links the portal again, and the Dashboard no longer lists the service.
+
+**F7 · normal · The Dashboard follows an address attached later**
+
+Sign.net can attach a portal's address some time after it makes the portal. It attaches this run's addresses
+straight away, so this case writes the earlier state by hand.
+
+1. Between two runs of WHMCS's cron, run this in WHMCS's database for the p01 service:
+
+   ```sql
+   UPDATE mod_signnet_services
+   SET domain_json = '{"attached":false,"verified":false,"records":[],"note":null}' WHERE service_id = <id>;
+   ```
+
+2. Open the addon's Dashboard.
+3. Open the service in the admin area, then the Dashboard again.
+4. Run the statement of step 1 again. Run the cron, then open the Dashboard without opening the service.
+
+- [ ] In step 2, the Dashboard lists “Portal address not attached yet”, with “Sign.net has not attached
+  p01.qa1-dns.example.com to its hosting yet, so the portal does not open.”
+- [ ] In step 3, the Dashboard no longer lists it: opening the service page stored what Sign.net says now.
+- [ ] In step 4, the Dashboard does not list it either: the cron asked Sign.net. If it does, wait an hour and run
+  the cron again: it asks about one portal at most once an hour, and about five portals a run.
+
+**F8 · normal · Linking a portal nobody is on**
+
+1. On the F2 service, click “Unlink (keeps the portal)”.
+2. Ask Sign.net to remove p02's owner, so that nobody is on it.
+3. Click “Link existing portal”.
+
+- [ ] Step 3 succeeds, and “Owner” shows the client's name and email address.
+- [ ] The activity log has “Sign.net: the portal p02.qa1.example.com had no owner, so the client was made its owner
+  (<client's email>). Sign.net emails them a link to set their password.”, and that email arrives. If the owner you
+  gave p02 in F1 was the client, the entry ends instead with “Sign.net sent them no email: click "Resend owner
+  invite" if they have no password yet.”
+
 ### G. Deleting portals
 
 **G1 · critical · Terminate**
 
-On the p01 service, run Module Commands → “Terminate” and confirm.
+1. On the p01 service, run Module Commands → “Terminate” and confirm.
+2. Open Addons → Sign.net Reseller → Dashboard.
+3. On the service, click “Allow deletion”.
+4. Run “Terminate” again.
 
-- [ ] “Portal status” reads “Deleted”, with “The portal was deleted, and its hostname can never be used again.”
+- [ ] Step 1 is refused with “Not deleted: deleting a portal is permanent, and this product does it only after the
+  client asks to cancel. This service has no cancellation request. To delete the portal anyway, click "Allow
+  deletion", then run Terminate within an hour.” The service's “Needs attention” repeats it, and the console
+  still lists p01.
+- [ ] After step 2, “Needs attention” lists “Termination refused, portal still live”, with the same message and
+  “Its users can still sign in. Suspending the service stops that.”
+- [ ] Step 3 succeeds, and deletes nothing: the console still lists p01. The service's “Needs attention” and the
+  Dashboard read “Deletion is allowed for another <n> min. Run Terminate to delete the portal.” in place of the
+  refusal, and the activity log has “Sign.net: deletion of the portal p01.qa1-dns.example.com (tenant <id>) was
+  allowed for service #<id>. A Terminate run within an hour deletes it.”
+- [ ] Step 4 succeeds. “Portal status” reads “Deleted”, with “The portal was deleted. If its domain was ever
+  connected, its address can never be used again.”
 - [ ] The client area shows “Deleted” and “This portal has been deleted.”
 - [ ] The console no longer lists p01.
 - [ ] The Dashboard's “Allocated now” has dropped by what p01 held: QA Pro's quantities, plus the 5 seats of
   its add-on.
-- [ ] The activity log has “Sign.net: portal p01.qa1-dns.example.com deleted for service #<id>. Its hostname
-  can never be used again.”
+- [ ] The activity log has “Sign.net: portal p01.qa1-dns.example.com (tenant <id>) deleted for service #<id>.”
 
 **G2 · high · Terminating again is safe**
 
@@ -772,65 +1158,89 @@ Run “Terminate” on the same service again.
 
 - [ ] It succeeds.
 
-**G3 · high · A deleted portal's address stays taken**
+**G3 · high · A deleted portal keeps an address whose domain was connected**
+
+p01's domain was connected in C8.
 
 1. In the admin area, create a QA Starter order (Orders → Add New Order) with its “Portal address” left blank,
    and leave it unpaid. Create reads “Portal address” first, so an address there would make a real portal.
 2. Set its service's Domain to `p01.qa1-dns.example.com`, save, and run “Create”.
 3. Cancel the order.
 
-- [ ] Create is refused: “Service #<id> used p01.qa1-dns.example.com for a portal since deleted, and a hostname can
-  never be reused.”
+- [ ] Create is refused: “p01.qa1-dns.example.com is already in use on Sign.net, by a live portal or by a deleted
+  one whose domain was connected. Ask the customer for another portal address, or use "Link existing portal" if a
+  live portal of yours has it. Then run Create again.”
 
 **G4 · normal · A portal deleted outside WHMCS**
 
 1. As the test client, open the F2 service, which lists p02's DNS record, and keep the page open.
 2. On the console's Accounts list, click “Deprovision” on p02, which is linked to the F2 service, and confirm.
 3. On the client's open page, click “Check again”.
-4. In WHMCS, click “Refresh from Sign.net” on that service.
-5. Run “Terminate”.
+4. In WHMCS, open the service, then click “Refresh from Sign.net” on it.
+5. Run “Create”.
+6. Run “Terminate”.
 
 - [ ] Step 3 gives only “We could not check your portal's address right now. Please try again later.” The
-  activity log has “Sign.net: "Check again" on service #<id> failed: The portal p02.qa1.example.com no longer
-  exists in Sign.net; it was deleted outside WHMCS. Unlink it, or terminate the service.”
-- [ ] After step 4:
-  - “Portal status” reads “Unavailable”, with “The portal p02.qa1.example.com no longer exists in Sign.net; it was
-    deleted outside WHMCS. Unlink it, or terminate the service.”;
-  - the Dashboard lists “Portal missing from Sign.net”;
-  - reloading the service page, or the client's page, adds no call to the module log: a portal deleted outside
-    WHMCS is looked for again only after a day, or on “Refresh from Sign.net”.
-- [ ] After step 5, Terminate succeeds and “Portal status” reads “Deleted”.
+  activity log has “Sign.net: portal p02.qa1.example.com (tenant <id>) of service #<id> was found already deleted
+  in Sign.net.” and “Sign.net: "Check again" on service #<id> failed: This service's portal was deleted. Run
+  Create to give the service a new one, or Terminate to end it.”
+- [ ] In step 4:
+  - “Portal status” reads “Deleted”, with “The portal was deleted. If its domain was ever connected, its address
+    can never be used again.”;
+  - “Needs attention” says “WHMCS shows this service Active, but its portal was deleted. Run Create to give the
+    service a new one, or Terminate to end it.”;
+  - the client area shows “Deleted” and “This portal has been deleted.”;
+  - the Dashboard lists “Portal deleted, Active in WHMCS”;
+  - “Refresh from Sign.net” answers “This service's portal was deleted. Run Create to give the service a new one,
+    or Terminate to end it.”, and neither it nor reloading the pages adds a call to the module log.
+- [ ] Step 5 makes a new portal on p02.qa1.example.com, whose domain was never connected, so its address was free.
+  If Sign.net says the address is already in use, it could not read the domain when p02 was deleted: use another
+  address.
+- [ ] Step 6 deletes it.
 
 **G5 · normal · Deleting a WHMCS service whose portal is live**
 
 1. Order and pay QA Starter on `p03.qa1.example.com`.
-2. Delete that service in WHMCS.
+2. Delete that service in WHMCS. Open Addons → Sign.net Reseller → Dashboard.
+3. On a service of the test client without a portal (add an unpaid QA Starter order if you need one), set Username
+   to the tenant id the Dashboard gives, save, and click “Link existing portal”. Open the Dashboard again.
+4. Delete that service too, then click “Deprovision” on p03 on the console's Accounts list, and confirm.
+5. In the admin area (Orders → Add New Order), order QA Starter on `p03.qa1.example.com` again, then run “Create”
+   on its service.
 
 - [ ] The activity log has “Sign.net: WHMCS service #<id> was deleted, but its Sign.net portal p03.qa1.example.com
-  (tenant <id>) is still active. Terminate it in Sign.net, or link it to another service.”
-- [ ] The Dashboard lists “WHMCS service deleted, portal still live”, against “#<id> (deleted)”.
-- [ ] Deprovisioning p03 on the console's Accounts list (click “Deprovision” and confirm) clears the entry.
+  (tenant <id>) is still active. Delete it in your Sign.net console, or link it to another service.”
+- [ ] The Dashboard lists “WHMCS service deleted, portal still live”, against “#<id> (deleted)”, with “Delete the
+  portal (tenant <id>) in your Sign.net console, or link it to another service.”
+- [ ] Step 3 succeeds, the service's Sign.net fields show p03, and the Dashboard no longer lists the deleted service.
+- [ ] After step 4 the Dashboard lists neither service.
+- [ ] Step 5 makes a new portal: p03's domain was never connected, so its address was free. If Sign.net says the
+  address is already in use, it could not read the domain when p03 was deleted.
 
 **G6 · normal · The cron deletes after a cancellation request**
 
 1. Order and pay QA Starter on `p04.qa1.example.com`.
 2. As the client, request its cancellation, choosing Immediate.
-3. Run WHMCS's cron, or wait for its daily run.
+3. Run `php -q <path to>/crons/cron.php do --CancellationRequests`, or wait for the next day: WHMCS's cron looks for
+   cancellation requests once a day.
 
 - [ ] The service is cancelled, and the console no longer lists p04.
 
-**G7 · normal · A product that never deletes automatically**
+**G7 · high · A product that never deletes on its own**
 
 1. Set QA Starter's “Automated termination” to “Never”.
-2. Order and pay it on `p05.qa1.example.com`, request cancellation with Immediate, and run the cron.
-3. Run “Terminate” from the admin area.
-4. Set the setting back to “Only after a cancellation request”.
+2. Order and pay it on `p05.qa1.example.com`, request cancellation with Immediate, and run the cron as in G6.
+3. In Utilities → Module Queue, click “Retry” on that service's Terminate.
+4. On the service, click “Allow deletion”, then run “Terminate”.
+5. Set the setting back to “Only after a cancellation request”.
 
 - [ ] After step 2:
   - p05 still exists;
-  - the module's answer to the cron's Terminate, in WHMCS's module queue, is “Not deleted: this product never
-    deletes a Sign.net portal automatically. An administrator can terminate it from the service page.”
-- [ ] Step 3 deletes it.
+  - the module's answer to the cron's Terminate, in WHMCS's module queue, is “Not deleted: deleting a portal is
+    permanent, and this product never does it on its own. To delete the portal, click "Allow deletion", then
+    run Terminate within an hour.”
+- [ ] Step 3 is refused with the same message, and p05 still exists.
+- [ ] Step 4 deletes it.
 
 **G8 · normal · A live portal whose WHMCS service has ended**
 
@@ -838,13 +1248,13 @@ Run “Terminate” on the same service again.
 2. On its service page, set Status to “Fraud” and save. Changing the status by hand runs no module command, so
    the portal is left as it is.
 3. Open Addons → Sign.net Reseller → Dashboard.
-4. On the service, run Module Commands → “Terminate” and confirm.
+4. On the service, click “Allow deletion”, then run Module Commands → “Terminate” and confirm.
 
 - [ ] After step 2, the service's “Needs attention” says “WHMCS shows this service Fraud, but the portal still
   exists.”
 - [ ] After step 3, “Needs attention” lists “Fraud in WHMCS, live in Sign.net”, with “The portal was not deleted,
-  so you are still billed for its package, and its users can sign in unless it is suspended. Run Terminate on
-  the service to delete it.”
+  so you are still billed for its package, and its users can sign in unless it is suspended. To delete it, click
+  "Allow deletion" on the service, then run Terminate within an hour.”
 - [ ] Step 4 deletes the portal, and the Dashboard no longer lists the service.
 
 **G9 · normal · A service with a deleted service's id**
@@ -855,7 +1265,7 @@ changes the order the plugin recorded for a service, which looks the same to it.
 
 1. Order and pay QA Starter on `p12.qa1.example.com`, and note the service's id.
 2. From the service's page, move the service to another client (create a second client first if you need one),
-   click “Refresh from Sign.net”, then move it back to the test client.
+   click “Refresh from Sign.net”, look at “Owner”, then move it back to the test client.
 3. In WHMCS's database, run:
 
    ```sql
@@ -865,11 +1275,13 @@ changes the order the plugin recorded for a service, which looks the same to it.
 4. On the service, run Module Commands → “Suspend”, then click “Refresh from Sign.net”.
 5. Look at the service's Sign.net fields and the addon's Dashboard, and, as the test client, at the service in
    the client area.
-6. Click “Unlink (keeps the portal)”, then “Link existing portal”. The service's Username still holds p12's
-   tenant id.
+6. Click “Unlink (keeps the portal)”, then “Link existing portal”. The service's Domain still holds p12's
+   address.
 7. Terminate p12.
 
-- [ ] In step 2, “Refresh from Sign.net” succeeds: moving a service keeps the order it came from.
+- [ ] In step 2, “Refresh from Sign.net” succeeds: moving a service keeps the order it came from. “Owner” still
+  names the test client, with “This is not the client's email address. Only the owner can hand the portal to
+  someone else, on the portal's Organisation page.” under it, which goes once the service is moved back.
 - [ ] In step 4, both are refused with “The Sign.net portal p12.qa1.example.com (tenant <id>) was made for a WHMCS
   service since deleted, and WHMCS has given that service's id, #<id>, to this newer service. Nothing was done to
   the portal. To give this service a portal of its own, click "Unlink (keeps the portal)", then run Create. To
@@ -879,11 +1291,151 @@ changes the order the plugin recorded for a service, which looks the same to it.
   - “Sign.net portal” reads “Unavailable:”, then the same message;
   - the Dashboard lists “WHMCS service deleted, portal still live” against “#<id>”, with “WHMCS has given the
     deleted service's id to a newer service, which leaves this portal alone. Note its tenant id, <id>, before you
-    click "Unlink (keeps the portal)" on service #<id>: after that, WHMCS lists the portal nowhere. Then terminate
-    the portal in Sign.net, or link it to another service.”;
-  - the client area shows “Setting up”, and not p12's address.
+    click "Unlink (keeps the portal)" on service #<id>: after that, WHMCS lists the portal nowhere. Then delete
+    the portal in your Sign.net console, or link it to another service.”;
+  - the client area shows “Unavailable”, and not p12's address;
+  - the activity log has one entry for these pages, however often they are opened within an hour: “Sign.net: the
+    service page could not show the portal of service #<id>:”, then the same message.
 - [ ] In step 6, both succeed. The service's Sign.net fields show p12 again, and the Dashboard no longer lists it.
 - [ ] Step 7 deletes p12.
+
+**G10 · normal · Terminating an order whose Create was never answered**
+
+An answer is lost when the connection to Sign.net breaks while it makes a portal. That cannot be arranged by hand,
+so this case changes what the plugin recorded for a service, which looks the same to it.
+
+1. Order and pay QA Starter on `p16.qa1.example.com`, and note the service's id.
+2. In WHMCS's database, run:
+
+   ```sql
+   UPDATE mod_signnet_services SET tenant_id = NULL, state = 'pending', attempt_state = 'unknown',
+     attempt_at = created_at WHERE service_id = <id>;
+   ```
+
+3. On the service, run “Terminate”, then click “Allow deletion” and run “Terminate” again.
+4. In WHMCS's database, run:
+
+   ```sql
+   UPDATE mod_signnet_services SET tenant_id = NULL, state = 'pending', attempt_state = 'unknown',
+     attempt_at = 1, last_attempt_at = 1 WHERE service_id = <id>;
+   ```
+
+5. On the service, run “Terminate”.
+
+- [ ] In step 3:
+  - the first Terminate finds the portal and is refused with G1's message, “Not deleted: …”; the service's
+    Sign.net fields show p16 again, and the activity log has “Sign.net: service #<id> linked to the portal
+    p16.qa1.example.com. Its provisioning call went unanswered, and this portal fits that call: …”;
+  - the second deletes p16.
+- [ ] Step 5 succeeds, the console lists no new portal, and the activity log has “Sign.net: the unanswered
+  provisioning call of service #<id> made no portal, so there was none to delete.”
+
+**G11 · normal · Deleting an order whose Create was never answered**
+
+1. Order and pay QA Starter on `p17.qa1.example.com`, and note the service's id.
+2. Run the statement of G10's step 4 for this service.
+3. Delete the service in WHMCS, then open Addons → Sign.net Reseller → Dashboard.
+4. On the console's Accounts list, click “Deprovision” on p17, and confirm. Open the Dashboard again.
+5. As the test client, order QA Starter on `p17.qa1.example.com` again. Terminate it when it is made.
+
+- [ ] After step 3, the activity log has “Sign.net: WHMCS service #<id> was deleted, but Sign.net never answered the
+  call that was to make its portal p17.qa1.example.com, so that portal may exist. Open Addons > Sign.net Reseller:
+  the dashboard lists it if it does.”
+- [ ] In step 3, the Dashboard lists “WHMCS service deleted, portal may exist” against “#<id> (deleted)”, with
+  “Sign.net never answered the call that was to make its portal. It has a portal on that address which no service
+  manages (tenant <id>): delete it in your Sign.net console, or link it to another service.”
+- [ ] In step 4, the Dashboard no longer lists it.
+- [ ] In step 5, checkout accepts the address, and the new portal is made.
+
+**G12 · normal · A deleted service's id, when neither service has an order**
+
+A service that an import or a script added may have no order. The plugin tells such services apart by their
+registration date, so this case takes the order off a service and changes its registration date, which looks the
+same to it.
+
+1. Order and pay QA Starter on `p18.qa1.example.com`, and note the service's id.
+2. In WHMCS's database, run:
+
+   ```sql
+   UPDATE tblhosting SET orderid = 0 WHERE id = <id>;
+   UPDATE mod_signnet_services SET order_id = 0 WHERE service_id = <id>;
+   ```
+
+3. Set the service's Registration Date a week back and save. Click “Refresh from Sign.net”.
+4. Empty the service's Username, set its Registration Date back another week, and save. Click “Refresh from
+   Sign.net” again, and look at the addon's Dashboard.
+5. Put p18's tenant id, which the message of step 4 gives, in the service's Username and save. Click “Refresh from
+   Sign.net”, then terminate p18.
+
+- [ ] In step 3, the refresh succeeds: the service's Username still names its portal.
+- [ ] In step 4, the refresh is refused with G9's message, for p18. It ends “If #<id> is still the same service and
+  only its registration date was changed, put the tenant id in its Username and save it instead.” The Dashboard
+  lists “WHMCS service deleted, portal still live” against “#<id>”, and its text ends the same.
+- [ ] In step 5, both succeed.
+
+**G13 · normal · A cancellation request older than the service**
+
+WHMCS may still hold the cancellation request of a deleted service when it gives its id to a new one. The plugin
+counts only a request made on or after the service's registration date, so this case moves that date past the
+request, which looks the same to it.
+
+1. Order and pay QA Starter on `p19.qa1.example.com`. As the client, request its cancellation, choosing Immediate.
+2. Set the service's Registration Date to tomorrow and save. Run the cron as in G6.
+3. Set the Registration Date back and save. Run “Terminate” from the admin area.
+
+- [ ] After step 2, p19 still exists, and the module's answer to the cron's Terminate, in WHMCS's module queue,
+  starts “Not deleted:”.
+- [ ] Step 3 deletes p19.
+
+**G14 · normal · A service WHMCS has finished billing**
+
+1. Order and pay QA Starter on `p21.qa1.example.com`.
+2. On its service page, set Status to “Completed” and save.
+3. Open Addons → Sign.net Reseller → Dashboard.
+4. As the test client, open the service.
+5. Run Module Commands → “Terminate”, after “Allow deletion”.
+
+- [ ] After step 2, the service's “Needs attention” says “WHMCS shows this service Completed, so it will not
+  invoice the client for it again, but the portal still exists and you are still billed for its package.”
+- [ ] After step 3, “Needs attention” lists “Completed in WHMCS, live in Sign.net”, with “WHMCS will not invoice
+  the client for this service again, and you are still billed for its package. To go on billing the client, set the
+  product's Recurring Cycles Limit to 0, then the service back to Active. To end the portal, click "Allow deletion" on
+  the service, then run Terminate within an hour.”
+- [ ] In step 4 the portal reads “DNS pending” with its DNS record, as for an Active service.
+- [ ] Step 5 deletes the portal, and the Dashboard no longer lists the service.
+
+**G15 · high · Cancelling the order of a live portal**
+
+1. Set QA Starter's “Automated termination” to “Never”. Order and pay it on `p22.qa1.example.com`.
+2. Open that order in Orders and click “Cancel Order”, then confirm. Note the status the order and the service then
+   have.
+3. Set the setting to “Always”. Order and pay QA Starter on `p23.qa1.example.com`, then cancel that order too.
+4. Set the setting back to “Only after a cancellation request”. Terminate p22, after “Allow deletion”.
+
+- [ ] After step 2, p22 still exists in the console. WHMCS shows the module's answer, which starts “Not deleted:”.
+- [ ] After step 3, p23 is gone from the console, and nobody was asked to confirm deleting a portal.
+- [ ] Step 4 deletes p22.
+
+**G16 · high · An old cancellation request, and a new portal**
+
+1. On the service whose portal G6 deleted, run “Create”. Its address is free again, because p04's domain was never
+   connected.
+2. Run “Terminate”.
+3. Run the cron as in G6.
+4. As the client, open the service and try to request its cancellation again, choosing End of Billing Period. If WHMCS
+   does not offer it, void the old request in the admin area, with its X under Clients → Cancellation Requests, and
+   try again.
+5. Click “Allow deletion”, then run “Terminate”.
+
+- [ ] Step 1 makes a new portal on p04.qa1.example.com, and the service is Active.
+- [ ] Step 2 is refused with “Not deleted: deleting a portal is permanent, and this product does it only after the
+  client asks to cancel. This service has no cancellation request made after <date>, when its last portal was
+  deleted. To delete the portal anyway, click "Allow deletion", then run Terminate within an hour.”, where <date> is
+  the day of G6.
+- [ ] After step 3 the console still lists p04.
+- [ ] In step 4, write down whether the client could ask again while the old request was there. WHMCS's documentation
+  does not say.
+- [ ] Step 5 deletes p04.
 
 ### H. The allowance
 
@@ -896,8 +1448,9 @@ changes the order the plugin recorded for a service, which looks the same to it.
 4. As the client, order it on `p06.qa1.example.com` and pay.
 
 - [ ] The service stays Pending. Its Create answered “[signnet:held] Held: this goes past your Sign.net
-  allowance (documents: <R + 100> needed, <R> left (100 over)). Approve it on the service with "Approve
-  over-allowance & retry", or ask Sign.net to raise your allowance.” WHMCS's module queue shows this too.
+  allowance (documents: <R + 100> needed, <R> left (100 over, billed in bundles of <n>)). Approve it on the
+  service with "Approve over-allowance & retry", or ask Sign.net to raise your allowance.” WHMCS's module queue
+  shows this too. It reads “not billed” in place of the bundles when that is what the Dashboard says.
 - [ ] The Dashboard lists “Order held: it would go over your Sign.net allowance”, with the shortfall and
   “Approve going over the allowance from the service's module commands, or free up allowance first.”
 - [ ] Nothing was made: the console has no p06, and no welcome email was sent.
@@ -907,12 +1460,12 @@ changes the order the plugin recorded for a service, which looks the same to it.
 On the held service, click “Approve over-allowance & retry”.
 
 - [ ] It succeeds. The service is Active, and the console lists p06 with QA Huge.
-- [ ] WHMCS's welcome email “Your Sign.net portal is ready” arrives.
+- [ ] WHMCS's welcome email “Your portal has been set up” arrives.
 - [ ] Documents on the Dashboard shows “Over-allocated by 100”.
 
-**H3 · high · Deleting gives the allowance back**
+**H3 · high · Deleting frees the allowance**
 
-Run “Terminate” on the p06 service.
+On the p06 service, click “Allow deletion”, then run “Terminate”.
 
 - [ ] Documents' “Remaining” returns to R, and the over-allocation flag is gone.
 
@@ -922,7 +1475,8 @@ Run “Terminate” on the p06 service.
 2. Order and pay it on `p07.qa1.example.com`.
 3. Terminate p07, and set the setting back.
 
-- [ ] In step 2, the service goes Active with no hold.
+- [ ] In step 2, the service goes Active with no hold, and the activity log has “Sign.net: Confirmed past your
+  Sign.net allowance: documents: <R + 100> needed, <R> left (100 over, …) (service #<id>)”.
 
 **H5 · high · A swap held for approval leaves the portal as it was**
 
@@ -932,10 +1486,10 @@ Run “Terminate” on the p06 service.
 4. Terminate p09.
 
 - [ ] Step 2 answers “[signnet:held] Held: this goes past your Sign.net allowance (documents: <R + 100> needed,
-  <R> left (100 over)). Approve it on the service with "Approve over-allowance & retry", or ask Sign.net to
-  raise your allowance.”
-- [ ] The activity log has “Sign.net: The new package could not be assigned, so QA1-START was put back with its
-  add-ons. (service #<id>)”.
+  <R> left (100 over, …)). Approve it on the service with "Approve over-allowance & retry", or ask Sign.net to
+  raise your allowance. The portal keeps QA1-START as it is meanwhile.”
+- [ ] The activity log has “Sign.net: service #<id> held over the allowance. The portal keeps QA1-START as it is
+  meanwhile.”, and the module log has no “DELETE” call: the portal's package was never ended.
 - [ ] After step 3, “Package” still reads “QA Starter (QA1-START)”, with “Add-ons: QA1-SEATS × 1”.
 - [ ] After step 4, Documents' “Remaining” is R again.
 
@@ -954,6 +1508,57 @@ Run “Terminate” on the p06 service.
 - [ ] Step 5 is held again, with the same message: the run in step 4 used the approval up, although it failed.
 - [ ] After step 6, “Package” still reads “QA Starter (QA1-START)”.
 - [ ] After step 7, Documents' “Remaining” is R again.
+
+**H7 · high · The last of the allowance can be sold**
+
+1. Note Seats' “Remaining” on the Dashboard. Call it S.
+2. Create two packages, `QA1-LAST1` “QA Last 1” and `QA1-LAST2` “QA Last 2” (Monthly, 1.00), each with Seats set
+   to S and the rest left blank, and a WHMCS product for each with “Hold them for approval”.
+3. As the test client, order QA Last 1 on `p13.qa1.example.com` and pay.
+4. On its service, change the product to QA Last 2 and save. Run “Change Package”.
+5. Terminate p13.
+
+- [ ] In step 3 the service goes Active with no hold, and Seats' “Remaining” is 0 with “None left” at the end of
+  its row, though the portal's owner has a seat already.
+- [ ] Step 4 succeeds, and “Refresh from Sign.net” then shows “QA Last 2 (QA1-LAST2)”.
+- [ ] After step 5, Seats' “Remaining” is S again.
+
+**H8 · high · An approval covers only what it was given for**
+
+1. As the test client, order QA Huge on `p14.qa1.example.com` and pay. It is held, as in H1.
+2. On the addon's Packages page, edit QA1-HUGE and raise Documents by 50.
+3. On the service, click “Approve over-allowance & retry”.
+4. Click it again.
+5. Terminate p14, and set QA1-HUGE's Documents back.
+
+- [ ] Step 3 answers “[signnet:held] Held: …”, with “150 over” where step 1 had “100 over”, and nothing was
+  made.
+- [ ] Step 4 succeeds, and the service is Active.
+
+**H9 · normal · A held order that fails, and is then cancelled**
+
+1. As the test client, order QA Huge on `p15.qa1.example.com` and pay. It is held, as in H1.
+2. On its service page, empty “Portal address”, check that Domain is blank, and save. Run “Create”, and open
+   Addons → Sign.net Reseller → Dashboard.
+3. On the service page, set Status to “Cancelled” and save. Open the Dashboard again.
+
+- [ ] After step 1, the service page's “Needs attention” and the Dashboard both say that the order is held.
+- [ ] Step 2 answers “Enter the portal address, for example sign.example.com.” “Needs attention” says so too, and
+  so does the Dashboard, under “Provisioning failed”. It no longer lists the order as held.
+- [ ] After step 3, the service page has no “Needs attention” any more, and the Dashboard no longer lists the
+  service.
+
+**H10 · normal · Linking a held order to a portal you have**
+
+1. As the test client, order QA Huge on `p24.qa1.example.com` and pay. It is held, as in H1.
+2. In the console, provision `p24.qa1.example.com` with QA Starter under “Starts on”, as in F1.
+3. On the service, set Domain to `p24.qa1.example.com`, save, and click “Link existing portal”.
+4. Terminate p24.
+
+- [ ] After step 1, the Dashboard lists “Order held: it would go over your Sign.net allowance”.
+- [ ] After step 3, “Package” reads “QA Starter (QA1-START)”, and the Dashboard no longer says that the order is
+  held. It lists “Pending in WHMCS, live in Sign.net” instead.
+- [ ] Step 4 deletes p24.
 
 ### I. Logs and safety
 
@@ -977,26 +1582,63 @@ secret).
 
 - [ ] WHMCS refuses the form, and no package is created.
 
-**I3 · normal · Deactivating keeps everything**
+**I3 · normal · Deactivating keeps the portals' links**
 
 1. Go to System Settings → Addon Modules → Sign.net Reseller → Deactivate.
 2. Activate it again.
 
-- [ ] Deactivating says “Sign.net Reseller is deactivated. Its portal links, data and settings are kept, so
-  activating it again carries on where it left off.”
-- [ ] After activating, the services keep their Sign.net fields (G1's still reads “Deleted”), and the
-  settings from A5 are kept.
+- [ ] Deactivating says “Sign.net Reseller is deactivated. Its portal links and data are kept. If you activate it
+  again, check its settings: WHMCS may not have kept them.”
+- [ ] After activating, the services keep their Sign.net fields (G1's still reads “Deleted”).
+- [ ] Note whether the settings from A5 are still there. That is up to WHMCS, which does not document it. If they are
+  gone, set them again.
 
-### J. WHMCS 9.0
+**I4 · normal · When Sign.net cannot be reached**
 
-1. On the WHMCS 9.0 install, do the [In WHMCS](#in-whmcs) setup steps.
+1. Order and pay QA Starter on `p20.qa1.example.com`, and note the service's id.
+2. In the server from A2, change the Hostname to `192.0.2.1`, an address where nothing answers. Click “Test
+   Connection”, then save.
+3. A minute later, open the service as the test client, and reload the page twice.
+4. Open the service in the admin area.
+5. Open the addon's Dashboard.
+6. Put the server's Hostname back and save. On the service, click “Refresh from Sign.net”, then terminate p20.
+
+- [ ] In step 2, Test Connection says “Could not reach Sign.net: …” within ten seconds.
+- [ ] In step 3, the page opens within ten seconds, and each reload at once. It says “We could not load your
+  portal's details right now. Please try again later.” It shows Status “Unavailable”, and p20's address as
+  plain text.
+- [ ] The activity log has one entry for step 3: “Sign.net: the client area could not show the portal of service
+  #<id>: Could not reach Sign.net: …”.
+- [ ] In step 4, “Sign.net portal” still links to the address, and “Portal status” reads “Unavailable” with the
+  same reason.
+- [ ] In step 5, the page opens within ten seconds, and says “Could not reach Sign.net: …” in place of the
+  allowance.
+- [ ] In step 6, both succeed.
+
+**I5 · normal · The server module's folder is missing**
+
+1. Move the folder `modules/servers/signnet/` out of WHMCS.
+2. Open the shop's home page and the admin area's home page.
+3. Open Addons → Sign.net Reseller, then System Settings → Addon Modules.
+4. Put the folder back, and open Addons → Sign.net Reseller again.
+
+- [ ] In step 2, both pages open.
+- [ ] In step 3, the addon's page and its description in Addon Modules both say “Sign.net Reseller cannot run: the
+  folder modules/servers/signnet is missing or incomplete. Upload it again from the plugin's zip file. To remove
+  the plugin instead, deactivate this addon (System Settings > Addon Modules), then delete the folder
+  modules/addons/signnet_reseller.”
+- [ ] After step 4, the addon opens its Dashboard, and the settings from A5 are kept.
+
+### J. WHMCS 8.13
+
+1. On the WHMCS 8.13 install, do the [In WHMCS](#in-whmcs) setup steps.
 2. Run every **critical** case again, in order, with the next run number: codes `QA2-…`, and addresses
    `p01.qa2-dns.example.com` and `p06.qa2.example.com`. The same test reseller and full key can be used.
    - Add three cases the critical ones rely on: A5 step 2 (for C9's colour), B7 (for B9's second product) and
      E3 (for G1's figures).
-   - Run B10 too: it checks how WHMCS 9.0's order form shows an add-on's name.
+   - Run B10 too: it checks how WHMCS 8.13's order form shows an add-on's name.
    - C8 needs the DNS record for `p01.qa2-dns.example.com`.
-3. Finish with H3, so the reseller gets its allowance back.
+3. Finish with H3, so the reseller's allowance is free again.
 
 ## What this run proves
 
@@ -1010,22 +1652,38 @@ fails, the assumption is probably what broke.
 | Custom fields reach the module HTML-encoded, so it decodes them | C5 and C9: the typed `&amp;` survives. If WHMCS does not encode, it arrives as `&`. |
 | WHMCS keeps configurable option names HTML-encoded, and its order form and cart print them as stored | B10: the name shows exactly as typed. If WHMCS escaped what it prints, it would show `&lt;i&gt;` and `&amp;amp;`. |
 | Cart custom fields are keyed by field id | C1: the typed address is the one checked |
+| WHMCS keeps no value in `tblproducts.servertype` for a product with no module | B7: the list offers QA Pro |
 | `check_token('WHMCS.admin.default')` refuses a stale token | I2 |
 | The columns of `tblcustomfields`, `tblemailtemplates`, `tblproductconfig*` and `tblpricing` | A1 (the template), B6 and B7 (fields and pricing), B9 (the option group) |
+| `tblhosting.packageid` names the service's product, which keeps its Sign.net package in `tblproducts.configoption1` | E8 step 4: the Dashboard sees that p01 holds another package than its product sells |
 | `-1.00` marks a billing cycle a product does not offer | B6: only Monthly is offered |
-| A module call is an administrator's when WHMCS defines `ADMINAREA` outside the command line, so the cron and a client's payment are not | G7 (the cron's Terminate is refused), D6 (the Unsuspend after the client's payment is refused, an administrator's is not) |
+| The service page runs its module commands through `clientsservices.php` in the admin area, where WHMCS defines `ADMINAREA`, and the module queue, the cron and a payment run them from elsewhere | D6: only step 6, on the service's page, lifts the suspension |
+| WHMCS's module queue lists a Terminate the module refused, and its “Retry” runs the module's Terminate again | G7 step 3: it is refused again |
+| WHMCS keeps a product's payment type in `tblproducts.paytype`: `recurring`, `onetime` or `free` | B14 step 3: each add-on offers the right products |
+| WHMCS keeps whether a product is retired in `tblproducts.retired`, 1 or 0 | B16: the warning goes when QA Pro is retired |
 | WHMCS keeps the reason it suspended a service for in `tblhosting.suspendreason`, as it passed it to the module | D9 step 3: the Dashboard does not list the service |
 | Moving a service to another client keeps its `tblhosting.orderid` | G9 step 2: the refresh succeeds |
+| WHMCS runs the hook `AfterCronJob` each time its cron runs | F7 step 4: the Dashboard follows without the service being opened |
+| What the hook `ClientAreaPageProductDetails` answers replaces the page's own variables | C7: no Username or Server Name |
+| WHMCS passes the add-on's id, as `addonId`, when it runs the module for a product add-on | E10 step 3: each command is refused |
+| A module command is given the service's Username and Domain as the database holds them, also once the plugin has changed them | F4: after step 1 empties Username, steps 2, 3 and 5 find each portal by its address in Domain |
+| WHMCS keeps a service's Registration Date in `tblhosting.regdate` | G12 step 4: the refresh is refused |
+| “Cancel Order” runs the module's Terminate for an active service, and leaves the portal alone when it is refused | G15 steps 2 and 3 |
+| WHMCS keeps the day of a cancellation request in `tblcancelrequests.date` | G6: the cron deletes p04 the day it was ordered. G13 step 2: it leaves p19 alone |
+| WHMCS keeps a cancellation request after it has acted on it | G16: p04's next portal is left alone |
+| WHMCS keeps an addon's settings while its configuration names none | I5: the settings from A5 are kept |
 
 It also checks what the plugin assumes of Sign.net's reseller console, which it calls with the API key:
 
 | The plugin assumes | Checked by |
 |---|---|
 | A key learns its reseller's console address (its primary host) only from `GET /console/dashboard` | A2, and I1: the log shows that call after each new token |
-| A deleted portal answers `403 FORBIDDEN` and leaves the reseller's list | G4: “…no longer exists in Sign.net; it was deleted outside WHMCS…” |
+| The same answer names Sign.net's own domain, which no portal's address may be under | C14 |
+| A deleted portal answers `404 ACCOUNT_GONE` and leaves the reseller's list | G4: “Portal status” reads “Deleted” |
+| Deleting a portal frees its address when the domain was never connected, and only then | G3 and G4 step 5 |
 | A taken address answers `HOST_TAKEN` | F1: “…is already in use on Sign.net…” |
-| A package that gives no notarisations leaves the portal notarising from the reseller's pool | C7: no Notarisations line |
-| Unassigning a package ends its add-ons, and they can be attached again straight away | H5: QA1-SEATS is back |
+| A package that gives no notarisations leaves the portal notarising from the reseller's own allowance | C7: no Notarisations line |
+| Unassigning a package ends its add-ons, and they can be attached again straight away | E3: QA1-SEATS is there on the new package |
 
 The run cannot settle two assumptions, and it does not need to:
 
@@ -1033,6 +1691,10 @@ The run cannot settle two assumptions, and it does not need to:
   that a setting changed on WHMCS's Module Settings form takes effect.
 - **Whether WHMCS gives the Sign.net package dropdown the product's server.** When it does not, the plugin
   uses the addon's Sign.net server. With a single server, as here, both give the same list.
+
+Nor can it show a portal whose owner Sign.net could not email, because nothing in WHMCS can cause that. Create
+still succeeds then, and until “Resend owner invite” does too, the service page's “Needs attention” and the
+Dashboard's “The owner was not emailed” ask for it. The automated tests cover it.
 
 ## Reporting a failure
 
@@ -1045,7 +1707,7 @@ Report each failure with the
 
 ## Cleaning up
 
-- Terminate every test portal still live. Their addresses are spent either way.
+- Terminate every test portal still live: click “Allow deletion” on its service, then run “Terminate”.
 - Archive the QA packages and add-ons. They count towards the 100 whether or not they are archived.
 - Delete WHMCS test services only after their portals are gone (G5 shows why).
 - Keep the test reseller for the next run, with the next run number.

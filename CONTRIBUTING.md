@@ -33,7 +33,7 @@ real WHMCS, follow [docs/INSTALL.md](docs/INSTALL.md).
 
 ## Checks
 
-Every change must pass these. CI runs them on PHP 8.1, 8.2 and 8.3:
+Every change must pass these. CI runs them on PHP 8.1 to 8.4:
 
 ```bash
 vendor/bin/phpunit
@@ -51,7 +51,7 @@ committed, in the files or in any commit a change adds.
 | Path | What lives there |
 |---|---|
 | `modules/servers/signnet/signnet.php` | The `signnet_*` functions WHMCS calls. Thin: each hands over to `Module\ServerModule`. |
-| `modules/addons/signnet_reseller/` | The addon's `signnet_reseller_*` functions and `hooks.php`. Thin too. |
+| `modules/addons/signnet_reseller/` | The addon's `signnet_reseller_*` functions and `hooks.php`. Thin too. WHMCS loads both on its pages, so they must load without the server module's folder, which holds their classes. |
 | `modules/servers/signnet/lib/ResellerApi/` | `SignNet\ResellerApi`: the API client. **Never references WHMCS** (CI greps for it), because it is meant to become a standalone package. |
 | `modules/servers/signnet/lib/Whmcs/` | `SignNet\Whmcs`: `Db/` (the plugin's tables and WHMCS's `tblhosting`), `Support/` (settings, logging, error text, HTML), `Provisioning/` (create, plan, lifecycle), `Module/` (what the entry functions do), `Admin/`, `Catalogue/` and `Hooks/` (the addon). |
 | `modules/servers/signnet/templates/` | Client-area Smarty templates. |
@@ -59,8 +59,12 @@ committed, in the files or in any commit a change adds.
 
 ## Rules
 
-- **PHP 8.1 is the floor** (WHMCS 8.13 LTS), and the code must also run on WHMCS 9.0: no readonly
-  classes, `true`/DNF types or typed class constants. PHPStan enforces `phpVersion: 80100`.
+- **PHP 8.1 is the floor** (WHMCS 8.13), and the code must also run on WHMCS 9.0 and 9.1, up to PHP 8.4: no
+  readonly classes, `true`/DNF types or typed class constants, and nothing PHP 8.4 deprecates. PHPStan enforces
+  `phpVersion: 80100`, and a deprecation fails the tests.
+- **No callable written as `name(...)`.** PHP 8.1, 8.2 before 8.2.19 and 8.3 before 8.3.7 can crash when an
+  exception passes through a call that was given one (php/php-src#14003). Write `[Quota::class, 'fromArray']`, or an
+  arrow function for a private method; a test fails otherwise.
 - **No Composer at runtime.** WHMCS ships its own vendor directory, so `lib/autoload.php` loads the
   plugin's classes. Dev tools only in `composer.json`.
 - **Entry points never let an exception reach WHMCS.** Module functions answer `"success"` or a
@@ -70,6 +74,12 @@ committed, in the files or in any commit a change adds.
 - **Creating a portal must stay idempotent.** `ProvisionService` records an attempt before calling
   Sign.net and, after a lost answer, looks for the portal before trying again. A hostname Sign.net
   says is taken is adopted only when this service's own unanswered attempt explains it. Keep both.
+- **One command at a time on a service.** WHMCS runs the module from web requests, the cron and the
+  module queue at once. A command that changes the service or its portal runs under
+  `Provisioning\ServiceLock` and reads the service's link inside it. Never nest the lock: an approval
+  lets go of it before the run it starts. Whatever runs without it (pages, "Refresh from Sign.net",
+  "Retry domain attach", "Resend owner invite", "Check again", hooks) saves only what it learnt, with
+  `ServiceRepository::saveChanges()`.
 - **Reseller calls go through `ConsoleSender`**, which puts the reseller's slug (its primary host) in
   the path. A key learns the slug only from `GET /console/dashboard`, so it is learnt once per access
   token and stored with it, and a 403 `FORBIDDEN` learns it again once in case the host was renamed.
@@ -81,6 +91,9 @@ committed, in the files or in any commit a change adds.
   lowers how many orders a minute WHMCS can take. Pages read a portal through `Module\PortalCache`,
   which remembers a failed read for a while too, so reloading a page while Sign.net cannot answer
   does not spend them.
+- **Pages wait briefly for Sign.net.** Whatever a page shows is read with a page's `Patience`, which
+  gives up within seconds and never asks twice for what was too slow. Only a command waits longer: one
+  given up too soon may have been carried out all the same.
 - **ConfigOptions are positional.** WHMCS stores them as `configoption1..N`: only ever append.
 - **The plugin's tables are never dropped.** `Db\Schema::install()` is idempotent and only adds.
 - **Read query rows through `Db\Rows`**; PHPStan rejects property access on the untyped objects the
@@ -102,7 +115,8 @@ committed, in the files or in any commit a change adds.
 - Every change needs tests. Glue tests run against an in-memory SQLite database standing in for
   WHMCS's (`DatabaseTestCase`), with a fake Sign.net behind every client the plugin builds
   (`ModuleTestCase`, `SignNetResponses`, the SDK's `FakeTransport`). `WhmcsFake` records what the
-  plugin told WHMCS (`logModuleCall`, `logActivity`, `localAPI`) and answers `localAPI`.
+  plugin told WHMCS (`logModuleCall`, `logActivity`, `localAPI`) and answers `localAPI`. SQLite has
+  no named locks, so the plugin runs unlocked there; `MysqlLocks` gives a test MySQL's.
 - `tests/bootstrap.php` defines the `WHMCS` constant, so tests can `require_once` entry files.
 - Test keys use the key id `0123456789abcdef0123456789abcdef`. CI fails on a key with any other id.
 - `docs/TESTING.md` quotes the plugin's screens and messages exactly. When one changes, update its case

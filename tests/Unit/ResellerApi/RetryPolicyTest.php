@@ -6,6 +6,8 @@ namespace SignNet\Tests\Unit\ResellerApi;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use SignNet\ResellerApi\ClientConfig;
+use SignNet\ResellerApi\Exception\ApiException;
 use SignNet\ResellerApi\Exception\RateLimitedException;
 use SignNet\ResellerApi\Exception\ServerException;
 use SignNet\ResellerApi\Exception\TransportException;
@@ -13,6 +15,7 @@ use SignNet\ResellerApi\Http\Request;
 use SignNet\ResellerApi\Http\Response;
 use SignNet\ResellerApi\Model\PackageUpdate;
 use SignNet\ResellerApi\Model\ProvisionRequest;
+use SignNet\ResellerApi\ResellerClient;
 
 final class RetryPolicyTest extends ClientTestCase
 {
@@ -74,7 +77,7 @@ final class RetryPolicyTest extends ClientTestCase
     #[DataProvider('anyRequestSent')]
     public function itRetriesAGetAfterAnyTransportFailure(?bool $requestSent): void
     {
-        $this->transport->queue(new TransportException('timed out', $requestSent));
+        $this->transport->queue(new TransportException('timed out', $requestSent, timedOut: true));
         $this->transport->queueData(ApiFixtures::quotaWithoutPlan());
 
         $this->client->getQuota();
@@ -247,6 +250,92 @@ final class RetryPolicyTest extends ClientTestCase
         } finally {
             self::assertCount(1, $this->transport->requests());
         }
+    }
+
+    /**
+     * @return iterable<string, array{Response|TransportException}>
+     */
+    public static function timeouts(): iterable
+    {
+        yield 'no connection in time' => [new TransportException('timed out', false, timedOut: true)];
+        yield 'no answer in time' => [new TransportException('timed out', true, timedOut: true)];
+        yield 'a gateway that gave up' => [self::unavailable(504)];
+    }
+
+    #[Test]
+    #[DataProvider('timeouts')]
+    public function aClientToldNotToNeverAsksAgainForWhatTimedOut(Response|TransportException $timeout): void
+    {
+        $this->transport->queue($timeout);
+
+        $this->expectException(ApiException::class);
+
+        try {
+            $this->clientThatWaitsOnce()->getQuota();
+        } finally {
+            self::assertCount(1, $this->transport->requests());
+            self::assertSame([], $this->sleeper->sleeps());
+        }
+    }
+
+    #[Test]
+    public function aClientToldNotToNeverAsksAgainForATokenThatTimedOut(): void
+    {
+        $this->store->clear($this->fingerprint());
+        $this->transport->queue(new TransportException('timed out', false, timedOut: true));
+        $client = $this->clientThatWaitsOnce();
+
+        foreach (['first call', 'second call'] as $call) {
+            try {
+                $client->getQuota();
+                self::fail(sprintf('Expected the %s to fail.', $call));
+            } catch (TransportException $exception) {
+                self::assertSame('Could not get an access token: timed out', $exception->getMessage());
+            }
+        }
+
+        self::assertCount(1, $this->transport->requests());
+    }
+
+    #[Test]
+    public function aClientThatRetriesTimeoutsAsksForATokenAgain(): void
+    {
+        $this->store->clear($this->fingerprint());
+        $this->transport->queue(new TransportException('timed out', true, timedOut: true));
+
+        try {
+            $this->client->getQuota();
+            self::fail('Expected the first call to fail.');
+        } catch (TransportException) {
+            $this->queueTokenResponse();
+            $this->queueDashboard();
+            $this->transport->queueData(ApiFixtures::quotaWithoutPlan());
+        }
+
+        self::assertFalse($this->client->getQuota()->hasPlan());
+    }
+
+    #[Test]
+    public function aClientToldNotToRetryTimeoutsStillRetriesWhatFailedAtOnce(): void
+    {
+        $this->transport->queue(new TransportException('connection refused', false), self::unavailable(503));
+        $this->transport->queueData(ApiFixtures::quotaWithoutPlan());
+
+        $this->clientThatWaitsOnce()->getQuota();
+
+        self::assertCount(3, $this->transport->requests());
+        $this->assertBackoff(2);
+    }
+
+    private function clientThatWaitsOnce(): ResellerClient
+    {
+        return new ResellerClient(
+            new ClientConfig(self::BASE_URL, self::API_KEY, retriesTimeouts: false),
+            $this->transport,
+            $this->store,
+            $this->clock,
+            $this->sleeper,
+        );
     }
 
     private function assertBackoff(int $expectedPauses): void

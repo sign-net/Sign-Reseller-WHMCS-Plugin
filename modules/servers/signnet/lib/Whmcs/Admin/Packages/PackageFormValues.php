@@ -93,6 +93,14 @@ final class PackageFormValues
     }
 
     /**
+     * @return array<array-key, string> Item code => how many the package includes.
+     */
+    public function quantities(): array
+    {
+        return array_map(static fn (array $fields): string => $fields['included'], $this->items);
+    }
+
+    /**
      * @throws \InvalidArgumentException Naming the field, when one cannot be read.
      */
     public function toInput(): PackageInput

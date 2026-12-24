@@ -13,6 +13,8 @@ final class AccessToken
      * @param int $expiresAt Unix time in seconds.
      * @param string|null $slug The reseller's console slug, once learnt; it belongs to the key, so
      *     it is kept with the key's token to spare every process the lookup.
+     * @param string|null $baseHost Sign.net's own domain, learnt with the slug: no portal is given an address
+     *     on it. Null until then, and when Sign.net did not say.
      */
     public function __construct(
         #[\SensitiveParameter]
@@ -20,12 +22,13 @@ final class AccessToken
         public readonly array $scopes,
         public readonly int $expiresAt,
         public readonly ?string $slug = null,
+        public readonly ?string $baseHost = null,
     ) {
     }
 
-    public function withSlug(string $slug): self
+    public function withConsole(string $slug, ?string $baseHost): self
     {
-        return new self($this->token, $this->scopes, $this->expiresAt, $slug);
+        return new self($this->token, $this->scopes, $this->expiresAt, $slug, $baseHost);
     }
 
     public function hasScope(string $scope): bool
@@ -46,6 +49,12 @@ final class AccessToken
      */
     public function __debugInfo(): array
     {
-        return ['token' => '****', 'scopes' => $this->scopes, 'expiresAt' => $this->expiresAt, 'slug' => $this->slug];
+        return [
+            'token' => '****',
+            'scopes' => $this->scopes,
+            'expiresAt' => $this->expiresAt,
+            'slug' => $this->slug,
+            'baseHost' => $this->baseHost,
+        ];
     }
 }

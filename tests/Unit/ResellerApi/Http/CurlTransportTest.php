@@ -38,8 +38,6 @@ final class CurlTransportTest extends TestCase
             [PHP_BINARY, '-S', '127.0.0.1:' . $port, dirname(__DIR__, 3) . '/Fixtures/curl-router.php'],
             [0 => ['file', $nullDevice, 'r'], 1 => ['file', $nullDevice, 'w'], 2 => ['file', $nullDevice, 'w']],
             $pipes,
-            null,
-            ['PHP_CLI_SERVER_WORKERS' => '4'] + getenv(),
         );
         if (!is_resource($server)) {
             self::$skipReason = 'The PHP built-in server could not be started.';
@@ -139,6 +137,7 @@ final class CurlTransportTest extends TestCase
             self::fail('A request to a closed port succeeded.');
         } catch (TransportException $exception) {
             self::assertFalse($exception->requestSent);
+            self::assertFalse($exception->timedOut);
             self::assertSame('request-2', $exception->requestId);
             self::assertNull($exception->httpStatus);
         }
@@ -152,6 +151,7 @@ final class CurlTransportTest extends TestCase
             self::fail('The request did not time out.');
         } catch (TransportException $exception) {
             self::assertTrue($exception->requestSent);
+            self::assertTrue($exception->timedOut);
         }
     }
 

@@ -37,7 +37,7 @@ final class DomainSetup
         return new self(
             $payload->bool('attached'),
             $payload->bool('verified'),
-            $payload->decodeList('records', DnsRecord::fromArray(...)),
+            $payload->decodeList('records', [DnsRecord::class, 'fromArray']),
             $payload->stringOrNull('note'),
         );
     }

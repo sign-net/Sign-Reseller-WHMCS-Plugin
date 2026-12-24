@@ -24,4 +24,10 @@ final class Utf16Test extends TestCase
         self::assertSame('Zoë', Utf16::truncate('Zoë Ågren', 3));
         self::assertSame('', Utf16::truncate('', 10));
     }
+
+    #[Test]
+    public function itLeavesTextThatIsNotUtf8ForTheRequestToRefuse(): void
+    {
+        self::assertSame("Zo\xEB \xC5gren", Utf16::truncate("Zo\xEB \xC5gren", 3));
+    }
 }

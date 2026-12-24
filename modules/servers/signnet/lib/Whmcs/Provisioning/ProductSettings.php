@@ -20,7 +20,7 @@ final class ProductSettings
     /**
      * @param string|null $packageId The Sign.net package the product sells; null when none is set.
      * @param string $overAllowance What happens to an order that would take the reseller past its allowance.
-     * @param string $termination When automation (the cron) may delete the portal.
+     * @param string $termination When Terminate may delete the portal, whoever runs it.
      */
     public function __construct(
         public readonly ?string $packageId,

@@ -10,6 +10,7 @@ use SignNet\ResellerApi\Http\CurlTransport;
 use SignNet\ResellerApi\Http\Transport;
 use SignNet\ResellerApi\ResellerClient;
 use SignNet\ResellerApi\Support\Sleeper;
+use SignNet\ResellerApi\Support\SystemSleeper;
 use SignNet\Whmcs\Db\DbTokenStore;
 use SignNet\Whmcs\Db\Rows;
 use SignNet\Whmcs\Support\LoggingTransport;
@@ -29,7 +30,7 @@ final class ClientFactory
      *
      * @throws \InvalidArgumentException When the server record holds no usable URL or key.
      */
-    public static function fromParams(array $params): ResellerClient
+    public static function fromParams(array $params, Patience $patience = Patience::Command): ResellerClient
     {
         return self::create(
             self::baseUrl(
@@ -38,13 +39,14 @@ final class ClientFactory
                 (string) ($params['serverport'] ?? ''),
             ),
             (string) ($params['serverpassword'] ?? ''),
+            $patience,
         );
     }
 
     /**
      * @throws \InvalidArgumentException When there is no such Sign.net server or it is unusable.
      */
-    public static function fromServerId(int $serverId): ResellerClient
+    public static function fromServerId(int $serverId, Patience $patience = Patience::Command): ResellerClient
     {
         $server = Rows::first(Capsule::table('tblservers')->where('id', $serverId)->where('type', Version::MODULE));
         if ($server === null) {
@@ -54,6 +56,7 @@ final class ClientFactory
         return self::create(
             self::baseUrl((string) $server['hostname'], self::isOn($server['secure']), (string) $server['port']),
             decrypt((string) $server['password']),
+            $patience,
         );
     }
 
@@ -68,7 +71,15 @@ final class ClientFactory
         self::$testSleeper = $sleeper;
     }
 
-    private static function create(string $baseUrl, string $apiKey): ResellerClient
+    /**
+     * What the plugin waits with between calls to Sign.net.
+     */
+    public static function sleeper(): Sleeper
+    {
+        return self::$testSleeper ?? new SystemSleeper();
+    }
+
+    private static function create(string $baseUrl, string $apiKey, Patience $patience): ResellerClient
     {
         if (trim($apiKey) === '') {
             throw new \InvalidArgumentException(
@@ -77,7 +88,14 @@ final class ClientFactory
         }
         $key = ApiKey::parse($apiKey);
         try {
-            $config = new ClientConfig($baseUrl, $key, 'SignNet-WHMCS/' . Version::PLUGIN);
+            $config = new ClientConfig(
+                $baseUrl,
+                $key,
+                'SignNet-WHMCS/' . Version::PLUGIN,
+                $patience->connectTimeout(),
+                $patience->timeout(),
+                retriesTimeouts: $patience->retriesTimeouts(),
+            );
         } catch (\InvalidArgumentException $refused) {
             // Over plain http the address is refused; the server record says nothing of a URL's scheme.
             if (str_starts_with($baseUrl, 'http://')) {
@@ -94,9 +112,9 @@ final class ClientFactory
         return new ResellerClient(
             $config,
             new LoggingTransport(self::$testTransport ?? new CurlTransport(), $key),
-            new DbTokenStore(),
+            new DbTokenStore($patience->tokenTimeout()),
             null,
-            self::$testSleeper,
+            self::sleeper(),
         );
     }
 

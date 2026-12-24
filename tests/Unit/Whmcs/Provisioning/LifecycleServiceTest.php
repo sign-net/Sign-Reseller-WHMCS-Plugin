@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SignNet\Tests\Unit\Whmcs\Provisioning;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use SignNet\ResellerApi\Exception\TransportException;
 use SignNet\Tests\Support\ModuleTestCase;
@@ -14,11 +15,14 @@ use SignNet\Whmcs\ClientFactory;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
 use SignNet\Whmcs\Provisioning\LifecycleService;
-use SignNet\Whmcs\Provisioning\TerminationGuard;
+use SignNet\Whmcs\Provisioning\PortalDeletion;
 use WHMCS\Database\Capsule;
 
 final class LifecycleServiceTest extends ModuleTestCase
 {
+    private const FOUND_DELETED = 'Sign.net: portal sign.acme.test (tenant ' . R::TENANT_ID . ') of service #101 was '
+        . 'found already deleted in Sign.net.';
+
     private ServiceRepository $links;
 
     protected function setUp(): void
@@ -37,8 +41,9 @@ final class LifecycleServiceTest extends ModuleTestCase
     #[Test]
     public function itSuspendsThePortalWithWhmcssReason(): void
     {
+        $since = time();
         $this->queueToken();
-        $this->transport->queueData(self::suspendedNow('Overdue on Payment'));
+        $this->transport->queueData(self::suspendedSince($since, 'Overdue on Payment'));
 
         $result = $this->service()->suspend($this->params(['suspendreason' => 'Overdue on Payment']));
 
@@ -47,7 +52,7 @@ final class LifecycleServiceTest extends ModuleTestCase
         self::assertSame(['reason' => 'Overdue on Payment'], self::bodyOf($this->transport->lastRequest()));
         self::assertSame(ServiceLink::STATE_SUSPENDED, $this->link()->state);
         self::assertNull($this->link()->suspendedOutsideAt);
-        self::assertSame(time() * 1000, $this->link()->whmcsSuspendedAt, 'When WHMCS\'s suspension began.');
+        self::assertSame($since * 1000, $this->link()->whmcsSuspendedAt, 'When WHMCS\'s suspension began.');
         self::assertContains(
             'Sign.net: portal sign.acme.test suspended for service #101.',
             WhmcsFake::activityMessages(),
@@ -140,7 +145,7 @@ final class LifecycleServiceTest extends ModuleTestCase
         );
         self::assertSame(
             'Not unsuspended: the portal was suspended outside WHMCS, so WHMCS does not lift that suspension on its '
-                . 'own. Lift it in the Sign.net console, or unsuspend the service from the WHMCS admin area.',
+                . 'own. Lift it in the Sign.net console, or run Unsuspend on the service\'s page in WHMCS.',
             $unsuspended,
         );
         self::assertSame([], $this->requestsTo('POST ' . R::LABEL . '/unsuspend'), 'Sign.net is not asked to lift it.');
@@ -157,6 +162,55 @@ final class LifecycleServiceTest extends ModuleTestCase
         $this->service()->suspend($this->params(['suspendreason' => 'Overdue on Payment']));
 
         self::assertNotNull($this->link()->suspendedOutsideAt);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function suspensionsMadeMinutesBeforeWhmcssCall(): iterable
+    {
+        yield 'the console\'s, for another reason' => [self::suspendedSince(time() - 60, 'Abuse')];
+        yield 'Sign.net\'s own' => [
+            ['suspendedBy' => 'Platform'] + self::suspendedSince(time() - 60, 'Overdue on Payment'),
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $answer
+     */
+    #[Test]
+    #[DataProvider('suspensionsMadeMinutesBeforeWhmcssCall')]
+    public function aSuspensionMadeMinutesBeforeTheCallIsNotWhmcss(array $answer): void
+    {
+        $this->queueToken();
+        $this->transport->queueData($answer);
+
+        $this->service()->suspend($this->params(['suspendreason' => 'Overdue on Payment']));
+
+        self::assertNotNull($this->link()->suspendedOutsideAt);
+    }
+
+    #[Test]
+    public function aSuspendSignNetFailedToAnswerMayHaveSuspendedThePortal(): void
+    {
+        $this->queueToken();
+        $this->transport->queueError(502, 'bad_gateway');
+
+        $this->service()->suspend($this->params(['suspendreason' => 'Overdue on Payment']));
+
+        self::assertNotNull($this->link()->suspendAttemptAt);
+    }
+
+    #[Test]
+    public function aSuspendThatWasNeverSentLeavesNoCallToRemember(): void
+    {
+        $this->queueToken();
+        $unsent = new TransportException('Could not resolve host', false);
+        $this->transport->queue($unsent, $unsent, $unsent);
+
+        $this->service()->suspend($this->params(['suspendreason' => 'Overdue on Payment']));
+
+        self::assertNull($this->link()->suspendAttemptAt);
     }
 
     #[Test]
@@ -218,6 +272,18 @@ final class LifecycleServiceTest extends ModuleTestCase
             $link->suspendAttemptAt,
         ]);
         self::assertCount(1, $this->requestsTo('POST ' . R::LABEL . '/unsuspend'), 'WHMCS lifts its own suspension.');
+    }
+
+    #[Test]
+    public function aSuspensionWithoutAReasonIsNotWhmcssOnAPortalWhmcsNeverSuspended(): void
+    {
+        $this->queueToken();
+        $this->transport->queueData(self::portalSuspendedSince(time() - 3600, ''));
+
+        $result = $this->service()->unsuspend($this->params(), false);
+
+        self::assertStringStartsWith('Not unsuspended: the portal was suspended outside WHMCS', $result);
+        self::assertNotNull($this->link()->suspendedOutsideAt);
     }
 
     #[Test]
@@ -410,16 +476,17 @@ final class LifecycleServiceTest extends ModuleTestCase
     {
         $this->links->save($this->link()->with(['state' => ServiceLink::STATE_SUSPENDED]));
         Capsule::table('tblhosting')->insert(['id' => self::SERVICE_ID, 'suspendreason' => 'Overdue on Payment ']);
+        $since = time() - 86400;
         $this->queueToken();
-        $this->transport->queueData(self::suspendedSince(time() - 86400, 'Overdue on Payment'));
-        $this->transport->queueData(self::suspendedSince(time() - 86400, 'Abuse: phishing documents reported'));
+        $this->transport->queueData(self::suspendedSince($since, 'Overdue on Payment'));
+        $this->transport->queueData(self::suspendedSince($since, 'Abuse: phishing documents reported'));
 
         $this->service()->suspend($this->params(['suspendreason' => 'Overdue on Payment']));
         $whmcss = $this->link();
         $this->links->save($this->link()->with(['state' => ServiceLink::STATE_SUSPENDED, 'whmcsSuspendedAt' => null]));
         $this->service()->suspend($this->params(['suspendreason' => 'Overdue on Payment']));
 
-        self::assertSame([null, (time() - 86400) * 1000], [$whmcss->suspendedOutsideAt, $whmcss->whmcsSuspendedAt]);
+        self::assertSame([null, $since * 1000], [$whmcss->suspendedOutsideAt, $whmcss->whmcsSuspendedAt]);
         self::assertNotNull($this->link()->suspendedOutsideAt, 'The console\'s, which WHMCS suspended over.');
     }
 
@@ -454,90 +521,87 @@ final class LifecycleServiceTest extends ModuleTestCase
     }
 
     #[Test]
-    public function anAdministratorsTerminateDeletesThePortal(): void
+    public function aRefusedTerminationIsForgottenOnceTheServiceIsUnsuspended(): void
     {
+        $refused = 'Not deleted: deleting a portal is permanent, and this product …';
+        $this->links->save($this->link()->with(['lastError' => $refused]));
         $this->queueToken();
-        $this->transport->queueData(['status' => 'deprovisioned']);
+        $this->transport->queueData(self::suspendedNow('Overdue on Payment'));
+        $this->transport->queueData(self::active());
 
-        $result = $this->service()->terminate($this->params(), new TerminationGuard(true));
+        $this->service()->suspend($this->params(['suspendreason' => 'Overdue on Payment']));
+        $whileSuspended = $this->link()->lastError;
+        $unsuspended = $this->service()->unsuspend($this->params(), true);
 
-        self::assertSame('success', $result);
-        self::assertSame([...self::FIRST_CALLS, 'DELETE ' . R::LABEL], $this->calls());
-        self::assertSame(ServiceLink::STATE_TERMINATED, $this->link()->state);
+        self::assertSame('success', $unsuspended);
+        self::assertSame($refused, $whileSuspended, 'A suspended portal still waits for the decision.');
+        self::assertNull($this->link()->lastError);
     }
 
     #[Test]
-    public function automationDoesNotDeleteAPortalWithoutACancellationRequest(): void
+    public function aPlanSignNetRefusedIsStillReportedAfterASuspension(): void
     {
-        $result = $this->service()->terminate($this->params(), new TerminationGuard(false));
+        $this->links->save($this->link()->with([
+            'packageState' => ServiceLink::PACKAGE_FAILED,
+            'lastError' => 'The add-on cannot be assigned.',
+        ]));
+        $this->queueToken();
+        $this->transport->queueData(self::suspendedNow('Overdue on Payment'));
+        $this->transport->queueData(self::active());
 
-        self::assertStringStartsWith('Not deleted:', $result);
+        $suspended = $this->service()->suspend($this->params(['suspendreason' => 'Overdue on Payment']));
+        $unsuspended = $this->service()->unsuspend($this->params(), true);
+
+        self::assertSame(['success', 'success'], [$suspended, $unsuspended]);
+        self::assertSame('The add-on cannot be assigned.', $this->link()->lastError);
+    }
+
+    #[Test]
+    public function suspendingAPortalDeletedInSignNetSucceedsAndRecordsTheDeletion(): void
+    {
+        $this->queueToken();
+        $this->transport->queueError(404, 'account_gone');
+
+        self::assertSame('success', $this->service()->suspend($this->params()));
+
+        $link = $this->link();
+        self::assertSame(ServiceLink::STATE_TERMINATED, $link->state);
+        self::assertNull($link->suspendAttemptAt);
+        self::assertSame([self::FOUND_DELETED], WhmcsFake::activityMessages());
+    }
+
+    #[Test]
+    #[DataProvider('whoUnsuspends')]
+    public function unsuspendingAPortalDeletedInSignNetSaysTheServiceHasNone(bool $isFromServicePage): void
+    {
+        $this->queueToken();
+        $this->transport->queueError(404, 'account_gone');
+
+        $first = $this->service()->unsuspend($this->params(), $isFromServicePage);
+        $calls = $this->calls();
+        $second = $this->service()->unsuspend($this->params(), $isFromServicePage);
+
+        self::assertSame([PortalDeletion::MESSAGE, PortalDeletion::MESSAGE], [$first, $second]);
+        self::assertSame($calls, $this->calls(), 'Sign.net is not asked about it again.');
+        self::assertSame([self::FOUND_DELETED], WhmcsFake::activityMessages());
+    }
+
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function whoUnsuspends(): iterable
+    {
+        yield 'an administrator, on the service page' => [true];
+        yield 'WHMCS, once the client has paid' => [false];
+    }
+
+    #[Test]
+    public function aDeletedPortalHasNothingLeftToSuspend(): void
+    {
+        $this->links->save($this->link()->withDeletedPortal());
+
+        self::assertSame('success', $this->service()->suspend($this->params()));
         self::assertSame([], $this->calls());
-        self::assertSame(ServiceLink::STATE_ACTIVE, $this->link()->state);
-    }
-
-    #[Test]
-    public function automationDeletesAPortalTheClientAskedToCancel(): void
-    {
-        Capsule::table('tblcancelrequests')->insert(['relid' => self::SERVICE_ID, 'reason' => 'Moving on']);
-        $this->queueToken();
-        $this->transport->queueData(['status' => 'deprovisioned']);
-
-        self::assertSame('success', $this->service()->terminate($this->params(), new TerminationGuard(false)));
-    }
-
-    #[Test]
-    public function automationFollowsAlwaysAndNever(): void
-    {
-        $never = $this->service()->terminate($this->params(['configoption3' => 'never']), new TerminationGuard(false));
-        self::assertStringStartsWith('Not deleted:', $never);
-
-        $this->queueToken();
-        $this->transport->queueData(['status' => 'deprovisioned']);
-        $always = $this->service()->terminate(
-            $this->params(['configoption3' => 'always']),
-            new TerminationGuard(false),
-        );
-        self::assertSame('success', $always);
-    }
-
-    #[Test]
-    public function terminatingAPortalThatIsAlreadyGoneSucceeds(): void
-    {
-        $this->queueToken();
-        $this->transport->queueError(403, 'forbidden');
-        $this->transport->queueData(R::dashboard());
-        $this->transport->queueData(R::labels());
-
-        self::assertSame('success', $this->service()->terminate($this->params(), new TerminationGuard(true)));
-        self::assertSame(ServiceLink::STATE_TERMINATED, $this->link()->state);
-    }
-
-    #[Test]
-    public function aRefusedTerminateOfAListedPortalIsReported(): void
-    {
-        $this->queueToken();
-        $this->transport->queueError(403, 'forbidden');
-        $this->transport->queueData(R::dashboard());
-        $this->transport->queueData(R::labels([R::TENANT_ID => 'sign.acme.test']));
-
-        $result = $this->service()->terminate($this->params(), new TerminationGuard(true));
-
-        self::assertStringStartsWith('Sign.net refused: the portal is not one of yours', $result);
-        self::assertSame(ServiceLink::STATE_ACTIVE, $this->link()->state);
-    }
-
-    #[Test]
-    public function aKeyThatCannotDeleteIsToldSoWithoutLookingForThePortal(): void
-    {
-        $this->queueToken();
-        $this->transport->queueError(403, 'insufficient_scope');
-
-        $result = $this->service()->terminate($this->params(), new TerminationGuard(true));
-
-        self::assertStringContainsString('lacks a scope', $result);
-        self::assertSame([...self::FIRST_CALLS, 'DELETE ' . R::LABEL], $this->calls());
-        self::assertSame(ServiceLink::STATE_ACTIVE, $this->link()->state);
     }
 
     #[Test]
@@ -546,21 +610,8 @@ final class LifecycleServiceTest extends ModuleTestCase
         $this->links->save($this->link()->with(['tenantId' => null, 'state' => ServiceLink::STATE_UNLINKED]));
 
         self::assertSame('success', $this->service()->suspend($this->params()));
-        self::assertSame('success', $this->service()->terminate($this->params(), new TerminationGuard(true)));
+        self::assertSame('success', $this->service()->unsuspend($this->params(), false));
         self::assertSame([], $this->calls());
-    }
-
-    #[Test]
-    public function aPortalThatMayExistIsNotForgottenByTerminate(): void
-    {
-        $this->links->save($this->link()->with([
-            'tenantId' => null,
-            'attemptState' => ServiceLink::ATTEMPT_UNKNOWN,
-        ]));
-
-        $result = $this->service()->terminate($this->params(), new TerminationGuard(true));
-
-        self::assertStringContainsString('Run Create first', $result);
     }
 
     /**

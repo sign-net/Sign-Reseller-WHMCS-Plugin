@@ -22,10 +22,17 @@ final class WhmcsSchema
             $table->unsignedInteger('orderid')->nullable()->default(0);
             $table->unsignedInteger('packageid')->default(0);
             $table->unsignedInteger('server')->default(0);
+            $table->date('regdate')->nullable();
             $table->string('domain')->default('');
             $table->string('username')->default('');
             $table->string('domainstatus')->default('Pending');
             $table->text('suspendreason')->nullable();
+        });
+
+        $schema->create('tblclients', static function (Blueprint $table): void {
+            $table->increments('id');
+            $table->string('firstname')->default('');
+            $table->string('lastname')->default('');
         });
 
         $schema->create('tblservers', static function (Blueprint $table): void {
@@ -48,6 +55,7 @@ final class WhmcsSchema
 
         $schema->create('tblcancelrequests', static function (Blueprint $table): void {
             $table->increments('id');
+            $table->dateTime('date')->nullable();
             $table->unsignedInteger('relid');
             $table->string('type')->default('End of Billing Period');
             $table->text('reason');
@@ -57,7 +65,9 @@ final class WhmcsSchema
             $table->increments('id');
             $table->unsignedInteger('gid')->default(0);
             $table->string('name')->default('');
-            $table->string('servertype')->default('');
+            $table->string('servertype')->nullable()->default('');
+            $table->string('paytype')->default('recurring');
+            $table->unsignedTinyInteger('retired')->default(0);
             $table->text('configoption1');
             $table->text('configoption2');
             $table->text('configoption3');

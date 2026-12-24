@@ -28,14 +28,27 @@ final class ServiceRepository
     public function forService(int $serviceId): ?ServiceLink
     {
         $link = $this->find($serviceId);
-        if ($link === null || $link->isForOrder(WhmcsServices::orderId($serviceId))) {
+        $service = WhmcsServices::identity($serviceId);
+        if ($link === null || $service === null) {
             return $link;
         }
+        if ($link->isFor($service)) {
+            return $this->withDateOf($service, $link);
+        }
         if ($link->isLive()) {
-            throw new OrphanedLinkException($link);
+            throw new OrphanedLinkException($link, $service);
         }
 
         return null;
+    }
+
+    /** Keeps the registration date the service has now: it tells the service from a newer one given its id. */
+    private function withDateOf(ServiceIdentity $service, ServiceLink $link): ServiceLink
+    {
+        $now = $link->with(['registeredOn' => $service->registeredOn ?? $link->registeredOn]);
+        $this->saveChanges($link, $now);
+
+        return $now;
     }
 
     public function findByTenant(string $tenantId): ?ServiceLink
@@ -45,59 +58,102 @@ final class ServiceRepository
         return $row === null ? null : ServiceLink::fromRow($row);
     }
 
-    /** Another service of this server already using `$hostname`, in any state. */
-    public function findOtherByHostname(int $serverId, string $hostname, int $exceptServiceId): ?ServiceLink
+    /** @return list<ServiceLink> Every link that names $hostname, on any server and in any state. */
+    public function withHostname(string $hostname): array
     {
-        $row = Rows::first(
-            Capsule::table(Schema::SERVICES)
-                ->where('server_id', $serverId)
-                ->where('hostname', $hostname)
-                ->where('service_id', '!=', $exceptServiceId),
+        return array_map(
+            [ServiceLink::class, 'fromRow'],
+            Rows::all(Capsule::table(Schema::SERVICES)->where('hostname', $hostname)->orderBy('service_id')),
         );
-
-        return $row === null ? null : ServiceLink::fromRow($row);
-    }
-
-    /** Whether another service has a provisioning call in doubt for `$hostname`. */
-    public function hasOtherCallInDoubt(string $hostname, int $exceptServiceId): bool
-    {
-        return Capsule::table(Schema::SERVICES)
-            ->where('hostname', $hostname)
-            ->where('attempt_state', ServiceLink::ATTEMPT_UNKNOWN)
-            ->where('service_id', '!=', $exceptServiceId)
-            ->exists();
-    }
-
-    public function hostnameInUse(string $hostname): bool
-    {
-        return Capsule::table(Schema::SERVICES)->where('hostname', $hostname)->exists();
     }
 
     /** @return list<ServiceLink> */
     public function all(): array
     {
         return array_map(
-            ServiceLink::fromRow(...),
+            [ServiceLink::class, 'fromRow'],
             Rows::all(Capsule::table(Schema::SERVICES)->orderBy('service_id')),
         );
     }
 
     /**
-     * Saves the link. A link saved for the first time records the WHMCS order of its service.
+     * Saves the link. A link saved for the first time records the WHMCS order and registration date of its
+     * service.
      */
     public function save(ServiceLink $link): ServiceLink
     {
         $now = time();
-        $saved = $link->createdAt > 0 ? $link->with(['updatedAt' => $now]) : $link->with([
-            'orderId' => $link->orderId ?? WhmcsServices::orderId($link->serviceId),
-            'createdAt' => $now,
-            'updatedAt' => $now,
-        ]);
+        if ($link->createdAt === 0) {
+            $service = WhmcsServices::identity($link->serviceId);
+            $link = $link->with([
+                'orderId' => $link->orderId ?? $service?->orderId,
+                'registeredOn' => $link->registeredOn ?? $service?->registeredOn,
+                'createdAt' => $now,
+            ]);
+        }
+        $saved = $link->with(['updatedAt' => $now]);
         Capsule::table(Schema::SERVICES)->updateOrInsert(
             ['service_id' => $saved->serviceId],
             $saved->toRow(),
         );
 
         return $saved;
+    }
+
+    /**
+     * Saves only what differs between the link as it was read and as it is now, for work that waited for Sign.net
+     * in between: another request may have changed the link meanwhile, and what it saved must stay. So nothing is
+     * saved once the link names another portal, or once a value to change is no longer the one that was read.
+     */
+    public function saveChanges(ServiceLink $read, ServiceLink $now): void
+    {
+        $before = $read->toRow();
+        $changes = array_diff_assoc($now->toRow(), $before);
+        if ($changes === []) {
+            return;
+        }
+        Capsule::table(Schema::SERVICES)
+            ->where('service_id', $read->serviceId)
+            ->where('tenant_id', $read->tenantId)
+            ->where(array_intersect_key($before, $changes))
+            ->update($changes + ['updated_at' => time()]);
+    }
+
+    /**
+     * Saves the link of a service that takes over a portal made before. No other link speaks for that portal from
+     * then on: a deleted service's that still names it is unlinked, and one it was unlinked from gives up its
+     * address, which would otherwise count as taken even after the portal is deleted.
+     */
+    public function takeOver(ServiceLink $link, ?ServiceLink $deletedServices): void
+    {
+        Capsule::connection()->transaction(function () use ($link, $deletedServices): void {
+            if ($deletedServices !== null) {
+                $this->save($deletedServices->unlinked());
+            }
+            Capsule::table(Schema::SERVICES)
+                ->where('hostname', $link->hostname)
+                ->where('state', ServiceLink::STATE_UNLINKED)
+                ->where('service_id', '!=', $link->serviceId)
+                ->update(['hostname' => '']);
+            $this->save($link);
+        });
+    }
+
+    /**
+     * Records that the link's portal was deleted. Only a link that still names that portal is changed: a page
+     * may have read the link before Create gave the service a new portal, and must not undo that. The link is read
+     * again first, to keep what other requests saved while this one waited for Sign.net.
+     *
+     * @return bool Whether this call recorded it, rather than one before it.
+     */
+    public function saveDeletion(ServiceLink $link): bool
+    {
+        $now = $this->find($link->serviceId) ?? $link;
+
+        return Capsule::table(Schema::SERVICES)
+            ->where('service_id', $link->serviceId)
+            ->where('tenant_id', $link->tenantId)
+            ->where('state', '!=', ServiceLink::STATE_TERMINATED)
+            ->update($now->withDeletedPortal()->with(['updatedAt' => time()])->toRow()) > 0;
     }
 }

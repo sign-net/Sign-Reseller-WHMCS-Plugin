@@ -71,7 +71,14 @@ final class RequestSerializationTest extends ClientTestCase
         ];
         yield 'add user' => [
             static fn (ResellerClient $client) => $client->addUser(self::T, 'bo@acme.test', 'Bo', 'Chan'),
-            'POST', $pl . '/users', ['email' => 'bo@acme.test', 'firstName' => 'Bo', 'lastName' => 'Chan'],
+            'POST', $pl . '/users',
+            ['email' => 'bo@acme.test', 'firstName' => 'Bo', 'lastName' => 'Chan', 'isAdmin' => false],
+            ['status' => 'created', 'userID' => 'u-2', 'created' => true],
+        ];
+        yield 'add administrator' => [
+            static fn (ResellerClient $client) => $client->addUser(self::T, 'bo@acme.test', 'Bo', 'Chan', true),
+            'POST', $pl . '/users',
+            ['email' => 'bo@acme.test', 'firstName' => 'Bo', 'lastName' => 'Chan', 'isAdmin' => true],
             ['status' => 'created', 'userID' => 'u-2', 'created' => true],
         ];
         yield 'remove user' => [

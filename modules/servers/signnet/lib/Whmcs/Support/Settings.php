@@ -17,10 +17,6 @@ final class Settings
     public const DEFAULT_SERVER = 'default_server';
     public const LOW_ALLOWANCE_PERCENT = 'low_allowance_percent';
 
-    public const FEATURE_DEFAULT = 'default';
-    public const FEATURE_ON = 'on';
-    public const FEATURE_OFF = 'off';
-
     /** Setting name => the portal config key it fills when a portal is created. */
     public const URL_SETTINGS = [
         'support_url' => 'supportUrl',
@@ -34,18 +30,6 @@ final class Settings
         'color_accent_foreground' => 'colorAccentForeground',
         'color_app_bar_background' => 'colorAppBarBackground',
         'color_footer_background' => 'colorFooterBackground',
-    ];
-
-    public const FEATURE_SETTINGS = [
-        'feature_business_registration' => 'featureBusinessRegistration',
-        'feature_business_profile' => 'featureBusinessProfile',
-        'feature_domain_selector' => 'featureDomainSelector',
-        'feature_points_system' => 'featurePointsSystem',
-        'feature_sign_up_page' => 'featureSignUpPage',
-        'feature_referral_codes' => 'featureReferralCodes',
-        'feature_stamps' => 'featureStamps',
-        'feature_help_videos' => 'featureHelpVideos',
-        'feature_social_links' => 'featureSocialLinks',
     ];
 
     private const DEFAULT_LOW_ALLOWANCE_PERCENT = 10;
@@ -98,7 +82,7 @@ final class Settings
      * else keeps Sign.net's defaults. Settings that are not a valid URL or colour are left out
      * (invalidSettings() names them) rather than failing every order.
      *
-     * @return array<string, string|bool>
+     * @return array<string, string>
      */
     public function branding(): array
     {
@@ -113,12 +97,6 @@ final class Settings
             $colour = $this->value($setting);
             if (preg_match(self::COLOUR_PATTERN, $colour) === 1) {
                 $branding[$key] = strtolower($colour);
-            }
-        }
-        foreach (self::FEATURE_SETTINGS as $setting => $key) {
-            $choice = $this->value($setting);
-            if ($choice === self::FEATURE_ON || $choice === self::FEATURE_OFF) {
-                $branding[$key] = $choice === self::FEATURE_ON;
             }
         }
 
@@ -160,6 +138,6 @@ final class Settings
 
         return filter_var($url, FILTER_VALIDATE_URL) !== false
             && ($scheme === 'https' || $scheme === 'http')
-            && mb_strlen($url, 'UTF-8') <= self::MAX_URL_LENGTH;
+            && strlen($url) <= self::MAX_URL_LENGTH;
     }
 }

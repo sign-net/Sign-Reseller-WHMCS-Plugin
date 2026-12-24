@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SignNet\Tests\Unit\ResellerApi;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use SignNet\ResellerApi\Exception\ForbiddenException;
 use SignNet\ResellerApi\Exception\ServerException;
@@ -38,6 +39,7 @@ final class ResponseParsingTest extends ClientTestCase
 
         self::assertSame(self::T, $result->tenantId);
         self::assertSame('u-owner', $result->ownerUserId);
+        self::assertTrue($result->ownerEmailed);
         self::assertTrue($result->domainSetup->attached);
         self::assertFalse($result->domainSetup->verified);
         self::assertSame('CNAME', $result->domainSetup->records[0]->type);
@@ -87,6 +89,18 @@ final class ResponseParsingTest extends ClientTestCase
         self::assertSame(AllocationOutcome::FAILED, $package->outcome);
         self::assertSame('NO_SUBSCRIPTION', $package->error);
         self::assertSame([], $package->warnings);
+    }
+
+    #[Test]
+    public function itReadsWhetherTheOwnerWasEmailed(): void
+    {
+        $answer = ApiFixtures::provisionResult();
+        $this->transport->queueData(['ownerEmailed' => false] + $answer);
+        self::assertFalse($this->provision()->ownerEmailed);
+
+        unset($answer['ownerEmailed']);
+        $this->transport->queueData($answer);
+        self::assertTrue($this->provision()->ownerEmailed, 'A server that does not say is taken to have emailed them.');
     }
 
     #[Test]
@@ -165,16 +179,80 @@ final class ResponseParsingTest extends ClientTestCase
     public function itListsPrivateLabels(): void
     {
         $this->transport->queueData(['privateLabels' => [
-            ['tenantId' => 't-1', 'primaryHost' => 'one.acme.test', 'customDomain' => null, 'status' => 'Active'],
-            ['tenantId' => 't-2', 'primaryHost' => 'two.acme.test', 'customDomain' => null, 'status' => 'Suspended'],
+            [
+                'tenantId' => 't-1',
+                'primaryHost' => 'one.acme.test',
+                'appName' => 'Acme Sign',
+                'customDomain' => 'portal.acme.test',
+                'status' => 'Active',
+            ],
+            ['tenantId' => 't-2', 'primaryHost' => 'two.acme.test', 'status' => 'Suspended'],
         ], 'provisionedCount' => 2, 'period' => '2026-07']);
 
         [$active, $suspended] = $this->client->listPrivateLabels();
 
         self::assertSame('t-1', $active->tenantId);
         self::assertSame('one.acme.test', $active->primaryHost);
+        self::assertSame(['Acme Sign', 'portal.acme.test'], [$active->appName, $active->customDomain]);
+        self::assertSame([null, null], [$suspended->appName, $suspended->customDomain], 'Older answers have neither.');
         self::assertFalse($active->isSuspended());
         self::assertTrue($suspended->isSuspended());
+        self::assertSame(
+            [null, null, null, null],
+            [$active->package, $active->hasPackage, $active->createdAt, $active->isHostVerified],
+            'The answer says nothing of these.',
+        );
+    }
+
+    #[Test]
+    public function itReadsWhetherAListedPrivateLabelsHostWasEverVerified(): void
+    {
+        $row = ['status' => 'Active', 'createdAt' => ApiFixtures::CREATED_AT];
+        $this->transport->queueData(['privateLabels' => [
+            $row + ['tenantId' => 't-1', 'primaryHost' => 'one.acme.test', 'hostVerifiedAt' => ApiFixtures::CREATED_AT],
+            $row + ['tenantId' => 't-2', 'primaryHost' => 'two.acme.test', 'hostVerifiedAt' => null],
+        ]]);
+
+        [$verified, $never] = $this->client->listPrivateLabels();
+
+        self::assertSame([true, false], [$verified->isHostVerified, $never->isHostVerified]);
+        self::assertSame(ApiFixtures::CREATED_AT, $never->createdAt);
+    }
+
+    /**
+     * @param array<string, mixed> $row What the list says of the package.
+     */
+    #[Test]
+    #[DataProvider('listedPackages')]
+    public function itReadsWhichPackageAPrivateLabelIsListedWith(array $row, ?string $code, ?bool $hasPackage): void
+    {
+        $this->transport->queueData(['privateLabels' => [
+            $row + ['tenantId' => 't-1', 'primaryHost' => 'one.acme.test', 'status' => 'Active'],
+        ]]);
+
+        [$label] = $this->client->listPrivateLabels();
+
+        self::assertSame([$code, $hasPackage], [$label->package?->code, $label->hasPackage]);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, string|null, bool|null}>
+     */
+    public static function listedPackages(): iterable
+    {
+        $package = ['packageId' => 'pkg-1', 'code' => 'STARTER', 'name' => 'Starter'];
+        yield 'the reseller\'s own' => [
+            ['assignedPackage' => $package, 'assignedByAnotherReseller' => false],
+            'STARTER',
+            true,
+        ];
+        yield 'another reseller\'s' => [
+            ['assignedPackage' => null, 'assignedByAnotherReseller' => true],
+            null,
+            true,
+        ];
+        yield 'none' => [['assignedPackage' => null, 'assignedByAnotherReseller' => false], null, false];
+        yield 'not said' => [[], null, null];
     }
 
     #[Test]
@@ -215,10 +293,8 @@ final class ResponseParsingTest extends ClientTestCase
     {
         $owner = ['role' => 'owner', 'id' => 'u-owner', 'isOwner' => true] + ApiFixtures::user();
         $this->transport->queueData(['members' => [$owner, ApiFixtures::user()]]);
-        $this->transport->queueData(['status' => 'added', 'userID' => 'u-1', 'created' => false]);
 
         [$first, $second] = $this->client->listUsers(self::T);
-        $added = $this->client->addUser(self::T, 'member@acme.test', 'Bo', 'Chan');
 
         self::assertTrue($first->isOwner());
         self::assertSame(PortalUser::ROLE_MEMBER, $second->role);
@@ -228,8 +304,40 @@ final class ResponseParsingTest extends ClientTestCase
         self::assertSame('u-1', $second->userId);
         self::assertSame('Active', $second->status);
         self::assertSame(ApiFixtures::CREATED_AT, $second->createdAt);
-        self::assertSame('u-1', $added->userId);
-        self::assertFalse($added->created);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, array{string, bool, string|null, bool|null}}>
+     */
+    public static function answersToAddingAPerson(): iterable
+    {
+        yield 'a new account' => [
+            ['userID' => 'u-2', 'created' => true, 'outcome' => 'created', 'emailed' => true, 'dryRun' => false],
+            ['u-2', true, 'created', true],
+        ];
+        yield 'somebody removed before' => [
+            ['userID' => 'u-1', 'created' => false, 'outcome' => 'restored', 'emailed' => false],
+            ['u-1', false, 'restored', false],
+        ];
+        yield 'an answer without the outcome' => [
+            ['userID' => 'u-1', 'created' => false],
+            ['u-1', false, null, null],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $answer
+     * @param array{string, bool, string|null, bool|null} $read
+     */
+    #[Test]
+    #[DataProvider('answersToAddingAPerson')]
+    public function itReadsWhatAddingAPersonDid(array $answer, array $read): void
+    {
+        $this->transport->queueData($answer);
+
+        $added = $this->client->addUser(self::T, 'member@acme.test', 'Bo', 'Chan');
+
+        self::assertSame($read, [$added->userId, $added->created, $added->outcome, $added->emailed]);
     }
 
     #[Test]
@@ -338,6 +446,7 @@ final class ResponseParsingTest extends ClientTestCase
         self::assertSame(2, $seats->usedOutsideAllocations());
         self::assertSame(18, $seats->remaining);
         self::assertSame(0, $seats->overAllocatedBy);
+        self::assertSame(5, $seats->overageBundleSize);
         self::assertNull($quota->item(ItemCode::DOCUMENTS));
         self::assertSame(640, $quota->privateLabels[0]->billed['documents']);
         self::assertSame(500, $quota->privateLabels[0]->allocatedInPeriod['documents']);
@@ -378,6 +487,7 @@ final class ResponseParsingTest extends ClientTestCase
         self::assertNotNull($notarisations);
         self::assertSame(100, $notarisations->remaining);
         self::assertSame(0, $notarisations->usedOutsideAllocations(), 'An older backend reports no outside use.');
+        self::assertNull($notarisations->overageBundleSize, 'Nor what it does past the allowance.');
     }
 
     #[Test]

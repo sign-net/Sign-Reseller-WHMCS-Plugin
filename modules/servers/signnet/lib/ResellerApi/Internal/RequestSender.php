@@ -17,7 +17,8 @@ use SignNet\ResellerApi\Support\Sleeper;
  *
  * A read (a GET, or a POST the caller marked read-only, as the console's searches are) is retried
  * up to twice after a transport failure or a 502, 503 or 504. Anything else is retried once, and
- * only when the transport proves the request never left. A 429 is never retried.
+ * only when the transport proves the request never left. A 429 is never retried, and a call that
+ * timed out, here or at a gateway (504), only when the client is configured to.
  *
  * @internal
  */
@@ -25,12 +26,14 @@ final class RequestSender
 {
     private const RETRY_DELAYS_MILLISECONDS = [500, 1500];
     private const MAX_JITTER_MILLISECONDS = 250;
-    private const RETRYABLE_STATUSES = [502, 503, 504];
+    private const RETRYABLE_STATUSES = [502, 503, self::GATEWAY_TIMEOUT];
+    private const GATEWAY_TIMEOUT = 504;
 
     public function __construct(
         private readonly Transport $transport,
         private readonly ErrorMapper $errors,
         private readonly Sleeper $sleeper,
+        private readonly bool $retriesTimeouts,
     ) {
     }
 
@@ -63,7 +66,7 @@ final class RequestSender
 
     private function mayRetryAfterFailure(Request $request, TransportException $exception, int $retries): bool
     {
-        if ($retries >= $this->maxRetries($request)) {
+        if ($retries >= $this->maxRetries($request) || ($exception->timedOut && !$this->retriesTimeouts)) {
             return false;
         }
 
@@ -74,7 +77,8 @@ final class RequestSender
     {
         return self::isRead($request)
             && $retries < $this->maxRetries($request)
-            && in_array($response->status, self::RETRYABLE_STATUSES, true);
+            && in_array($response->status, self::RETRYABLE_STATUSES, true)
+            && ($this->retriesTimeouts || $response->status !== self::GATEWAY_TIMEOUT);
     }
 
     private function maxRetries(Request $request): int

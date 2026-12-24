@@ -29,21 +29,21 @@ final class WelcomeEmailFields
         }
         $relatedId = $vars['relid'] ?? null;
         $link = is_numeric($relatedId) ? (new ServiceRepository())->forService((int) $relatedId) : null;
-        if ($link === null || !$link->isLinked()) {
+        if ($link === null || !$link->isLive()) {
             return [];
         }
         $records = array_map(
             static fn (array $record): string => $record['type'] . ' ' . $record['name'] . ' ' . $record['value'],
-            DomainState::records($link->domainSetup),
+            DomainState::recordsToCreate($link->domainSetup),
         );
 
-        return array_map(Html::escape(...), [
+        return array_map([Html::class, 'escape'], [
             'signnet_portal_url' => 'https://' . $link->hostname,
             'signnet_portal_name' => $link->portalName,
             'signnet_portal_host' => $link->hostname,
             'signnet_owner_email' => $link->ownerEmail,
             'signnet_dns_records' => implode("\n", $records),
-            'signnet_domain_ready' => ($link->domainSetup['attached'] ?? null) === true ? 'yes' : 'no',
+            'signnet_domain_ready' => DomainState::isReady($link->domainSetup) ? 'yes' : 'no',
         ]);
     }
 }

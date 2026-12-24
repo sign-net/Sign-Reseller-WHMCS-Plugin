@@ -6,27 +6,34 @@ namespace SignNet\Whmcs\Module;
 
 use SignNet\ResellerApi\Auth\Scope;
 use SignNet\ResellerApi\Exception\ApiException;
+use SignNet\ResellerApi\Exception\PrivateLabelGoneException;
 use SignNet\ResellerApi\Model\PrivateLabel;
 use SignNet\ResellerApi\ResellerClient;
+use SignNet\Whmcs\Admin\SignNetServers;
+use SignNet\Whmcs\Catalogue\WhmcsCatalogue;
 use SignNet\Whmcs\ClientFactory;
 use SignNet\Whmcs\Db\OrphanedLinkException;
-use SignNet\Whmcs\Db\Rows;
 use SignNet\Whmcs\Db\Schema;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
 use SignNet\Whmcs\Db\WhmcsServices;
+use SignNet\Whmcs\Patience;
+use SignNet\Whmcs\Provisioning\DomainState;
 use SignNet\Whmcs\Provisioning\InvalidOrderException;
 use SignNet\Whmcs\Provisioning\LifecycleService;
 use SignNet\Whmcs\Provisioning\PlanException;
+use SignNet\Whmcs\Provisioning\PortalDeletion;
 use SignNet\Whmcs\Provisioning\ProductSettings;
 use SignNet\Whmcs\Provisioning\ProvisionService;
-use SignNet\Whmcs\Provisioning\TerminationGuard;
+use SignNet\Whmcs\Provisioning\ServiceBusyException;
+use SignNet\Whmcs\Provisioning\ServiceLock;
+use SignNet\Whmcs\Provisioning\TerminationService;
 use SignNet\Whmcs\Support\ErrorText;
 use SignNet\Whmcs\Support\Html;
 use SignNet\Whmcs\Support\RequestOrigin;
 use SignNet\Whmcs\Support\Settings;
 use SignNet\Whmcs\Version;
-use WHMCS\Database\Capsule;
+use WHMCS\Service\Addon;
 
 /**
  * What the signnet_* functions WHMCS calls do. Every entry point answers WHMCS in its own terms
@@ -36,6 +43,25 @@ final class ServerModule
 {
     private const REQUIRED_SCOPES = [Scope::READ, Scope::PROVISION, Scope::PACKAGES];
     private const CHECK_FAILED = 'We could not check your portal\'s address right now. Please try again later.';
+    private const NOT_FOR_PRODUCT_ADDONS = 'Sign.net extras are sold as configurable options, not as product add-ons. '
+        . 'Set this add-on\'s module to none. Nothing was changed on the portal.';
+
+    /**
+     * The service page's buttons that wait here for any other command on the service. Those that apply its plan
+     * wait inside, and the rest save only what they read or changed.
+     */
+    private const RUN_ALONE = ['allowDeletion', 'linkPortal', 'unlinkPortal'];
+
+    /** The commands after which what was read of the portal before is out of date. */
+    private const CHANGE_THE_PORTAL = [
+        'CreateAccount',
+        'ChangePackage',
+        'SuspendAccount',
+        'UnsuspendAccount',
+        'TerminateAccount',
+        'applyPlan',
+        'approveOverAllowance',
+    ];
 
     /**
      * @return array<string, mixed>
@@ -85,14 +111,16 @@ final class ServerModule
                 ],
                 'Default' => ProductSettings::TERMINATE_ON_CANCELLATION_REQUEST,
                 'SimpleMode' => true,
-                'Description' => 'When the cron may delete a portal. Deleting cannot be undone and the hostname '
-                    . 'can never be used again; an administrator can always terminate from the service page.',
+                'Description' => 'When Terminate may delete a portal, whoever runs it. Deleting cannot be undone, '
+                    . 'and an address whose domain was connected can never be used again. "Allow deletion" on the '
+                    . 'service page lets one Terminate through that this setting refuses.',
             ],
         ];
     }
 
     /**
-     * The package choices for the first Module Setting.
+     * The package choices for the first Module Setting: the active packages, then the archived ones a product still
+     * sells. Without its own package in the list, that product might show another, and be given it when saved.
      *
      * @param array<string, mixed> $params
      *
@@ -104,12 +132,17 @@ final class ServerModule
     {
         try {
             Schema::ensure();
-            $options = [];
+            $active = [];
+            $archived = [];
             foreach (self::catalogueClient($params)->listPackages() as $package) {
+                $label = sprintf('%s (%s)', $package->name, $package->code);
                 if ($package->isActive) {
-                    $options[$package->packageId] = sprintf('%s (%s)', $package->name, $package->code);
+                    $active[$package->packageId] = $label;
+                } elseif (WhmcsCatalogue::signNetProductsSelling($package->packageId) !== []) {
+                    $archived[$package->packageId] = $label . ' (archived)';
                 }
             }
+            $options = $active + $archived;
         } catch (ApiException | \InvalidArgumentException $exception) {
             throw new \RuntimeException(ErrorText::describe($exception), 0, $exception);
         }
@@ -129,7 +162,7 @@ final class ServerModule
     {
         try {
             Schema::ensure();
-            $client = ClientFactory::fromParams($params);
+            $client = ClientFactory::fromParams($params, Patience::Page);
             $missing = array_values(array_diff(self::REQUIRED_SCOPES, $client->grantedScopes()));
             if ($missing !== []) {
                 return ['success' => false, 'error' => 'The API key lacks ' . implode(', ', $missing)
@@ -152,11 +185,17 @@ final class ServerModule
      */
     public static function createAccount(array $params): string
     {
-        return self::run(
-            $params,
-            'CreateAccount',
-            static fn (): string => self::provisioning($params)->create($params),
-        );
+        return self::run($params, 'CreateAccount', static function () use ($params): string {
+            try {
+                $provisioning = self::provisioning($params);
+            } catch (\InvalidArgumentException $exception) {
+                self::recordUnsentOrder($params, $exception->getMessage());
+
+                throw $exception;
+            }
+
+            return $provisioning->create($params);
+        });
     }
 
     /**
@@ -176,7 +215,11 @@ final class ServerModule
      */
     public static function suspendAccount(array $params): string
     {
-        return self::run($params, 'SuspendAccount', static fn (): string => self::lifecycle($params)->suspend($params));
+        return self::runAlone(
+            $params,
+            'SuspendAccount',
+            static fn (): string => self::lifecycle($params)->suspend($params),
+        );
     }
 
     /**
@@ -184,10 +227,11 @@ final class ServerModule
      */
     public static function unsuspendAccount(array $params): string
     {
-        return self::run(
+        return self::runAlone(
             $params,
             'UnsuspendAccount',
-            static fn (): string => self::lifecycle($params)->unsuspend($params, RequestOrigin::isAdministrator()),
+            static fn (): string => self::lifecycle($params)
+                ->unsuspend($params, RequestOrigin::ofThisRequest()->isServicePage()),
         );
     }
 
@@ -196,10 +240,13 @@ final class ServerModule
      */
     public static function terminateAccount(array $params): string
     {
-        return self::run(
+        return self::runAlone(
             $params,
             'TerminateAccount',
-            static fn (): string => self::lifecycle($params)->terminate($params, TerminationGuard::forThisRequest()),
+            static fn (): string => (new TerminationService(
+                static fn (): ResellerClient => ClientFactory::fromParams($params),
+                new ServiceRepository(),
+            ))->terminate($params),
         );
     }
 
@@ -214,6 +261,7 @@ final class ServerModule
             'Approve over-allowance & retry' => 'approveOverAllowance',
             'Retry domain attach' => 'retryDomainAttach',
             'Resend owner invite' => 'resendOwnerInvite',
+            'Allow deletion' => 'allowDeletion',
             'Link existing portal' => 'linkPortal',
             'Unlink (keeps the portal)' => 'unlinkPortal',
         ];
@@ -224,20 +272,23 @@ final class ServerModule
      */
     public static function customAction(array $params, string $action): string
     {
-        return self::run($params, $action, static function () use ($params, $action): string {
-            $actions = new CustomActions(ClientFactory::fromParams($params), new ServiceRepository());
+        $portal = static fn (): CustomActions => self::customActions($params, Patience::Command);
+        $links = new LinkActions(new ServiceRepository());
+        $work = static fn (): string => match ($action) {
+            'applyPlan' => self::provisioning($params)->applyPlan($params),
+            'approveOverAllowance' => self::approveOverAllowance($params),
+            'refresh' => $portal()->refresh($params),
+            'retryDomainAttach' => $portal()->retryDomainAttach($params),
+            'resendOwnerInvite' => $portal()->resendOwnerInvite($params),
+            'allowDeletion' => $links->allowDeletion($params),
+            'linkPortal' => $portal()->linkPortal($params),
+            'unlinkPortal' => $links->unlinkPortal($params),
+            default => throw new \InvalidArgumentException('Unknown Sign.net action ' . $action . '.'),
+        };
 
-            return match ($action) {
-                'applyPlan' => self::provisioning($params)->applyPlan($params),
-                'approveOverAllowance' => self::approveOverAllowance($params),
-                'refresh' => $actions->refresh($params),
-                'retryDomainAttach' => $actions->retryDomainAttach($params),
-                'resendOwnerInvite' => $actions->resendOwnerInvite($params),
-                'linkPortal' => $actions->linkPortal($params),
-                'unlinkPortal' => $actions->unlinkPortal($params),
-                default => throw new \InvalidArgumentException('Unknown Sign.net action ' . $action . '.'),
-            };
-        });
+        return in_array($action, self::RUN_ALONE, true)
+            ? self::runAlone($params, $action, $work)
+            : self::run($params, $action, $work);
     }
 
     /**
@@ -247,30 +298,44 @@ final class ServerModule
      */
     public static function adminTabFields(array $params): array
     {
+        if (self::isProductAddon($params)) {
+            return ['Sign.net portal' => Html::escape(self::NOT_FOR_PRODUCT_ADDONS)];
+        }
         try {
             Schema::ensure();
-            $serviceId = (int) $params['serviceid'];
-            $link = (new ServiceRepository())->forService($serviceId);
-            [$label, $error] = self::portal($params, $link);
+            [$link, $label, $error] = self::portal($params, Patience::OnePortal);
 
-            return AdminTab::fields($link, $label, $error, WhmcsServices::status($serviceId));
+            return AdminTab::fields(
+                $link,
+                $label,
+                $error,
+                WhmcsServices::status((int) $params['serviceid']),
+                (string) ($params['clientsdetails']['email'] ?? ''),
+            );
         } catch (\Throwable $exception) {
-            return ['Sign.net portal' => 'Unavailable: ' . Html::escape(ErrorText::describe($exception))];
+            $error = ErrorText::describe($exception);
+            PageFailureLog::note('service page', $params, $error);
+
+            return ['Sign.net portal' => 'Unavailable: ' . Html::escape($error)];
         }
     }
 
     /**
+     * The customer reads only that their portal cannot be shown; the activity log says why.
+     *
      * @param array<string, mixed> $params
      *
-     * @return array<string, mixed>
+     * @return array<string, mixed> Empty when there is nothing to show.
      */
     public static function clientArea(array $params): array
     {
+        if (self::isProductAddon($params)) {
+            return [];
+        }
         $serviceId = (int) $params['serviceid'];
         try {
             Schema::ensure();
-            $link = (new ServiceRepository())->forService($serviceId);
-            [$label, $error] = self::portal($params, $link);
+            [$link, $label, $error] = self::portal($params, Patience::Page);
             $variables = ClientAreaView::variables(
                 $serviceId,
                 $link,
@@ -278,8 +343,12 @@ final class ServerModule
                 $error !== null,
                 WhmcsServices::status($serviceId),
             );
-        } catch (\Throwable) {
+        } catch (\Throwable $exception) {
+            $error = ErrorText::describe($exception);
             $variables = ClientAreaView::variables($serviceId, null, null, true, null);
+        }
+        if ($error !== null) {
+            PageFailureLog::note('client area', $params, $error);
         }
 
         return [
@@ -305,10 +374,11 @@ final class ServerModule
      */
     public static function checkDomain(array $params): string
     {
-        $result = self::run($params, 'checkDomain', static fn (): string => (new CustomActions(
-            ClientFactory::fromParams($params),
-            new ServiceRepository(),
-        ))->checkDomain($params));
+        $result = self::run(
+            $params,
+            'checkDomain',
+            static fn (): string => self::customActions($params, Patience::OnePortal)->checkDomain($params),
+        );
         if (in_array($result, [ProvisionService::SUCCESS, CustomActions::CHECK_LATER], true)) {
             return $result;
         }
@@ -321,9 +391,9 @@ final class ServerModule
     }
 
     /**
-     * Lets the held service go past the allowance once, then runs it again: Create for a service
-     * still waiting to be set up (so WHMCS activates it and sends its welcome email), otherwise
-     * the plan.
+     * Lets the held service go past the allowance once, then runs it again: the plan for a service
+     * with a portal, and Create for one still waiting to be set up (so WHMCS activates it and sends
+     * its welcome email) or waiting for a new portal.
      *
      * @param array<string, mixed> $params
      */
@@ -331,8 +401,8 @@ final class ServerModule
     {
         $serviceId = (int) $params['serviceid'];
         $provisioning = self::provisioning($params);
-        $provisioning->approveOverAllowance($serviceId);
-        if (WhmcsServices::status($serviceId) !== 'Pending') {
+        $hasPortal = $provisioning->approveOverAllowance($serviceId)->isLive();
+        if ($hasPortal && WhmcsServices::status($serviceId) !== 'Pending') {
             return $provisioning->applyPlan($params);
         }
         $result = localAPI('ModuleCreate', ['serviceid' => $serviceId]);
@@ -343,66 +413,178 @@ final class ServerModule
     }
 
     /**
+     * Runs a command that changes the service or its portal, once any other on that service is done.
+     *
+     * @param array<string, mixed> $params
+     * @param \Closure(): string $work
+     */
+    private static function runAlone(array $params, string $action, \Closure $work): string
+    {
+        return self::run(
+            $params,
+            $action,
+            static fn (): string => ServiceLock::run((int) $params['serviceid'], $work),
+        );
+    }
+
+    /**
      * @param array<string, mixed> $params
      * @param \Closure(): string $work
      */
     private static function run(array $params, string $action, \Closure $work): string
     {
+        if (self::isProductAddon($params)) {
+            return self::NOT_FOR_PRODUCT_ADDONS;
+        }
         try {
             Schema::ensure();
-            $result = $work();
-        } catch (
-            PlanException | InvalidOrderException | PortalGoneException | PortalUnavailableException
-            | OrphanedLinkException $exception
-        ) {
+            $result = in_array($action, self::CHANGE_THE_PORTAL, true) ? self::changing($params, $work) : $work();
+        } catch (PlanException | InvalidOrderException | OrphanedLinkException | ServiceBusyException $exception) {
             $result = $exception->getMessage();
+        } catch (PrivateLabelGoneException $exception) {
+            $result = self::portalGone($params, $exception);
         } catch (ApiException $exception) {
             // The transport already put the failed call in the module log.
             $result = ErrorText::describe($exception);
         } catch (\Throwable $exception) {
             $result = ErrorText::describe($exception);
-            logModuleCall(
-                Version::MODULE,
-                $action,
-                'service #' . (int) ($params['serviceid'] ?? 0),
-                $exception::class . ': ' . $exception->getMessage(),
-            );
-        }
-        if ($result === ProvisionService::SUCCESS) {
-            self::forgetPortal((int) ($params['serviceid'] ?? 0));
+            self::logFailure($action, (int) ($params['serviceid'] ?? 0), $exception);
         }
 
         return $result;
     }
 
+    private static function logFailure(string $action, int $serviceId, \Throwable $exception): void
+    {
+        logModuleCall(
+            Version::MODULE,
+            $action,
+            'service #' . $serviceId,
+            $exception::class . ': ' . ErrorText::describe($exception),
+        );
+    }
+
     /**
-     * The service's portal as Sign.net reports it; nothing to read for a service without one, or
-     * whose portal was deleted.
+     * Whether WHMCS runs the module for a product add-on. It then passes the id of the service the add-on belongs
+     * to, whose portal the add-on must not change, suspend or delete.
      *
      * @param array<string, mixed> $params
-     *
-     * @return array{PrivateLabel|null, string|null} The portal, or why it could not be read.
      */
-    private static function portal(array $params, ?ServiceLink $link): array
+    private static function isProductAddon(array $params): bool
     {
-        if ($link === null || !$link->isLinked() || $link->state === ServiceLink::STATE_TERMINATED) {
-            return [null, null];
-        }
+        return (int) ($params['addonId'] ?? 0) > 0 || ($params['model'] ?? null) instanceof Addon;
+    }
+
+    /**
+     * Runs a command that changes the portal. Even one that fails may have made part of its change, so what was
+     * read of the portal before is out of date either way, and the next page reads it again.
+     *
+     * @param array<string, mixed> $params
+     * @param \Closure(): string $work
+     */
+    private static function changing(array $params, \Closure $work): string
+    {
         try {
-            return [PortalCache::get(ClientFactory::fromParams($params), $link), null];
-        } catch (PortalGoneException | PortalUnavailableException $exception) {
-            return [null, $exception->getMessage()];
-        } catch (ApiException | \InvalidArgumentException $exception) {
-            return [null, ErrorText::describe($exception)];
+            return $work();
+        } finally {
+            $tenantId = (new ServiceRepository())->find((int) $params['serviceid'])?->tenantId;
+            if ($tenantId !== null) {
+                PortalCache::ofServer($params)->forget($tenantId);
+            }
         }
     }
 
-    private static function forgetPortal(int $serviceId): void
+    /**
+     * Keeps why an order never reached Sign.net when its server's record cannot be used, so the dashboard lists it.
+     *
+     * @param array<string, mixed> $params
+     *
+     * @throws OrphanedLinkException
+     */
+    private static function recordUnsentOrder(array $params, string $reason): void
     {
-        $link = (new ServiceRepository())->find($serviceId);
-        if ($link !== null && $link->tenantId !== null) {
-            PortalCache::forget($link->tenantId);
+        $links = new ServiceRepository();
+        $serviceId = (int) $params['serviceid'];
+        $link = $links->forService($serviceId) ?? new ServiceLink($serviceId, (int) ($params['serverid'] ?? 0));
+        if (!$link->isLive()) {
+            $links->save($link->forNewPortal()->with(['approvedAt' => null, 'lastError' => $reason]));
         }
+    }
+
+    /**
+     * Records that the portal a command was about is deleted, and says what can be done. Linking may find it of a
+     * portal the service does not manage yet, which leaves the service as it was.
+     *
+     * @param array<string, mixed> $params
+     */
+    private static function portalGone(array $params, PrivateLabelGoneException $exception): string
+    {
+        $links = new ServiceRepository();
+        $link = $links->find((int) ($params['serviceid'] ?? 0));
+        if ($link === null || !$link->isLive()) {
+            return ErrorText::describe($exception);
+        }
+        (new PortalDeletion($links))->record($link, (int) ($params['userid'] ?? 0));
+
+        return PortalDeletion::MESSAGE;
+    }
+
+    /**
+     * The service's link, and its portal as Sign.net reports it: nothing to read for a service without one, or
+     * whose portal was deleted. The link keeps what it learns of the portal's domain.
+     *
+     * @param array<string, mixed> $params
+     *
+     * @return array{ServiceLink|null, PrivateLabel|null, string|null} The link, the portal, and why the portal
+     *     could not be read.
+     *
+     * @throws OrphanedLinkException
+     */
+    private static function portal(array $params, Patience $patience): array
+    {
+        $links = new ServiceRepository();
+        $link = $links->forService((int) $params['serviceid']);
+        if ($link === null || !$link->isLive()) {
+            return [$link, null, null];
+        }
+        try {
+            $client = ClientFactory::fromParams($params, $patience);
+            $label = PortalCache::ofServer($params)->get($client, (string) $link->tenantId);
+            self::storeDomain($links, $link, $label);
+
+            return [$link, $label, null];
+        } catch (PrivateLabelGoneException) {
+            return [(new PortalDeletion($links))->record($link, (int) ($params['userid'] ?? 0)), null, null];
+        } catch (PortalUnavailableException $exception) {
+            return [$link, null, $exception->getMessage()];
+        } catch (ApiException | \InvalidArgumentException $exception) {
+            return [$link, null, ErrorText::describe($exception)];
+        }
+    }
+
+    /**
+     * The page is shown whether or not this can be saved: the next one tries again.
+     */
+    private static function storeDomain(ServiceRepository $links, ServiceLink $link, PrivateLabel $label): void
+    {
+        $domain = DomainState::furthest($link->domainSetup, $label->domainSetup);
+        try {
+            $links->saveChanges($link, $link->with(['domainSetup' => $domain]));
+        } catch (\Throwable $exception) {
+            self::logFailure('SaveDomainSetup', $link->serviceId, $exception);
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     */
+    private static function customActions(array $params, Patience $patience): CustomActions
+    {
+        return new CustomActions(
+            ClientFactory::fromParams($params, $patience),
+            new ServiceRepository(),
+            PortalCache::ofServer($params),
+        );
     }
 
     /**
@@ -410,7 +592,12 @@ final class ServerModule
      */
     private static function provisioning(array $params): ProvisionService
     {
-        return new ProvisionService(ClientFactory::fromParams($params), new ServiceRepository(), Settings::load());
+        return new ProvisionService(
+            ClientFactory::fromParams($params),
+            new ServiceRepository(),
+            Settings::load(),
+            ClientFactory::sleeper(),
+        );
     }
 
     /**
@@ -423,25 +610,23 @@ final class ServerModule
 
     /**
      * The product page's loader runs with the product's server when it has one, and otherwise with
-     * the addon's default Sign.net server.
+     * the one the addon's pages use.
      *
      * @param array<string, mixed> $params
      */
     private static function catalogueClient(array $params): ResellerClient
     {
         if (trim((string) ($params['serverhostname'] ?? '')) !== '') {
-            return ClientFactory::fromParams($params);
+            return ClientFactory::fromParams($params, Patience::Page);
         }
-        $serverId = Settings::load()->defaultServerId() ?? (int) (Rows::first(
-            Capsule::table('tblservers')->where('type', Version::MODULE)->where('disabled', 0)->orderBy('id'),
-        )['id'] ?? 0);
-        if ($serverId === 0) {
+        $serverId = SignNetServers::forPages(Settings::load());
+        if ($serverId === null) {
             throw new \InvalidArgumentException(
                 'Add a Sign.net server first (System Settings > Servers), with the API host as Hostname and the '
                 . 'snk_ key as Password.',
             );
         }
 
-        return ClientFactory::fromServerId($serverId);
+        return ClientFactory::fromServerId($serverId, Patience::Page);
     }
 }

@@ -8,6 +8,7 @@ use SignNet\Whmcs\Admin\AdminHtml;
 use SignNet\Whmcs\Admin\AdminRequest;
 use SignNet\Whmcs\Admin\Page;
 use SignNet\Whmcs\Admin\SignNetServer;
+use SignNet\Whmcs\Admin\SignNetServers;
 use SignNet\Whmcs\Support\ErrorText;
 use SignNet\Whmcs\Support\Settings;
 
@@ -33,7 +34,7 @@ final class DashboardPage implements Page
     private function allowance(): string
     {
         try {
-            $quota = $this->server->client()->getQuota();
+            $quota = $this->server->pageClient()->getQuota();
         } catch (\Exception $error) {
             return AdminHtml::alert('danger', ErrorText::describe($error));
         }
@@ -49,7 +50,7 @@ final class DashboardPage implements Page
             return AdminHtml::alert('danger', ErrorText::describe($error));
         }
         try {
-            $scopes = $this->server->client()->grantedScopes();
+            $scopes = $this->server->pageClient()->grantedScopes();
         } catch (\Exception $error) {
             return ApiKeyView::render($environment, null) . AdminHtml::alert('danger', ErrorText::describe($error));
         }
@@ -57,20 +58,28 @@ final class DashboardPage implements Page
         return ApiKeyView::render($environment, $scopes);
     }
 
+    /**
+     * The services of every Sign.net server are listed, so each server's portals are read, not only
+     * those of the server the pages use.
+     */
     private function attention(): string
     {
-        $failure = '';
-        try {
-            $labels = $this->server->client()->listPrivateLabels();
-        } catch (\Exception $error) {
-            $labels = null;
-            $failure = AdminHtml::alert(
-                'danger',
-                'Portals were not compared with Sign.net: ' . ErrorText::describe($error),
-            );
+        $failures = '';
+        $labels = [];
+        foreach (SignNetServers::active() as $serverId => $name) {
+            $server = $serverId === $this->server->serverId ? $this->server : new SignNetServer($serverId);
+            try {
+                $labels[$serverId] = $server->pageClient()->listPrivateLabels();
+            } catch (\Exception $error) {
+                $failures .= AdminHtml::alert('danger', sprintf(
+                    'Portals on the server %s were not compared with Sign.net: %s',
+                    $name,
+                    ErrorText::describe($error),
+                ));
+            }
         }
         $items = (new AttentionList())->build($labels, $this->settings->invalidSettings());
 
-        return $failure . AttentionView::render($items);
+        return $failures . AttentionView::render($items, $failures === '');
     }
 }

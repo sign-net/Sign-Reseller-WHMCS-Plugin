@@ -80,6 +80,7 @@ final class ReusedServiceIdTest extends ModuleTestCase
             'approveOverAllowance' => signnet_approveOverAllowance($params),
             'retryDomainAttach' => signnet_retryDomainAttach($params),
             'resendOwnerInvite' => signnet_resendOwnerInvite($params),
+            'allowDeletion' => signnet_allowDeletion($params),
             'linkPortal' => signnet_linkPortal($params),
         ];
         $checkAgain = signnet_checkDomain($params);
@@ -156,6 +157,31 @@ final class ReusedServiceIdTest extends ModuleTestCase
         self::assertSame('success', $onceUnlinked);
         $link = $this->links->find(102);
         self::assertSame([self::OLD_TENANT_ID, 700], [$link?->tenantId, $link?->orderId]);
+    }
+
+    #[Test]
+    public function aServiceWithoutAnOrderIsToldFromTheDeletedOneByItsRegistrationDate(): void
+    {
+        $link = $this->links->find(self::SERVICE_ID)?->with(['orderId' => 0, 'registeredOn' => '2025-03-01']);
+        self::assertNotNull($link);
+        $this->links->save($link);
+        $service = Capsule::table('tblhosting')->where('id', self::SERVICE_ID);
+        $service->update(['orderid' => 0, 'regdate' => '2026-06-30']);
+        $this->queueToken();
+        $this->transport->queueData(R::label(['tenantId' => self::OLD_TENANT_ID, 'primaryHost' => self::OLD_HOST]));
+
+        $refused = signnet_TerminateAccount($this->newerServicesParams());
+        self::assertSame([], $this->calls(), 'Sign.net is never called for another service\'s portal.');
+        $service->update(['username' => self::OLD_TENANT_ID]);
+        $asTold = signnet_refresh($this->newerServicesParams());
+
+        self::assertSame(
+            self::REFUSAL . ' If #101 is still the same service and only its registration date was changed, put the '
+                . 'tenant id in its Username and save it instead.',
+            $refused,
+        );
+        self::assertSame('success', $asTold);
+        self::assertSame('2026-06-30', $this->links->find(self::SERVICE_ID)?->registeredOn);
     }
 
     #[Test]

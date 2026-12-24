@@ -36,7 +36,7 @@ final class Usage
         return new self(
             $payload->string('period'),
             $payload->intMap('total'),
-            $payload->decodeList('privateLabels', UsagePrivateLabel::fromArray(...)),
+            $payload->decodeList('privateLabels', [UsagePrivateLabel::class, 'fromArray']),
         );
     }
 }

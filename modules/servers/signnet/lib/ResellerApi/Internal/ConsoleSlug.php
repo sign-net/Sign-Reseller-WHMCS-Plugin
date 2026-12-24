@@ -11,7 +11,7 @@ use SignNet\ResellerApi\Exception\ApiException;
 /**
  * The reseller's console slug: the host its /console/{slug}/reseller endpoints are addressed by.
  * A key can learn it only from GET /console/dashboard, so it is learnt once and kept with the
- * access token; a new token learns it again.
+ * access token, as is Sign.net's own domain, which the same answer names; a new token learns both again.
  *
  * @internal
  */
@@ -60,26 +60,35 @@ final class ConsoleSlug
      */
     private function learn(): string
     {
-        $slug = BeforeSending::run(
+        [$slug, $baseHost] = BeforeSending::run(
             'learn the reseller console address',
-            fn (): string => $this->sender->send('GET', self::DASHBOARD_PATH, null, $this->timeoutSeconds)
-                ->data(self::slugOf(...)),
+            fn (): array => $this->sender->send('GET', self::DASHBOARD_PATH, null, $this->timeoutSeconds)
+                ->data(static fn (array $data): array => self::slugAndBaseHost($data)),
         );
-        $this->tokens->rememberSlug($slug);
+        $this->tokens->rememberConsole($slug, $baseHost);
 
         return $slug;
     }
 
     /**
      * @param array<mixed> $data
+     *
+     * @return array{string, string|null} The base host is null when the answer names none that is a host:
+     *     no call needs it.
      */
-    private static function slugOf(array $data): string
+    private static function slugAndBaseHost(array $data): array
     {
         $slug = Payload::of($data)->stringOrNull('slug');
-        if ($slug === null || preg_match(self::HOST_PATTERN, $slug) !== 1) {
+        if ($slug === null || !self::isHost($slug)) {
             throw InvalidPayloadException::forField('slug', "the reseller's host");
         }
+        $baseHost = $data['baseHost'] ?? null;
 
-        return $slug;
+        return [$slug, is_string($baseHost) && self::isHost($baseHost) ? $baseHost : null];
+    }
+
+    private static function isHost(string $value): bool
+    {
+        return preg_match(self::HOST_PATTERN, $value) === 1;
     }
 }

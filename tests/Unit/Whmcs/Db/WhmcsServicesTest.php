@@ -67,6 +67,26 @@ final class WhmcsServicesTest extends DatabaseTestCase
     }
 
     /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function usernamesOfAServiceThatGivesUpItsPortal(): iterable
+    {
+        yield 'the portal\'s tenant id' => [self::TENANT_ID, ''];
+        yield 'something an administrator typed' => ['acme', 'acme'];
+    }
+
+    #[Test]
+    #[DataProvider('usernamesOfAServiceThatGivesUpItsPortal')]
+    public function itTakesOnlyThePortalsTenantIdOffTheService(string $username, string $left): void
+    {
+        Capsule::table('tblhosting')->where('id', self::SERVICE_ID)->update(['username' => $username]);
+
+        WhmcsServices::forgetPortal(new ServiceLink(self::SERVICE_ID, 1, self::TENANT_ID, 'typed.acme.test'));
+
+        self::assertSame(['username' => $left, 'domain' => 'typed.acme.test'], self::service());
+    }
+
+    /**
      * @return array{username: string, domain: string}
      */
     private static function service(): array

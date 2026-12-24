@@ -4,16 +4,23 @@ declare(strict_types=1);
 
 namespace SignNet\Tests\Unit\Whmcs\Module;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use SignNet\Tests\Support\ModuleTestCase;
 use SignNet\Tests\Support\SignNetResponses as R;
+use SignNet\Tests\Support\WhmcsCatalogueSchema;
 use SignNet\Tests\Support\WhmcsFake;
+use SignNet\Tests\Support\WhmcsSchema;
 use SignNet\Tests\Unit\ResellerApi\ApiFixtures;
 use SignNet\Whmcs\Admin\Dashboard\AttentionItem;
 use SignNet\Whmcs\Admin\Dashboard\AttentionList;
 use SignNet\Whmcs\Db\Cache;
+use SignNet\Whmcs\Db\Schema;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
+use SignNet\Whmcs\Provisioning\HostnameClaims;
+use SignNet\Whmcs\Provisioning\PortalDeletion;
+use SignNet\Whmcs\Support\Settings;
 use WHMCS\Database\Capsule;
 
 /**
@@ -52,6 +59,7 @@ final class ServerModuleTest extends ModuleTestCase
         );
         self::assertSame('signnet_PackageLoader', signnet_ConfigOptions()['Sign.net package']['Loader']);
         self::assertContains('approveOverAllowance', signnet_AdminCustomButtonArray());
+        self::assertSame('allowDeletion', signnet_AdminCustomButtonArray()['Allow deletion']);
         self::assertSame(['Check DNS again' => 'checkDomain'], signnet_ClientAreaAllowedFunctions());
     }
 
@@ -192,6 +200,26 @@ final class ServerModuleTest extends ModuleTestCase
     }
 
     #[Test]
+    public function theModuleLogDoesNotQuoteWhatTheDatabaseRefusedToSave(): void
+    {
+        $this->insertService();
+        Schema::ensure();
+        Capsule::connection()->statement(sprintf(
+            "CREATE TRIGGER full BEFORE INSERT ON %s BEGIN SELECT RAISE(ABORT, 'Disk full'); END",
+            Schema::SERVICES,
+        ));
+        $this->queueToken();
+        $this->transport->queueData(R::quota());
+        $this->transport->queueData(R::package());
+
+        $result = signnet_CreateAccount($this->params());
+
+        self::assertStringContainsString('Disk full', $result);
+        self::assertStringContainsString('Disk full', WhmcsFake::moduleLogText());
+        self::assertStringNotContainsString('ada@acme.test', $result . WhmcsFake::moduleLogText());
+    }
+
+    #[Test]
     public function theAdminTabShowsTheUnprovisionedState(): void
     {
         $this->insertService();
@@ -235,7 +263,7 @@ final class ServerModuleTest extends ModuleTestCase
         self::assertStringContainsString('Suspended', $fields['Portal status']);
         self::assertStringContainsString('by you', $fields['Portal status']);
         self::assertStringContainsString('Reason: Unpaid invoice', $fields['Portal status']);
-        self::assertSame('Ann Lee &lt;owner@acme.test&gt;', $fields['Owner']);
+        self::assertStringStartsWith('Ann Lee &lt;owner@acme.test&gt;', $fields['Owner']);
         self::assertStringContainsString('Starter (STARTER)', $fields['Package']);
         self::assertStringContainsString('SEATS5 × 2', $fields['Package']);
         self::assertStringContainsString(
@@ -251,19 +279,131 @@ final class ServerModuleTest extends ModuleTestCase
     }
 
     #[Test]
-    public function theAdminTabSaysWhenWhmcsHasEndedAServiceWhosePortalIsLive(): void
+    public function theAdminTabSaysWhatAPortalWithoutAPackageCannotDo(): void
     {
-        $this->insertService(self::SERVICE_ID, 'Fraud');
+        $this->insertService(self::SERVICE_ID, 'Active');
+        $this->linkPortal();
+        $this->queueToken();
+        $this->transport->queueData(R::label(['assignment' => null]));
+
+        $fields = signnet_AdminServicesTabFields($this->params());
+
+        self::assertSame(
+            '<span class="label label-danger">None</span> The portal holds no package. Its people cannot make '
+                . 'templates until it has one, and what else they use comes straight from your allowance.',
+            $fields['Package'],
+        );
+    }
+
+    #[Test]
+    #[DataProvider('statusesThatDoNotFitALivePortal')]
+    public function theAdminTabSaysWhenAServicesStatusDoesNotFitItsLivePortal(string $status, string $text): void
+    {
+        $this->insertService(self::SERVICE_ID, $status);
         $this->linkPortal();
         $this->queueToken();
         $this->transport->queueData(R::label(self::ACTIVE));
 
         $fields = signnet_AdminServicesTabFields($this->params());
 
-        self::assertStringContainsString(
-            'WHMCS shows this service Fraud, but the portal still exists.',
-            $fields['Needs attention'],
-        );
+        self::assertStringContainsString($text, $fields['Needs attention']);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function statusesThatDoNotFitALivePortal(): iterable
+    {
+        yield 'not activated' => [
+            'Pending',
+            'WHMCS shows this service Pending, but the portal is live. Run Create: the portal then gets the package '
+                . 'the service sells, and WHMCS activates the service and sends the client its welcome email.',
+        ];
+        yield 'ended' => ['Fraud', 'WHMCS shows this service Fraud, but the portal still exists.'];
+        yield 'paid in full' => [
+            'Completed',
+            'WHMCS shows this service Completed, so it will not invoice the client for it again, but the portal '
+                . 'still exists and you are still billed for its package.',
+        ];
+    }
+
+    #[Test]
+    public function theAdminTabLeavesAPendingServiceWhosePlanIsHeldToItsApproval(): void
+    {
+        $this->insertService();
+        $this->linkPortal();
+        $link = $this->links->find(self::SERVICE_ID);
+        self::assertNotNull($link);
+        $this->links->save($link->with(['packageState' => ServiceLink::PACKAGE_HELD, 'lastError' => 'Held: …']));
+        $this->queueToken();
+        $this->transport->queueData(R::label(self::ACTIVE));
+
+        $fields = signnet_AdminServicesTabFields($this->params());
+
+        self::assertSame('Held: …', strip_tags($fields['Needs attention']));
+    }
+
+    #[Test]
+    #[DataProvider('commandsThatLookForThePortal')]
+    public function theAdminTabSaysHowToFindThePortalOfAnUnansweredCall(string $whmcsStatus, string $attention): void
+    {
+        $this->insertService(self::SERVICE_ID, $whmcsStatus);
+        $this->links->save(new ServiceLink(
+            self::SERVICE_ID,
+            $this->serverId,
+            hostname: 'sign.acme.test',
+            attemptState: ServiceLink::ATTEMPT_UNKNOWN,
+            attemptAt: time(),
+            lastError: 'Running Create again is safe.',
+        ));
+
+        $fields = signnet_AdminServicesTabFields($this->params());
+
+        self::assertSame($attention, strip_tags(str_replace('<br>', ' ', $fields['Needs attention'])));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function commandsThatLookForThePortal(): iterable
+    {
+        yield 'an order going ahead' => ['Pending', 'A provisioning call was never answered, so a portal may exist. '
+            . 'Run Create to find and link it. Running Create again is safe.'];
+        yield 'an ended one' => ['Cancelled', 'A provisioning call was never answered, so a portal may exist. Run '
+            . 'Terminate to look for it: Create would make one if there is none.'];
+    }
+
+    /**
+     * @param array<string, mixed> $order
+     */
+    #[Test]
+    #[DataProvider('ordersWithoutAPortal')]
+    public function anOrderNeedsAttentionUntilWhmcsEndsItsService(array $order): void
+    {
+        $this->insertService(self::SERVICE_ID, 'Pending');
+        $this->links->save((new ServiceLink(
+            self::SERVICE_ID,
+            $this->serverId,
+            hostname: 'sign.acme.test',
+            lastError: 'Why there is no portal.',
+        ))->with($order));
+
+        $pending = signnet_AdminServicesTabFields($this->params());
+        Capsule::table('tblhosting')->update(['domainstatus' => 'Cancelled']);
+        $cancelled = signnet_AdminServicesTabFields($this->params());
+
+        self::assertStringContainsString('Why there is no portal.', $pending['Needs attention'] ?? '');
+        self::assertArrayNotHasKey('Needs attention', $cancelled);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function ordersWithoutAPortal(): iterable
+    {
+        yield 'held over the allowance' => [['packageState' => ServiceLink::PACKAGE_HELD]];
+        yield 'refused by Sign.net' => [['attemptState' => ServiceLink::ATTEMPT_FAILED]];
+        yield 'refused before Sign.net was asked' => [[]];
     }
 
     #[Test]
@@ -278,7 +418,8 @@ final class ServerModuleTest extends ModuleTestCase
         self::assertStringContainsString('Deleted', $fields['Portal status']);
         self::assertSame('deleted', $view['state']);
         self::assertSame([], $this->calls());
-        self::assertSame('This service\'s portal was deleted.', signnet_refresh($this->params()));
+        self::assertSame(PortalDeletion::MESSAGE, signnet_refresh($this->params()));
+        self::assertArrayNotHasKey('Needs attention', $fields);
     }
 
     #[Test]
@@ -287,13 +428,17 @@ final class ServerModuleTest extends ModuleTestCase
         $this->insertService(self::SERVICE_ID, 'Active');
         $this->linkPortal();
         $this->queueToken();
-        $this->transport->queueError(403, 'forbidden');
-        $this->transport->queueData(R::dashboard());
-        $this->transport->queueData(R::labels());
+        $this->transport->queueError(404, 'account_gone');
 
         $fields = signnet_AdminServicesTabFields($this->params());
 
-        self::assertStringContainsString('no longer exists in Sign.net', $fields['Portal status']);
+        self::assertStringContainsString('The portal was deleted.', $fields['Portal status']);
+        self::assertStringContainsString(
+            'WHMCS shows this service Active, but its portal was deleted. Run Create to give the service a new one, or '
+                . 'Terminate to end it.',
+            $fields['Needs attention'],
+        );
+        self::assertSame(ServiceLink::STATE_TERMINATED, $this->links->find(self::SERVICE_ID)?->state);
     }
 
     #[Test]
@@ -329,12 +474,12 @@ final class ServerModuleTest extends ModuleTestCase
     {
         $this->insertService(self::SERVICE_ID, 'Active');
         $this->linkPortal();
-        Cache::put('portal:' . R::TENANT_ID, R::label(), 60);
+        Cache::put($this->portalCacheKey(), R::label(), 60);
         $this->queueToken();
         $this->transport->queueData(R::label());
 
         self::assertSame('success', signnet_SuspendAccount($this->params()));
-        self::assertNull(Cache::get('portal:' . R::TENANT_ID));
+        self::assertNull(Cache::get($this->portalCacheKey()));
     }
 
     #[Test]
@@ -385,7 +530,7 @@ final class ServerModuleTest extends ModuleTestCase
         self::assertNotNull($link?->suspendedOutsideAt, 'The console lifted WHMCS\'s and suspended again.');
         $problems = array_map(
             static fn (AttentionItem $item): string => $item->problem,
-            (new AttentionList())->build(null, []),
+            (new AttentionList())->build([], []),
         );
         self::assertSame(['Suspended outside WHMCS'], $problems);
     }
@@ -516,11 +661,11 @@ final class ServerModuleTest extends ModuleTestCase
     }
 
     #[Test]
-    public function theClientAreaReadsAgainAPortalCachedByVersionOne(): void
+    public function theClientAreaReadsAgainAPortalCachedInAnEarlierFormat(): void
     {
         $this->insertService(self::SERVICE_ID, 'Active');
         $this->linkPortal();
-        Cache::put('portal:' . R::TENANT_ID, ['tenant_id' => R::TENANT_ID, 'status' => 'active'], 60);
+        Cache::put($this->portalCacheKey(), ['tenant_id' => R::TENANT_ID, 'status' => 'active'], 60);
         $this->queueToken();
         $this->transport->queueData(R::label(self::ACTIVE));
 
@@ -665,6 +810,7 @@ final class ServerModuleTest extends ModuleTestCase
     public function linkExistingPortalRefusesOneAnotherServiceHolds(): void
     {
         $this->insertService();
+        $this->insertService(202, 'Active');
         $this->links->save(new ServiceLink(202, $this->serverId, R::TENANT_ID, 'sign.acme.test'));
         $this->queueToken();
         $this->transport->queueData(R::labels([R::TENANT_ID => 'sign.acme.test']));
@@ -673,6 +819,108 @@ final class ServerModuleTest extends ModuleTestCase
             'That portal is linked to service #202.',
             signnet_linkPortal($this->params(['username' => R::TENANT_ID])),
         );
+    }
+
+    #[Test]
+    public function linkExistingPortalTakesOneOverFromADeletedService(): void
+    {
+        $this->insertService(self::SERVICE_ID, 'Active');
+        $this->links->save(new ServiceLink(
+            202,
+            $this->serverId,
+            R::TENANT_ID,
+            'sign.acme.test',
+            state: ServiceLink::STATE_ACTIVE,
+            lastError: 'WHMCS service #202 was deleted, …',
+        ));
+        $this->queueToken();
+        $this->transport->queueData(R::labels([R::TENANT_ID => 'sign.acme.test']));
+        $this->transport->queueData(R::label(['primaryHost' => 'sign.acme.test']));
+
+        self::assertSame('success', signnet_linkPortal($this->params(['username' => R::TENANT_ID])));
+
+        self::assertSame(self::SERVICE_ID, $this->links->findByTenant(R::TENANT_ID)?->serviceId);
+        $deleted = $this->links->find(202);
+        self::assertSame(
+            [null, ServiceLink::STATE_UNLINKED, null],
+            [$deleted?->tenantId, $deleted?->state, $deleted?->lastError],
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $link What service 202 recorded of the portal.
+     */
+    #[Test]
+    #[DataProvider('formerHolders')]
+    public function anAddressGoesWithItsPortalToTheServiceThatLinksIt(
+        array $link,
+        ?string $status,
+        bool $isConnected,
+    ): void {
+        $this->insertService(self::SERVICE_ID, 'Active');
+        if ($status !== null) {
+            $this->insertService(202, $status);
+        }
+        $this->links->save((new ServiceLink(202, $this->serverId, hostname: 'sign.acme.test'))->with($link));
+        $domainSetup = ['verified' => $isConnected] + ApiFixtures::domainSetup();
+        $this->queueToken();
+        $this->transport->queueData(R::labels([R::TENANT_ID => 'sign.acme.test']));
+        $this->transport->queueData(R::label(['primaryHost' => 'sign.acme.test', 'domainSetup' => $domainSetup]));
+        self::assertSame('success', signnet_linkPortal($this->params(['username' => R::TENANT_ID])));
+        $linked = $this->links->find(self::SERVICE_ID);
+        self::assertNotNull($linked);
+        $claims = new HostnameClaims($this->links);
+        self::assertTrue($claims->isTaken('sign.acme.test'));
+
+        $this->links->saveDeletion($linked);
+
+        self::assertSame($isConnected, $claims->isTaken('sign.acme.test'), 'Sign.net keeps only a connected one.');
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, string|null, bool}>
+     */
+    public static function formerHolders(): iterable
+    {
+        yield 'a deleted service that still had it' => [
+            ['tenantId' => R::TENANT_ID, 'state' => ServiceLink::STATE_ACTIVE], null, false,
+        ];
+        yield 'a service it was unlinked from' => [['state' => ServiceLink::STATE_UNLINKED], 'Active', false];
+        yield 'one whose domain was connected' => [['state' => ServiceLink::STATE_UNLINKED], 'Active', true];
+    }
+
+    #[Test]
+    public function aPortalStaysWithItsDeletedServiceWhenItsNewLinkCannotBeSaved(): void
+    {
+        $this->insertService(self::SERVICE_ID, 'Active');
+        $this->links->save(
+            new ServiceLink(202, $this->serverId, R::TENANT_ID, 'sign.acme.test', state: ServiceLink::STATE_ACTIVE),
+        );
+        $this->queueToken();
+        $this->transport->queueData(R::labels([R::TENANT_ID => 'sign.acme.test']));
+        $this->transport->queueData(R::label(['primaryHost' => 'sign.acme.test']));
+        Capsule::connection()->unprepared(sprintf(
+            "CREATE TRIGGER refuse BEFORE INSERT ON %s BEGIN SELECT RAISE(ABORT, 'refused'); END",
+            Schema::SERVICES,
+        ));
+
+        self::assertNotSame('success', signnet_linkPortal($this->params(['username' => R::TENANT_ID])));
+
+        self::assertSame(202, $this->links->findByTenant(R::TENANT_ID)?->serviceId);
+    }
+
+    #[Test]
+    public function unsuspendLeavesAConsoleSuspensionUnlessItIsRunFromTheServicePage(): void
+    {
+        $this->insertService(self::SERVICE_ID, 'Suspended');
+        $this->linkPortal();
+        $this->queueToken();
+        $this->transport->queueData(R::label(['status' => 'Suspended', 'suspendedBy' => 'Reseller']));
+
+        $result = signnet_UnsuspendAccount($this->params());
+
+        self::assertStringStartsWith('Not unsuspended: the portal was suspended outside WHMCS', $result);
+        self::assertSame([...self::FIRST_CALLS, 'GET ' . R::LABEL], $this->calls());
     }
 
     #[Test]
@@ -687,6 +935,67 @@ final class ServerModuleTest extends ModuleTestCase
         self::assertNull($link?->tenantId);
         self::assertSame(ServiceLink::STATE_UNLINKED, $link?->state);
         self::assertSame([], $this->calls());
+    }
+
+    /**
+     * @param array<string, mixed> $server
+     */
+    #[Test]
+    #[DataProvider('unusableServers')]
+    public function unlinkNeedsNoUsableServer(array $server): void
+    {
+        $this->insertService(self::SERVICE_ID, 'Active');
+        $this->linkPortal();
+
+        self::assertSame('success', signnet_unlinkPortal($this->params($server)));
+
+        self::assertSame(ServiceLink::STATE_UNLINKED, $this->links->find(self::SERVICE_ID)?->state);
+    }
+
+    /**
+     * @param array<string, mixed> $server
+     */
+    #[Test]
+    #[DataProvider('unusableServers')]
+    public function onlyAServiceWithAPortalNeedsAUsableServerToEnd(array $server): void
+    {
+        $this->insertService(self::SERVICE_ID, 'Active');
+        $this->linkPortal();
+        $params = $this->params($server + ['configoption3' => 'always']);
+
+        $withPortal = signnet_TerminateAccount($params);
+        signnet_unlinkPortal($params);
+
+        self::assertNotSame('success', $withPortal, 'The portal is still there.');
+        self::assertSame('success', signnet_TerminateAccount($params));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function unusableServers(): iterable
+    {
+        yield 'its key was cleared' => [['serverpassword' => '']];
+        yield 'its record was deleted' => [['serverid' => 0, 'serverhostname' => '', 'serverpassword' => '']];
+        yield 'its connection is not secure' => [['serversecure' => false]];
+    }
+
+    #[Test]
+    public function approvingAPendingServicesChangeRunsCreateToo(): void
+    {
+        $this->insertService();
+        $this->linkPortal();
+        WhmcsFake::$apiHandlers['ModuleCreate'] = static fn (array $values): array => [
+            'result' => 'error',
+            'message' => 'Held: this goes past your Sign.net allowance.',
+        ];
+
+        self::assertSame(
+            'Held: this goes past your Sign.net allowance.',
+            signnet_approveOverAllowance($this->params()),
+            'WHMCS activates the service only when its own Create succeeds, and says why it did not.',
+        );
+        self::assertCount(1, WhmcsFake::$apiCalls);
     }
 
     #[Test]
@@ -712,6 +1021,7 @@ final class ServerModuleTest extends ModuleTestCase
     #[Test]
     public function thePackageLoaderListsActivePackagesFromTheDefaultServer(): void
     {
+        WhmcsCatalogueSchema::insertProduct('Web hosting', 'cpanel', ['configoption1' => 'pkg-2']);
         $this->queueToken();
         $this->transport->queueData(R::packageList([
             ['id' => 'pkg-1', 'code' => 'STARTER', 'name' => 'Starter', 'isActive' => true]
@@ -725,6 +1035,46 @@ final class ServerModuleTest extends ModuleTestCase
         self::assertSame(
             'https://' . self::API_HOST . R::API . '/billing/packages/search',
             $this->transport->lastRequest()->url,
+        );
+    }
+
+    #[Test]
+    public function thePackageLoaderAsksAnotherServerWhenTheChosenOneIsDisabled(): void
+    {
+        WhmcsSchema::insertServer(self::API_KEY, 'new.sign.test');
+        Capsule::table('tbladdonmodules')->insert([
+            'module' => 'signnet_reseller',
+            'setting' => Settings::DEFAULT_SERVER,
+            'value' => (string) $this->serverId,
+        ]);
+        Capsule::table('tblservers')->where('id', $this->serverId)->update(['disabled' => 1]);
+        $this->queueToken();
+        $this->transport->queueData(R::packageList([
+            ['id' => 'pkg-1', 'code' => 'STARTER', 'name' => 'Starter', 'isActive' => true]
+                + ApiFixtures::packageSummary(),
+        ]));
+
+        signnet_PackageLoader(['serverhostname' => '']);
+
+        self::assertStringStartsWith('https://new.sign.test/', $this->transport->lastRequest()->url);
+    }
+
+    #[Test]
+    public function thePackageLoaderKeepsAnArchivedPackageThatAProductSells(): void
+    {
+        WhmcsCatalogueSchema::insertProduct('Old portal', 'signnet', ['configoption1' => 'pkg-2']);
+        $this->queueToken();
+        $this->transport->queueData(R::packageList([
+            ['id' => 'pkg-2', 'code' => 'OLD', 'name' => 'Old', 'isActive' => false] + ApiFixtures::packageSummary(),
+            ['id' => 'pkg-3', 'code' => 'OLDER', 'name' => 'Older', 'isActive' => false]
+                + ApiFixtures::packageSummary(),
+            ['id' => 'pkg-1', 'code' => 'STARTER', 'name' => 'Starter', 'isActive' => true]
+                + ApiFixtures::packageSummary(),
+        ]));
+
+        self::assertSame(
+            ['pkg-1' => 'Starter (STARTER)', 'pkg-2' => 'Old (OLD) (archived)'],
+            signnet_PackageLoader($this->params()),
         );
     }
 

@@ -33,10 +33,16 @@ final class Schema
 
     public static function install(): void
     {
-        $schema = Capsule::schema();
+        self::installServices();
+        self::installTokens();
+        self::installCache();
+    }
 
-        if (!$schema->hasTable(self::SERVICES)) {
-            $schema->create(self::SERVICES, static function (Blueprint $table): void {
+    /** Each table is made as the first version made it; what later versions added is written once, below it. */
+    private static function installServices(): void
+    {
+        if (!Capsule::schema()->hasTable(self::SERVICES)) {
+            self::createTable(self::SERVICES, static function (Blueprint $table): void {
                 $table->unsignedInteger('service_id')->primary();
                 $table->unsignedInteger('server_id');
                 $table->string('tenant_id', 32)->nullable()->unique();
@@ -53,11 +59,6 @@ final class Schema
                 $table->text('last_error')->nullable();
                 $table->unsignedInteger('created_at');
                 $table->unsignedInteger('updated_at');
-                $table->unsignedInteger('suspended_outside_at')->nullable();
-                $table->integer('order_id')->nullable();
-                $table->unsignedInteger('suspend_attempt_at')->nullable();
-                $table->unsignedBigInteger('whmcs_suspended_at')->nullable();
-                $table->index(['server_id', 'hostname']);
             });
         }
 
@@ -75,14 +76,37 @@ final class Schema
         self::addColumn(self::SERVICES, 'whmcs_suspended_at', static function (Blueprint $table): void {
             $table->unsignedBigInteger('whmcs_suspended_at')->nullable();
         });
+        // How far past the allowance a held plan goes, which is what an approval covers.
+        self::addColumn(self::SERVICES, 'held_excess', static function (Blueprint $table): void {
+            $table->text('held_excess')->nullable();
+        });
+        // When an administrator last allowed Terminate to delete the portal.
+        self::addColumn(self::SERVICES, 'deletion_allowed_at', static function (Blueprint $table): void {
+            $table->unsignedInteger('deletion_allowed_at')->nullable();
+        });
+        // When Sign.net made a portal but could not send its owner the set-password email.
+        self::addColumn(self::SERVICES, 'owner_not_emailed_at', static function (Blueprint $table): void {
+            $table->unsignedInteger('owner_not_emailed_at')->nullable();
+        });
+        // The registration date of the service each link was made for, which tells services without an order apart.
+        self::addColumn(self::SERVICES, 'registered_on', static function (Blueprint $table): void {
+            $table->string('registered_on', 10)->nullable();
+        });
+        // When the latest provisioning call was sent; attempt_at keeps the first of those never answered.
+        self::addColumn(self::SERVICES, 'last_attempt_at', static function (Blueprint $table): void {
+            $table->unsignedInteger('last_attempt_at')->nullable();
+        });
+        self::addPortalDeletedAt();
+    }
 
-        if (!$schema->hasTable(self::TOKENS)) {
-            $schema->create(self::TOKENS, static function (Blueprint $table): void {
+    private static function installTokens(): void
+    {
+        if (!Capsule::schema()->hasTable(self::TOKENS)) {
+            self::createTable(self::TOKENS, static function (Blueprint $table): void {
                 $table->string('fingerprint', 64)->primary();
                 $table->text('access_token')->nullable();
                 $table->text('scopes')->nullable();
                 $table->unsignedInteger('expires_at')->nullable();
-                $table->string('slug', 253)->nullable();
                 $table->unsignedInteger('blocked_until')->nullable();
                 $table->string('block_reason', 255)->nullable();
                 $table->unsignedInteger('updated_at');
@@ -93,9 +117,16 @@ final class Schema
         self::addColumn(self::TOKENS, 'slug', static function (Blueprint $table): void {
             $table->string('slug', 253)->nullable();
         });
+        // Sign.net's own domain, learnt with the slug.
+        self::addColumn(self::TOKENS, 'base_host', static function (Blueprint $table): void {
+            $table->string('base_host', 253)->nullable();
+        });
+    }
 
-        if (!$schema->hasTable(self::CACHE)) {
-            $schema->create(self::CACHE, static function (Blueprint $table): void {
+    private static function installCache(): void
+    {
+        if (!Capsule::schema()->hasTable(self::CACHE)) {
+            self::createTable(self::CACHE, static function (Blueprint $table): void {
                 $table->string('cache_key', 191)->primary();
                 $table->mediumText('payload');
                 $table->unsignedInteger('expires_at');
@@ -126,6 +157,25 @@ final class Schema
     }
 
     /**
+     * When the plugin learnt that a service's last portal was deleted. Version 1.1.0 left that portal's tenant id on
+     * the link, and last saved the link when the portal was deleted, or later.
+     */
+    private static function addPortalDeletedAt(): void
+    {
+        if (self::hasColumn(self::SERVICES, 'portal_deleted_at')) {
+            return;
+        }
+        self::addColumn(self::SERVICES, 'portal_deleted_at', static function (Blueprint $table): void {
+            $table->unsignedInteger('portal_deleted_at')->nullable();
+        });
+        Capsule::table(self::SERVICES)
+            ->whereNotNull('tenant_id')
+            ->whereIn('state', [ServiceLink::STATE_TERMINATED, ServiceLink::STATE_PENDING])
+            ->whereNull('portal_deleted_at')
+            ->update(['portal_deleted_at' => Capsule::connection()->raw('updated_at')]);
+    }
+
+    /**
      * Records the WHMCS order of the service of each link that has none yet: a link an earlier version
      * saved. A link whose service is gone is given an order no service has, so that a newer service
      * WHMCS gives the same id never matches it.
@@ -145,8 +195,24 @@ final class Schema
     }
 
     /**
-     * Adds a column to a table an earlier version created. Two processes may both find it missing;
-     * the loser's error is harmless once the column exists.
+     * Creates a table that was missing. Two processes may both find it missing; the loser's error is
+     * harmless once the table exists. An error after that leaves the table without its keys.
+     *
+     * @param \Closure(Blueprint): void $define
+     */
+    private static function createTable(string $table, \Closure $define): void
+    {
+        try {
+            Capsule::schema()->create($table, $define);
+        } catch (QueryException $exception) {
+            if (!str_starts_with($exception->getSql(), 'create table') || !Capsule::schema()->hasTable($table)) {
+                throw $exception;
+            }
+        }
+    }
+
+    /**
+     * Adds a column to a table an earlier version created. The same two processes may find it missing.
      *
      * @param \Closure(Blueprint): void $define
      */

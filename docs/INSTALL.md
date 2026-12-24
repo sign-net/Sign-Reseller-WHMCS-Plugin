@@ -1,7 +1,7 @@
 # Installing and running Sign.net Reseller for WHMCS
 
 This guide takes you from a fresh WHMCS to selling your first Sign.net portal, then covers
-day-to-day operation. It assumes WHMCS 8.13 LTS or 9.0.
+day-to-day operation. It assumes WHMCS 8.13, 9.0 or 9.1.
 
 **Before you start**, have these from Sign.net:
 
@@ -10,6 +10,9 @@ day-to-day operation. It assumes WHMCS 8.13 LTS or 9.0.
   scopes `reseller:read`, `reseller:provision` and `reseller:packages`. You create keys in the
   Sign.net reseller console, and each key is shown only once;
 - a Sign.net plan on your reseller account. Without one, Sign.net refuses to assign packages.
+
+If the key may only be used from certain addresses, the address your WHMCS server connects from must
+be one of them.
 
 ## 1. Upload the files
 
@@ -27,18 +30,25 @@ Nothing else is needed. The plugin loads its own classes and uses no Composer at
 ## 2. Activate the addon
 
 1. **System Settings → Addon Modules → Sign.net Reseller → Activate.** This creates the plugin's
-   tables and the "Sign.net Portal Welcome" email template.
+   tables and the "Sign.net Portal Welcome" email template. If you have limited WHMCS's database user, as WHMCS
+   suggests for daily use, give it back the `ALTER`, `CREATE` and `INDEX` privileges first. If the first
+   activation answers that a command was denied, give them back, delete the table `mod_signnet_services`, which is
+   still empty, and activate again. Without that, the table stays as it was made, without its keys.
 2. **Configure**: give your admin roles access, then set:
    - **Sign.net server**: the server the addon's pages use. Leave it on the first Sign.net server
      unless you have several.
-   - **Portal defaults**: the support and website URLs, colours (`#rrggbb`) and features every new
-     portal starts with. Anything left blank or on *Sign.net default* keeps Sign.net's own default.
-     Customers can change their portal's look later from its Organisation page.
+   - **Portal defaults**: the support and website URLs and the colours (`#rrggbb`) every new portal
+     starts with. Without a support URL, portals link to Sign.net's help centre or show no help link;
+     without a website URL, their emails link to the portal's own address. Set both before you sell:
+     they count only for portals made afterwards, and cannot be changed for a portal later. A colour
+     left blank keeps Sign.net's own. Customers can change their portal's look later from its
+     Organisation page.
    - **Low allowance warning (%)**: below this percentage of an allowance item left, the
      dashboard warns you.
 
 Deactivating the addon never deletes the plugin's tables, so your links between services and
-portals survive a deactivate and reactivate.
+portals survive a deactivate and reactivate. The settings above are WHMCS's to keep: check them after
+you activate the addon again.
 
 ## 3. Add the Sign.net server
 
@@ -62,10 +72,21 @@ server group for your products.
 Open **Addons → Sign.net Reseller → Packages**.
 
 1. **New package**: a code (permanent: a code can never be reused, even after the package is
-   archived), a name, the billing cycle and price you sell it at, and what it includes (documents,
-   seats, templates, notarisations). A portal given no notarisations notarises from your own pool, and
-   you are billed what it uses. Changing a package's quantities later only affects portals that get it
-   afterwards.
+   archived), a name, the billing cycle and price you sell it at, and what it includes:
+   - **Documents and notarisations** are given for each cycle of *your own Sign.net plan*, whatever
+     billing cycle you choose for the package. On an annual plan, a package billed monthly gives its
+     documents once a year, not every month. The addon warns you when the two cycles differ. If your
+     plan is billed once, they are given once and never renew.
+   - **Seats and templates** are how many a portal may have at once. The portal's owner takes one
+     seat. Without templates, nobody on the portal can make one.
+   - A portal may notarise every document unless its sender chooses not to, so expect about one
+     notarisation per document. A portal given no notarisations notarises from your own allowance.
+   - **Overage bundles** are a note for yourself. Neither Sign.net nor WHMCS charges your customers
+     for them.
+
+   Changing a package's quantities later only affects portals that get it afterwards. Those that hold
+   it already keep what they were given, from cycle to cycle; the package's edit page says how many
+   there are. To change what they hold, move their services to a product that sells another package.
 2. On the package's row, click **WHMCS product**, choose a product group, then **Create product**.
    The addon creates a product that:
    - uses the Sign.net Private Label module with this package;
@@ -74,35 +95,61 @@ Open **Addons → Sign.net Reseller → Packages**.
    - is priced from the package;
    - asks the customer for **Portal address** (required) and **Portal name** on the order form.
 
-   Or choose one of your existing products and click **Link product** to turn it into a Sign.net
-   product.
+   Or choose one of your existing products and click **Link product** to make it sell the package.
+   The list holds your products with no module, and those already on this one. Linking replaces a
+   product's module and its settings, so take a product off any other module in WHMCS first.
 
 To set a product up by hand instead, open its **Module Settings** tab, choose *Sign.net Private
 Label*, and add two text custom fields: `Portal address` (required, shown on the order form) and
 `Portal name` (optional). To show customers other wording, keep the name before a `|`, as in
 `Portal address|Your portal's address`.
 
+Sign.net prices each package and add-on in one currency, and the addon prices the products and options
+it creates in that currency only. If your WHMCS has more, it names those without a price: enter them
+yourself, on the product's **Pricing** tab or in the option group. The addon never guesses an exchange
+rate, but WHMCS can work out products' prices from those in its default currency (**System Settings →
+Currencies → Update Product Prices**).
+
+To stop selling a package, retire its product: tick **Retired** on the product's **Details** tab.
+WHMCS then takes no new orders for it, except through WHMCS's own API, and your customers who have it
+keep it. Archiving the package in the addon also leaves it with the portals that hold it, but WHMCS
+goes on selling the product and its orders fail. The Packages page names each product that still sells
+an archived package.
+
 ### The product's Module Settings
 
 | Setting | Choices |
 |---|---|
-| **Sign.net package** | Your active packages, read live from Sign.net. |
-| **Orders over the allowance** | *Hold for approval* (default): an order that would take you past your Sign.net allowance waits, and nothing is created until you approve it. *Confirm automatically*: it goes ahead and you are billed for the excess. |
-| **Automated termination** | *Only after a cancellation request* (default): the cron deletes a portal only when the client asked to cancel. *Always*: the cron deletes on any termination, overdue ones included. *Never*: only an administrator can delete. An administrator's own **Terminate** always deletes. |
+| **Sign.net package** | Your active packages, read live from Sign.net, and any archived one a product still sells, marked *(archived)*. |
+| **Orders over the allowance** | *Hold for approval* (default): an order that would take you past your Sign.net allowance waits, and nothing is created until you approve it. *Confirm automatically*: it goes ahead, and the activity log says how far past the allowance it went. Sign.net bills you for the excess in whole bundles, for the items your plan sells extra of; see [Your allowance](#your-allowance). |
+| **Automated termination** | When **Terminate** may delete a portal, whoever runs it: the cron, WHMCS's module queue or you. *Only after a cancellation request* (default): when the client asked to cancel. *Always*: on any termination, overdue ones included. *Never*: not on its own. **Allow deletion** on the service page lets one Terminate through that the setting refuses (see [Terminating](#terminating)). |
 
 ## 5. Sell add-ons (optional)
 
 Open **Addons → Sign.net Reseller → Add-ons**. Create one with **New add-on** (for example 5 extra
 seats). Then click **Configurable option** on its row, set the most units one order can take (1 or
 more: WHMCS reads 0 as no limit), tick the products that offer it, and click **Create configurable
-option**. The customer chooses a quantity when ordering or upgrading, and the module attaches that
-many units to their portal. To stop selling an add-on, open its **Configurable option** again,
-untick every product, and click **Save**.
+option**. The customer chooses a quantity when ordering, or later if you allow it (see
+[Plan changes](#plan-changes)), and the module attaches that many units to their portal. To stop selling
+an add-on, open its **Configurable option** again, untick every product, and click **Save**. If customers
+already have it, hide the option in its option group instead: WHMCS then stops offering it, but keeps it
+for them. Archiving an add-on does neither, and orders for an archived one fail: the Add-ons page names
+the products that still offer it. It also points out an option without a maximum.
+
+WHMCS charges an option whenever it bills the product. So a one-time add-on is offered only on one-time
+products, and every other add-on only on recurring ones: on the wrong kind, the add-on would be charged
+again every month, for one month only, or not at all. An add-on's billing cycle cannot be changed, so
+choose it with that in mind.
+
+Do not sell extras as WHMCS's own product add-ons with this module in their *Module Settings*. WHMCS runs the
+module for such an add-on on the service it belongs to, so suspending or ending the add-on would suspend or
+delete the customer's whole portal. The plugin refuses every command run that way.
 
 The configurable option is named `addon_<CODE>|<Name>`. Keep the part before the `|`: it is how the
 module finds the add-on, which is also why only an add-on whose code is made of the letters A to Z,
 digits, hyphens and underscores can be sold this way. Once an add-on has been attached to any
-portal, what it grants is fixed; its price can still change.
+portal, what it grants is fixed; its price can still change. The documents and notarisations it
+grants are given for each cycle of your own Sign.net plan, as a package's are.
 
 ## 6. The welcome email
 
@@ -115,23 +162,39 @@ use these merge fields:
 | `{$signnet_portal_name}` | The portal's name |
 | `{$signnet_portal_host}` | The portal address |
 | `{$signnet_owner_email}` | The owner's email, where Sign.net sends the set-password link |
-| `{$signnet_dns_records}` | The DNS records the customer still has to create, one per line |
-| `{$signnet_domain_ready}` | `yes` once the address is served, otherwise `no` |
+| `{$signnet_dns_records}` | The DNS records the customer still has to create, one per line. Empty once the DNS is verified |
+| `{$signnet_domain_ready}` | `yes` once the portal opens at its address: Sign.net has attached the address and verified its DNS. Until then `no` |
 
-Sign.net emails the owner a set-password link that expires after 24 hours. If it expires, use
-**Resend owner invite** on the service.
+The text the plugin installs does not name Sign.net, because your customers may not know that name. Edit it as you
+like: upgrading never changes it.
+
+Sign.net emails the portal's owner a link to set a password, in an email of its own from the portal's
+name. The link opens on the portal, so it works only once the DNS record is in place, and for 24 hours after
+it was sent. If it has expired, or stops working, the owner can ask for a new password on the portal's sign-in
+page, or you can click **Resend owner invite** on the service.
 
 ## What your customer sees
 
 On the service's Overview in the client area:
 
-- the portal's name, address and state: *Setting up*, *DNS pending*, *Active* or *Suspended*;
+- WHMCS's own line with the portal's address. The plugin hides the *Username* and *Server Name* lines that
+  WHMCS shows for other products: they would hold the portal's tenant id and Sign.net's API host;
+- the portal's name, address and state:
+  - *Setting up*: there is no portal yet;
+  - *No portal*: there is none, and none is on its way. You unlinked the portal, or the service ended without
+    one;
+  - *DNS pending*: the portal is made, and opens once its DNS records are in place;
+  - *Active*: the portal opens at its address. A portal that has been live stays *Active* when Sign.net
+    cannot confirm its DNS for a while; the page then lists its DNS records to check;
+  - *Suspended*: nobody can sign in to the portal;
+  - *Deleted*: the portal has been deleted;
+  - *Unavailable*: Sign.net could not be asked just now, so the state is not known;
 - the DNS records to create with their DNS provider, each with a Copy button, and **Check again**
   (at most once a minute). A check that fails only tells the customer it could not be done; the
   reason goes to the activity log;
 - their package and add-ons;
-- once the portal is live: **Open portal**, and a link to its Organisation page, where the owner
-  changes colours, logos and people.
+- once the portal is live: **Open portal**, and a link to its Organisation page, where the portal's
+  administrators change its colours and logos, and invite and remove people.
 
 ## Running it
 
@@ -142,31 +205,86 @@ add-ons, users, and the domain with any DNS records still missing. They also lis
 needs you, for example a held order, a failed call, or WHMCS saying *Active* while the portal is
 suspended. The fields refresh at most once a minute. While Sign.net is rate limiting, failing or out
 of reach, this page and the client area wait before asking again: a minute, or as long as Sign.net
-asks, up to an hour. For a portal deleted outside WHMCS they wait a day. **Refresh from Sign.net**
-reads them now.
+asks, up to an hour. **Refresh from Sign.net** reads them now. Neither page waits long for an answer:
+the client area gives up after ten seconds, and this page after 25. They then show what WHMCS knows of
+the portal.
+
+While a new portal waits for its DNS records, WHMCS's cron asks Sign.net about it too, at most once an hour, so
+one whose client has added them is noticed without anyone opening its service. Each run asks about up to five
+portals, in no fixed order, so each gets its turn.
+
+*Live before; Sign.net cannot confirm its DNS right now* beside the domain means that the portal has been
+live and Sign.net no longer says so. Its DNS may have changed, or Sign.net may only be unable to read its
+hosting for a moment. If the portal does not open, check that the DNS records shown there are still in
+place, then click **Retry domain attach**.
 
 | Button | Use it when |
 |---|---|
 | **Apply plan** | The portal's package or add-ons don't match the service, for example after changing the product's package. |
-| **Approve over-allowance & retry** | An order is held over your allowance and you want it to go ahead. The approval covers only the run it starts: if that run fails or is held again, approve again. |
-| **Retry domain attach** | The domain shows *Not attached*. |
-| **Resend owner invite** | The owner's set-password link expired. Sign.net sends at most one every five minutes. |
-| **Link existing portal** | The portal already exists in Sign.net, for example one you made in the reseller console. Put its tenant id in the service's *Username* field, or its address in *Domain*, save, then click. The activity log names the portal's owner, so you can check it is the client's: linking does not change the owner. |
-| **Unlink (keeps the portal)** | This service should stop managing its portal. The portal itself is left as it is. |
+| **Approve over-allowance & retry** | An order or a change of plan is held over your allowance and you want it to go ahead. The approval covers only the run it starts, and only the figures it was held with: if that run fails, or would go further past your allowance by then, approve again. |
+| **Retry domain attach** | The domain shows *Not attached*, or a portal that was live no longer opens although its DNS records are in place. |
+| **Resend owner invite** | The owner's set-password link expired, or the dashboard says *The owner was not emailed*: Sign.net made the portal but could not send its owner the link. Sign.net limits how often it emails a person the link; a refusal says how long to wait. |
+| **Allow deletion** | You want to delete a portal its product protects. It deletes nothing itself: run **Terminate** within an hour (see [Terminating](#terminating)). |
+| **Link existing portal** | The portal already exists in Sign.net, for example one you made in the reseller console, or one whose WHMCS service was deleted. Put its tenant id in the service's *Username* field, or its address or custom domain in *Domain*, save, then click. The client area and the welcome email then show the portal's own name, owner and DNS records. The activity log names the owner too, so you can check it is the client's: linking does not change the owner. A portal with no users at all has none, so the client becomes its owner, and Sign.net emails them a link to set their password. If the service is still *Pending*, run **Create** next: the portal gets the package the service sells, and WHMCS activates the service and sends the welcome email. |
+| **Unlink (keeps the portal)** | This service should stop managing its portal, for example to manage another one. The portal itself is left as it is. The service's *Username* no longer holds its tenant id, which the activity log keeps. Sign.net is not asked, so this works after you revoke the API key or delete the server too, and so does **Terminate** once the service has no portal. |
+
+### A service that changes hands
+
+Moving a service to another client in WHMCS changes nothing in the portal: the client who ordered it stays its
+owner, and goes on getting in. The service page then says beside *Owner* that this is not the client's email
+address. Nor can you change the owner from WHMCS or your Sign.net console, or take away an administrator's
+access. So before you move the service, have the owner do both on the portal's Organisation page: add the new
+client as an administrator, then hand the portal over to them. The new owner can remove the former one
+afterwards.
+
+### Your allowance
+
+The addon's dashboard shows what your Sign.net plan includes and what is left of it. **Remaining** is
+what you can still promise to portals now. Your Sign.net bill is worked out differently: for each
+portal it counts the most the portal was given in the cycle, or what it used if that is more, deleted
+portals included. So deleting a portal, or moving it to a smaller package, frees allowance at once but
+lowers your bill only from the next cycle, or not at all if your plan is billed once. **Past the
+allowance** says what happens to more than your plan includes: Sign.net bills it in whole bundles, or
+does not bill it and may refuse it.
 
 ### Held orders
 
-A held order stays *Pending*. Its Create failed with a message that starts `[signnet:held]` and
-says by how much it goes past your allowance, and it appears in WHMCS's module queue and on the
-addon's dashboard. Approve it from the service page, or ask Sign.net to raise your allowance and
-run **Create** again.
+A held order stays *Pending*. Its Create failed with a message that starts `[signnet:held]` and says
+by how much it goes past your allowance and how Sign.net bills that. It appears in WHMCS's module
+queue and on the addon's dashboard. Approve it from the service page, or ask Sign.net to raise your
+allowance and run **Create** again. A new portal always needs a seat, for its owner, even when its
+package gives none.
+
+An upgrade or a change of add-ons is held the same way, and the portal keeps the plan it has until you
+approve the change, or ask Sign.net to raise your allowance and click **Apply plan**.
+
+### Plan changes
+
+A new package or add-on quantity reaches the portal as soon as WHMCS runs **Change Package**: when a
+customer's upgrade order is paid, or when you run it yourself.
+
+Your Sign.net bill does not follow it down: it counts the most the portal held in each cycle of your own
+Sign.net plan (see [Your allowance](#your-allowance)). So a smaller package or fewer add-ons lowers it only from
+the next cycle, and moving between two packages counts the larger one, never both.
+
+WHMCS works the other way: when a customer downgrades, it credits them for the unused time at the old
+price. To avoid paying Sign.net for a package you have already refunded:
+
+- On each product's **Upgrades** tab, choose only products with larger packages.
+- Leave **Configurable Options** on that tab unticked, unless customers may change their add-ons
+  themselves: it lets them lower a quantity as well as raise it.
+- Turn off **Credit on Downgrade** (**System Settings → General Settings → Credit**). It applies to every
+  product in your WHMCS, not only these.
+
+You can still move a customer to a smaller package yourself, on the service page.
 
 ### Suspensions
 
 Suspending signs everyone on the portal out and blocks sign-in. Their documents and the package are
-kept, so you are still billed for the portal; terminating is what ends that. WHMCS's suspension
-reason is passed to Sign.net, where you and Sign.net staff can see it; the portal's people never
-do. If Sign.net itself suspended a portal, Unsuspend explains that only Sign.net can lift it.
+kept, so the package still counts on your Sign.net bill; terminating ends that, from your plan's next
+cycle. WHMCS's suspension reason is passed to Sign.net, where you and Sign.net staff can see it; the
+portal's people never do. If Sign.net itself suspended a portal, Unsuspend explains that only Sign.net
+can lift it.
 
 WHMCS lifts on its own only the suspension it made. Before WHMCS's automatic unsuspension, for
 example once the client pays an overdue invoice, the plugin reads the portal from Sign.net, and it
@@ -175,53 +293,147 @@ is left as it is. A suspension made in your Sign.net console, whether before WHM
 service or since, in place of WHMCS's own, is left in place, and the unsuspension fails with a
 message saying so; so is one Sign.net made, with a message saying that only Sign.net can lift it.
 The dashboard lists a suspended service whose portal holds such a suspension as *Suspended outside
-WHMCS*. To lift one made in your console, lift it there, or click **Unsuspend** on the service page:
-an administrator's Unsuspend lifts it, and so does the unsuspension WHMCS runs after a payment you
-record yourself in the admin area. Only Sign.net can lift one it made.
+WHMCS*. To lift one made in your console, lift it there, or run **Unsuspend** on the service page. Only
+that page's Unsuspend counts as your decision: the one WHMCS runs after a payment, even one you record
+yourself, and one retried from WHMCS's module queue leave the suspension in place. Only Sign.net can
+lift one it made.
+
+### Terminating
+
+Deleting a portal is permanent: Sign.net never brings one back. So **Terminate** follows the product's
+*Automated termination* setting, whoever runs it. WHMCS's module queue reruns failed terminations, and WHMCS
+does not tell the plugin that apart from a Terminate you chose to run.
+
+WHMCS runs Terminate from an order too: **Cancel Order**, **Cancel & Refund** and **Set as Fraud** run it for
+every active service in the order. So with the setting on *Always* they delete the order's portals, and with
+the others they leave them as they are, unless the client asked to cancel. Choosing another status in the
+order's own status list runs no command at all.
+
+If a product ends its services by itself, with WHMCS's **Auto Terminate/Fixed Term** setting, set *Automated
+termination* to *Always* there. The clients of such a product never ask to cancel, so the default refuses the
+deletion, and the portal stays live and billed to you.
+
+A Terminate the setting does not allow changes nothing, and answers with a message that starts “Not
+deleted:”. The service page and the dashboard repeat it, and WHMCS's module queue lists the failed Terminate.
+Retrying it there, **Retry All** included, is refused again. The portal's people can still sign in until you
+suspend the service.
+
+- **To delete the portal**, click **Allow deletion** on the service page, then run **Terminate** within an
+  hour. During that hour any Terminate of that service deletes the portal, the cron's too. The service page and
+  the dashboard say how much of it is left.
+- **To keep it**, click **Mark Resolved** in the module queue, then **Apply plan** on the service page, which
+  takes the refusal off the dashboard. So does unsuspending the service. If an invoice for it is still unpaid,
+  WHMCS's cron may run Terminate again the next day; **Override Auto-Suspend** on the service page holds that off
+  until the date you enter.
+
+### A portal deleted outside WHMCS
+
+Someone can delete a portal in your Sign.net console, and Sign.net never brings one back. Once Sign.net
+says a portal is deleted, the service page shows *Deleted* and the plugin stops asking about it. The
+dashboard lists such a service while WHMCS still shows it *Active* or *Suspended*, because its client is
+still being billed. Run **Create** to give the service a new portal, or **Terminate** to end it.
+
+A new portal can have the old one's address only if that address's domain was never connected.
+Otherwise change the service's portal address first.
 
 ### When something fails
 
+- **A change of plan**: if Sign.net refuses part of it, the plugin puts back what the portal had, where it
+  can, and the message says how the portal was left. Once what it names is settled, click **Apply plan**.
+  The dashboard lists the portal until the plan is applied.
+- **"Completed in WHMCS, live in Sign.net"** on the dashboard: WHMCS sets a service *Completed* once it has
+  been invoiced as often as the product's *Recurring Cycles Limit* says. It invoices the client no more, but the
+  portal stays live and you are still billed for its package. To go on billing it, set that limit to 0, then the
+  service back to *Active*. Or delete the portal, as [Terminating](#terminating) says. To avoid it, leave the
+  limit at 0 on products that sell portals.
+- **A package changed in your Sign.net console**: the dashboard lists each *Active* or *Suspended* service
+  whose portal holds no package there, or another than its product sells. **Apply plan** gives the portal what
+  the service sells. It compares packages only: the service page shows a portal's add-ons.
+- **“Portal address never connected”** on the dashboard: more than three days after the portal was made,
+  Sign.net still has no record of its address pointing to it. Open the service, which makes Sign.net check
+  the address again. If the page lists DNS records, the client still has to add them, and nobody can open
+  the portal until then. If its domain reads *Live*, the address works, and the dashboard stops listing it.
 - **Module log**: with module debug logging on (**System Logs → Module Log**), every call to
   Sign.net is logged, with the key and tokens masked. A failure's message ends with “(request <id>)”,
   and the same id marks that call in the module log.
-- **Activity log**: when a customer's **Check again** fails, they read only “We could not check your
-  portal's address right now. Please try again later.” The reason is in the activity log, in an entry
-  that starts “Sign.net: "Check again" on service #<id> failed:”.
+- **“Sign.net says: "…"”**: where the plugin has no better words for a refusal, its message quotes
+  Sign.net's. They may name a field as Sign.net's API does, such as `items.0.includedQty`.
+- **Activity log**: customers read only that something failed, and the activity log says why. For
+  “We could not load your portal's details right now. Please try again later.” on their service page,
+  look for an entry that starts “Sign.net: the client area could not show the portal of service
+  #<id>:”, written at most once an hour for each service. For “We could not check your portal's
+  address right now. Please try again later.”, after **Check again**, look for one that starts
+  “Sign.net: "Check again" on service #<id> failed:”.
 - **Retrying Create is always safe.** If Sign.net's answer was lost, the next run looks for the
   portal before trying again, so it never makes a second one. It links a portal only if it fits the
   lost call: on the address the call asked for, created since the call, and owned by the email
   address the call gave (the client's at the time, even if it has changed since). A portal with no
   owner yet fits only on a later run than the call's, because right after the call it may be another
-  order's, whose owner is still to come. No portal fits while another service of this WHMCS has a
-  call in doubt for the same address. Any other portal on that address is reported as already in
-  use; if it is yours, link it with **Link existing portal**. Leave the portal address as it is
-  until that run. A run on a changed address still looks at the old one first: it links the portal
-  the call made there rather than make a second, and it keeps the new address waiting while the call
-  may still be running (ten minutes after it was sent), or while a portal created on the old address
-  since the call might be the call's. The message then says how to go on.
+  order's, whose owner is still to come. That run then makes the client its owner, so that somebody
+  can sign in to it. No portal fits while another service of this WHMCS has a call in doubt for the
+  same address. Any other portal on that address is reported as already in use; if it is yours, link
+  it with **Link existing portal**. Leave the portal address as it is until that run. A run on a
+  changed address still looks at the old one first: it links the portal the call made there rather
+  than make a second, and it keeps the new address waiting while the call may still be running (ten
+  minutes after it was sent), or while a portal created on the old address since the call might be
+  the call's. The message then says how to go on.
+- **Terminating after a lost answer** looks for the portal first too. If Sign.net made none, Terminate
+  succeeds and nothing is left behind. If it made one, the service is linked to it, and Terminate goes on
+  as for any other portal: the product's *Automated termination* setting decides. While the call may still
+  be running, Terminate says when to run it again. Do not run **Create** for an order you are ending: with
+  no portal there, it would make one. If you delete the WHMCS service instead, the dashboard lists its
+  address for as long as Sign.net may have a portal on it that no service manages.
+- **"Another command on this service is still running…"**: the plugin runs the commands on one service
+  one after the other. This one waited five seconds for the one before it, then gave up, and has
+  changed nothing. Run it again in a minute.
 - **"…was made for a WHMCS service since deleted…"**: WHMCS gave this service the id of a deleted
   service whose portal is still live. MySQL 5.7 and MariaDB before 10.2.4 can reuse the newest id
   after a restart, and an import can too. The plugin knows each service by the WHMCS order it came
-  from, so it leaves that portal alone and refuses every action on the service until you click
+  from, and one without an order, such as an import may add, by its registration date. So it leaves
+  that portal alone and refuses every action on the service until you click
   **Unlink (keeps the portal)**; Create then gives the service a portal of its own. Unlinking leaves
   the old portal live, but WHMCS then lists it nowhere, the dashboard included, so note its address
   and tenant id first: the message and the dashboard give both, and so does the activity log entry
-  Unlink writes. Then delete the portal in the Sign.net console, or link it to the service it
-  belongs to with **Link existing portal**.
-- **"The API key lacks a scope"**: create a key with all three scopes and paste it into the server's
-  Password field.
-- **Token minting is paused**: Sign.net allows five tokens per fifteen minutes per address, and the
-  plugin shares one token across WHMCS. A refused key is paused for five minutes at that address:
-  correct the key or the hostname and run **Test Connection**, which tries a corrected one straight
-  away. A pause because that limit was reached lasts until the time the message gives.
+  Unlink writes. Then delete the portal in your Sign.net console, with **Deprovision** on its Accounts
+  list, or link it to the service it belongs to with **Link existing portal**. A service without an order
+  also gets this message when you change its registration date while its *Username* does not hold its
+  portal's tenant id. Put the tenant id there and save, and the service manages its portal again.
+- **"Not deleted: …"**, though the client asked to cancel: a request counts only if it was made on or after
+  the service's registration date, and after the day the service's last portal was deleted. WHMCS keeps old
+  requests, which may be about a deleted service with the same id, or about the portal the service had
+  before. Correct the registration date if it is wrong, or click **Allow deletion**, then run **Terminate**.
+  WHMCS may not take another request while an old one is there: its API does not. To let the client ask again,
+  void the old one with its **X** under **Clients → Cancellation Requests**.
+- **"The Sign.net API key lacks a scope this needs…"**: create a key with all three scopes and paste it into the
+  server's Password field.
+- **"The Sign.net API key may only be used from certain addresses…"**: the key is limited to a list of
+  addresses, and Sign.net saw your WHMCS server call from another. Use a key without a list, or add that address
+  to the key's list. A hosting provider may send your server's calls from an address other than your website's;
+  they can tell you which.
+- **Token minting is paused**: Sign.net refused the key, so the plugin waits five minutes before asking
+  about that key at that address again. Correct the key or the hostname and run **Test Connection**,
+  which tries a corrected one straight away. A key refused because of your server's address is paused for
+  five minutes too.
+- **"Sign.net limits how often one IP address may ask for access tokens…"**: Sign.net allows five such
+  requests per fifteen minutes from one address, whichever keys they are for, so another key does not help.
+  Wait until the time the message gives. The plugin shares one token per key across WHMCS and renews it
+  about hourly, so look for a server record whose key Sign.net keeps refusing, or for another WHMCS behind the
+  same address.
 
 ## Upgrading
 
-Copy the new release's module folders over the old ones. WHMCS runs the addon's upgrade when its
+If you have limited WHMCS's database user, as WHMCS suggests for daily use, give it back the `ALTER`, `CREATE`
+and `INDEX` privileges first. Without them the plugin cannot update its tables, and every Sign.net command fails
+with a database error until it can. Take them away again once the addon's Dashboard opens.
+
+Copy both of the new release's module folders over the old ones, one right after the other: while only one of them
+is new, the plugin's hooks fail and write errors to the activity log. WHMCS runs the addon's upgrade when its
 version changes, which adds any new tables or columns and never removes any. It also records the
 WHMCS order each existing link's service came from, so that a newer service WHMCS gives a deleted
 service's id never takes over its portal, and encodes the names of add-on options that earlier
-versions stored plain, the way WHMCS stores text, so the order form shows them as typed.
+versions stored plain, the way WHMCS stores text, so the order form shows them as typed. A service
+without an order is known by its registration date instead, which the plugin records the next time
+the service is opened, or a command is run on it.
 
 Earlier versions did not record when WHMCS's own suspension of a portal began, which is how the
 plugin now tells it from a suspension made outside WHMCS. So the first time the plugin reads such a
@@ -229,7 +441,57 @@ portal from Sign.net, it takes the portal's suspension as WHMCS's only if it car
 WHMCS recorded for suspending the service; otherwise the suspension was made outside WHMCS, and
 WHMCS no longer lifts it on its own.
 
-## WHMCS 8.13 and 9.0
+Nor did they record when a portal was deleted, and WHMCS keeps a cancellation request it has acted on. If the
+portal of a service was deleted because its client cancelled, and the service got a new portal before you upgraded,
+void the old request with its **X** under **Clients → Cancellation Requests**. While it is there, **Terminate** takes
+it for a request to delete the new portal, and an overdue invoice is enough for WHMCS to run Terminate.
 
-The plugin supports both. WHMCS 9.0 needs PHP 8.2 or later; 8.13 runs on PHP 8.1 to 8.3. Its
-templates use only Smarty features WHMCS 9's Smarty 4 still supports.
+Earlier versions did not keep the name and owner of a portal you linked with **Link existing portal**, so the
+client area shows none. Click **Unlink (keeps the portal)** on that service, then **Link existing portal**, to
+fill them in. Do not do this while the service is suspended: the plugin would then take the suspension as one made
+outside WHMCS, and WHMCS would not lift it when the client pays.
+
+A service you unlinked with an earlier version still has that portal's tenant id in its *Username*. Empty it
+before you link the service to another portal.
+
+The upgrade never changes the *Sign.net Portal Welcome* email, because you may have edited it. The one earlier
+versions installed names Sign.net, which your customers may not know, and says that an expired link "can be resent
+from this service", which only you can do. To take the new wording, open **System Settings → Email Templates →
+Sign.net Portal Welcome**, set its subject to "Your portal has been set up", take "Sign.net" out of its first line,
+and replace two paragraphs:
+
+- the one that starts "We are still connecting", with:
+
+  > The portal does not open yet. It opens once the DNS records for {$signnet_portal_host} are in place and have
+  > been confirmed.
+
+- the one that starts "Sign.net has emailed", with:
+
+  > {$signnet_owner_email}, the portal's owner, is sent a separate email with a link to set a password: look for one
+  > from {$signnet_portal_name}. The link opens once the DNS records are in place, and works for 24 hours after it
+  > was sent. If it has expired, or stops working, open the portal's sign-in page and ask for a new password there,
+  > or contact us.
+
+## Removing the plugin
+
+Removing the plugin deletes nothing in Sign.net. Your customers' portals stay live and you are still
+billed for them, but WHMCS can no longer suspend or delete them. So first delete the portals that should go, as
+[Terminating](#terminating) says, and look after the others in your Sign.net console.
+
+1. Retire the products that use the *Sign.net Private Label* module: tick **Retired** on each one's **Details**
+   tab, so nobody orders one any more.
+2. Back up WHMCS's files and database.
+3. **System Settings → Addon Modules → Sign.net Reseller → Deactivate.** Do this before you delete any
+   file.
+4. Delete both folders, `modules/addons/signnet_reseller/` and `modules/servers/signnet/`.
+5. Revoke the server's API key in your Sign.net console (**API → Keys**), unless something else uses it.
+
+The plugin's tables stay in WHMCS's database: `mod_signnet_services`, which says which portal each
+service has, `mod_signnet_tokens` and `mod_signnet_cache`. So if you install the plugin again, your
+services still have their portals. Your products, the server and the "Sign.net Portal Welcome" email
+template stay too, until you delete them in WHMCS.
+
+## WHMCS and PHP versions
+
+The plugin runs on WHMCS 8.13 (PHP 8.1 to 8.3), 9.0 (PHP 8.2 or 8.3) and 9.1 (PHP 8.2 to 8.4). Its
+templates use only Smarty features that both WHMCS 8's Smarty 3 and WHMCS 9's Smarty 4 support.

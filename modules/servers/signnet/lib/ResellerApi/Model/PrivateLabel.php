@@ -52,10 +52,10 @@ final class PrivateLabel
             $payload->intOrNull('suspendedAt'),
             $payload->stringOrNull('suspendedBy'),
             $payload->stringOrNull('suspendReason'),
-            $payload->decodeOrNull('owner', PortalOwner::fromArray(...)),
+            $payload->decodeOrNull('owner', [PortalOwner::class, 'fromArray']),
             $payload->int('memberCount'),
-            $payload->decodeOrNull('assignment', Assignment::fromArray(...)),
-            $payload->decode('domainSetup', DomainSetup::fromArray(...)),
+            $payload->decodeOrNull('assignment', [Assignment::class, 'fromArray']),
+            $payload->decode('domainSetup', [DomainSetup::class, 'fromArray']),
         );
     }
 

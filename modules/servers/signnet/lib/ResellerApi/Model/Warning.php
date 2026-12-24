@@ -11,11 +11,16 @@ use SignNet\ResellerApi\Internal\Payload;
  */
 final class Warning
 {
+    /**
+     * @param int|null $bundleSize How many units past the allowance Sign.net bills together; 0 when it bills none,
+     *     null when that is not known. Sign.net's own warnings leave it out.
+     */
     public function __construct(
         public readonly string $itemCode,
         public readonly int $requested,
         public readonly int $remaining,
         public readonly int $excess,
+        public readonly ?int $bundleSize = null,
     ) {
     }
 

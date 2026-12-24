@@ -141,6 +141,14 @@ function signnet_resendOwnerInvite(array $params): string
 /**
  * @param array<string, mixed> $params
  */
+function signnet_allowDeletion(array $params): string
+{
+    return \SignNet\Whmcs\Module\ServerModule::customAction($params, 'allowDeletion');
+}
+
+/**
+ * @param array<string, mixed> $params
+ */
 function signnet_linkPortal(array $params): string
 {
     return \SignNet\Whmcs\Module\ServerModule::customAction($params, 'linkPortal');

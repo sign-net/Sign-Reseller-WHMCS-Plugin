@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SignNet\Whmcs\Db;
 
 use SignNet\Whmcs\Provisioning\HostnameNormalizer;
+use SignNet\Whmcs\Version;
 use WHMCS\Database\Capsule;
 
 /**
@@ -12,6 +13,12 @@ use WHMCS\Database\Capsule;
  */
 final class WhmcsServices
 {
+    /** WHMCS's statuses for a service it has set up and goes on billing. */
+    public const BILLED_STATUSES = ['Active', 'Suspended'];
+
+    /** WHMCS's status for a service that is paid in full: the client keeps it, and WHMCS invoices it no more. */
+    public const COMPLETED = 'Completed';
+
     /** WHMCS's statuses for a service it has ended and no longer bills. */
     public const ENDED_STATUSES = ['Cancelled', 'Terminated', 'Fraud'];
 
@@ -30,6 +37,27 @@ final class WhmcsServices
     }
 
     /**
+     * The server the link's service is on now, which may have changed since its portal was made; null once WHMCS has
+     * deleted that service, and perhaps given its id to a newer one.
+     */
+    public static function serverOf(ServiceLink $link): ?int
+    {
+        $service = Rows::first(Capsule::table('tblhosting')->where('id', $link->serviceId));
+
+        return $service !== null && $link->isFor(ServiceIdentity::fromRow($service)) ? (int) $service['server'] : null;
+    }
+
+    /** Whether the service's product sells portals with this module. */
+    public static function isPortals(int $serviceId): bool
+    {
+        return Capsule::table('tblhosting')
+            ->join('tblproducts', 'tblproducts.id', '=', 'tblhosting.packageid')
+            ->where('tblhosting.id', $serviceId)
+            ->where('tblproducts.servertype', Version::MODULE)
+            ->exists();
+    }
+
+    /**
      * The reason WHMCS recorded for suspending the service, empty when it has none.
      */
     public static function suspendReason(int $serviceId): string
@@ -38,15 +66,15 @@ final class WhmcsServices
     }
 
     /**
-     * The WHMCS order the service was made by (0 for one made without an order), or null when the
-     * service no longer exists. An administrator's edits of a service never change it, moving the
-     * service to another client included.
+     * What tells the service with this id from another that had it, or null when no service has it.
      */
-    public static function orderId(int $serviceId): ?int
+    public static function identity(int $serviceId): ?ServiceIdentity
     {
-        $service = Rows::first(Capsule::table('tblhosting')->where('id', $serviceId)->select('orderid'));
+        $service = Rows::first(
+            Capsule::table('tblhosting')->where('id', $serviceId)->select('orderid', 'regdate', 'username'),
+        );
 
-        return $service === null ? null : (int) ($service['orderid'] ?? 0);
+        return $service === null ? null : ServiceIdentity::fromRow($service);
     }
 
     /**
@@ -70,5 +98,17 @@ final class WhmcsServices
         Capsule::table('tblhosting')
             ->where('id', $link->serviceId)
             ->update(['username' => (string) $link->tenantId, 'domain' => $link->hostname]);
+    }
+
+    /**
+     * Takes the tenant id of a portal the service no longer manages out of its Username, where it would
+     * still name the portal to link. The Domain stays, so linking the portal again finds it.
+     */
+    public static function forgetPortal(ServiceLink $link): void
+    {
+        Capsule::table('tblhosting')
+            ->where('id', $link->serviceId)
+            ->where('username', (string) $link->tenantId)
+            ->update(['username' => '']);
     }
 }
