@@ -13,10 +13,10 @@ use SignNet\ResellerApi\Exception\ServerException;
 use SignNet\ResellerApi\Exception\TransportException;
 use SignNet\ResellerApi\Model\AssignedAddon;
 use SignNet\ResellerApi\Model\Assignment;
-use SignNet\ResellerApi\Model\DnsRecord;
 use SignNet\ResellerApi\Model\PrivateLabel;
 use SignNet\ResellerApi\ResellerClient;
 use SignNet\Whmcs\Db\Cache;
+use SignNet\Whmcs\Provisioning\DomainState;
 use SignNet\Whmcs\Support\ErrorText;
 
 /**
@@ -160,19 +160,7 @@ final class PortalCache
             ],
             'memberCount' => $label->memberCount,
             'assignment' => $label->package === null ? null : self::assignmentToArray($label->package),
-            'domainSetup' => [
-                'attached' => $label->domainSetup->attached,
-                'verified' => $label->domainSetup->verified,
-                'records' => array_map(
-                    static fn (DnsRecord $record): array => [
-                        'type' => $record->type,
-                        'name' => $record->name,
-                        'value' => $record->value,
-                    ],
-                    $label->domainSetup->records,
-                ),
-                'note' => $label->domainSetup->note,
-            ],
+            'domainSetup' => DomainState::toArray($label->domainSetup),
         ];
     }
 
