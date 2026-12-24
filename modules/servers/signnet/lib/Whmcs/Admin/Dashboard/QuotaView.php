@@ -34,7 +34,7 @@ final class QuotaView
         'Remaining is what you can still promise to portals now. Your bill counts the most each portal was given '
             . 'since the %1$s began, or what it used if that is more, deleted portals included. So deleting a portal, '
             . 'or moving it to a smaller package, frees allowance at once but %2$s.',
-        'Used outside packages is what your own team used, and what private labels used beyond their packages. '
+        'Used outside packages is what your own team used, and what portals used beyond their packages. '
             . 'Sign.net takes it from your allowance, as it does an allocation.',
         'Used counts documents and notarisations since the %1$s began. Templates are what is held now; seats may be '
             . 'the most held at once since then.',

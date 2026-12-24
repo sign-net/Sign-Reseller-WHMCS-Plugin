@@ -8,6 +8,7 @@ Notable changes to the plugin, newest first. The format follows
 
 ### Added
 
+- The plugin runs on WHMCS 9.1, and on PHP 8.4.
 - **Allow deletion**, a new button on the service page, lets one **Terminate** within an hour delete a portal
   its product protects. The button deletes nothing itself.
 - The dashboard lists more of what needs you:
@@ -35,6 +36,9 @@ Notable changes to the plugin, newest first. The format follows
   cycle of your own Sign.net plan, and the forms warn you when a package or add-on is billed on another cycle.
 - A package's edit page says how many portals hold it, and that new quantities only reach portals given the
   package afterwards.
+- The page that makes a WHMCS product from a package, and the installation guide, say to offer only larger packages
+  as upgrades: WHMCS credits a customer who moves to a smaller one, but Sign.net bills you for the most their portal
+  held in your plan's cycle.
 - The Packages and Add-ons pages name the products that still sell an archived package or offer an archived
   add-on. The Add-ons page also points out options that have no maximum, that WHMCS charges wrongly on a
   product, or that have no price in one of your currencies.
@@ -48,8 +52,6 @@ Notable changes to the plugin, newest first. The format follows
 
 - A product's *Automated termination* setting now holds for every **Terminate**, whoever runs it. Retrying
   refused terminations from WHMCS's module queue used to delete the very portals the setting protects.
-- **Unsuspend** lifts a suspension made in your Sign.net console only when you run it on the service's own page.
-  A retry from the module queue, or a payment you record in the admin area, leaves that suspension in place.
 - **Terminate** looks for the portal of a provisioning call Sign.net never answered. It used to send you to
   **Create**, which could make a portal for an order the client had just given up.
 - Commands on one service run one after the other. One that finds another still running after five seconds
@@ -58,16 +60,14 @@ Notable changes to the plugin, newest first. The format follows
   client's.
 - **Unlink (keeps the portal)** names the portal's tenant id in the activity log, and empties the service's
   Username, so the service can be linked to another portal by the address in its Domain.
-- **Create** on a service whose portal was deleted gives it a new portal, and **Link existing portal** can link
-  it to another.
 - Sign.net now frees the address of a deleted portal whose domain was never connected, so the plugin no longer
   refuses such an address. It also lets go of the address of an order that was cancelled before it got a portal.
 - A change of package or add-ons is checked as a whole before anything changes. One that would go past your
   allowance is held, and the portal keeps its package, its add-ons and the credit it carries.
 - An approval covers no more than the figures it was given for. An order or a change that would go further past
   your allowance by then is held again.
-- An order whose portal's owner would take the last seat too many is held. The owner takes a seat before the
-  package arrives, so such an order used to go past the allowance without a word.
+- An order is held when its portal's owner would take one seat more than your allowance has left. The owner takes a
+  seat before the package arrives, so such an order used to go past the allowance without a word.
 - An order that cannot be sold, because its package or an add-on is archived or your reseller account is on no
   plan, now stops before the portal is made on products that confirm automatically too.
 - An archived package can no longer be made into a WHMCS product or linked to one. The page says to activate it
@@ -108,7 +108,8 @@ Notable changes to the plugin, newest first. The format follows
 - The module writes a portal's tenant id and address to its WHMCS service only when they are in the form
   Sign.net issues them. Otherwise the command says so and leaves the service's Username and Domain as they were.
 - Upgrading adds nine columns to the plugin's service table and one to its token table, and records the WHMCS
-  order of each existing link's service.
+  order of each existing link's service. WHMCS's database user needs the `ALTER`, `CREATE` and `INDEX` privileges
+  for it.
 
 ### Fixed
 
@@ -189,8 +190,9 @@ Notable changes to the plugin, newest first. The format follows
   **Suspend** succeed for such a portal, every other command says to run Create or Terminate, and the dashboard
   lists the service while its client is still billed.
 - A portal Sign.net has moved to another reseller account is no longer reported as deleted.
-- WHMCS's automatic unsuspension, such as after the client pays an overdue invoice, now lifts only the suspension
-  WHMCS made, and reads the portal from Sign.net first. A suspension made in your Sign.net console, whether before
+- An **Unsuspend** you do not run on the service's own page now lifts only the suspension WHMCS made, and reads the
+  portal from Sign.net first. That is WHMCS's automatic one, such as after the client pays an overdue invoice, a retry
+  from the module queue, or a payment you record. A suspension made in your Sign.net console, whether before
   WHMCS suspended the service or since in place of its own, or one Sign.net made, is left in place, including on
   services an earlier version suspended. A portal that is no longer suspended is left as it is, and the
   unsuspension succeeds. The dashboard lists such services as *Suspended outside WHMCS*, and says that only
@@ -252,8 +254,8 @@ Notable changes to the plugin, newest first. The format follows
   the address attached.
 - The dashboard no longer says *Nothing needs your attention.* in green when a server's portals could not be read
   from Sign.net.
-- Linking a product from another module no longer takes that module's settings for the over-allowance and
-  termination ones.
+- Linking a product that was on another module before no longer takes that module's old settings for the
+  over-allowance and termination ones.
 - New portals get the support and website URLs exactly as you typed them, ampersands included, and product, product
   group and server group names show as you typed them.
 - A failed save of an add-on already attached to a portal still shows what it grants, and a description of several
