@@ -110,7 +110,13 @@ final class ProductForms
             AdminHtml::select('usage', ProductSettings::USAGE_CHOICES, $request->post('usage')),
             'To charge for use past the package, turn on and price the metrics on the product\'s Module Settings tab '
                 . 'too.',
-        );
+        )
+            . AdminHtml::field(
+                'People on the portal',
+                AdminHtml::select('people', ProductSettings::PEOPLE_CHOICES, $request->post('people')),
+                'You are billed for every person past your allowance, so charge for extra seats before you let '
+                    . 'customers add any number.',
+            );
     }
 
     private static function linkForm(AdminRequest $request, Package $package): string

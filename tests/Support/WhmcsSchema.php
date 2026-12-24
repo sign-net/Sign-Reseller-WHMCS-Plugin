@@ -33,6 +33,7 @@ final class WhmcsSchema
             $table->increments('id');
             $table->string('firstname')->default('');
             $table->string('lastname')->default('');
+            $table->string('companyname')->default('');
         });
 
         $schema->create('tblservers', static function (Blueprint $table): void {
@@ -72,6 +73,7 @@ final class WhmcsSchema
             $table->text('configoption2');
             $table->text('configoption3');
             $table->text('configoption4')->default('');
+            $table->text('configoption5')->default('');
         });
     }
 

@@ -30,6 +30,14 @@ final class AdminHtml
     }
 
     /**
+     * The address of a service's page in WHMCS's admin area.
+     */
+    public static function serviceUrl(int $clientId, int $serviceId): string
+    {
+        return sprintf('clientsservices.php?userid=%d&id=%d', $clientId, $serviceId);
+    }
+
+    /**
      * A POST form carrying WHMCS's CSRF token.
      *
      * @param array<string, string|bool> $attributes
@@ -48,17 +56,29 @@ final class AdminHtml
         return self::form($action, self::submit($text, 'btn btn-default btn-sm'), ['style' => 'display:inline-block']);
     }
 
-    public static function submit(string $text, string $class = 'btn btn-primary'): string
+    /**
+     * @param string $name What a screen reader calls it, for one of several buttons with the same text.
+     */
+    public static function submit(string $text, string $class = 'btn btn-primary', string $name = ''): string
     {
-        return '<button type="submit" class="' . Html::escape($class) . '">' . Html::escape($text) . '</button>';
+        return '<button' . self::attributes(['type' => 'submit', 'class' => $class, 'aria-label' => $name]) . '>'
+            . Html::escape($text) . '</button>';
     }
 
     /**
-     * A labelled form row.
+     * A labelled form row. The label is that of its first control, unless they have labels of their own, as
+     * checkboxes do.
      */
     public static function field(string $label, string $controlHtml, string $help = ''): string
     {
-        return '<div class="form-group"><label>' . Html::escape($label) . '</label>' . $controlHtml
+        $for = '';
+        if (!str_contains($controlHtml, '<label')) {
+            $id = 'signnet-' . substr(sha1($label . $controlHtml), 0, 8);
+            $for = ' for="' . $id . '"';
+            $controlHtml = preg_replace('/<(input|select|textarea)\b/', '<$1 id="' . $id . '"', $controlHtml, 1);
+        }
+
+        return '<div class="form-group"><label' . $for . '>' . Html::escape($label) . '</label>' . $controlHtml
             . ($help === '' ? '' : '<p class="help-block">' . Html::escape($help) . '</p>') . '</div>';
     }
 

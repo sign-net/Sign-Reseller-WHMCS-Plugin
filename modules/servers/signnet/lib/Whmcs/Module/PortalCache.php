@@ -5,19 +5,13 @@ declare(strict_types=1);
 namespace SignNet\Whmcs\Module;
 
 use SignNet\ResellerApi\Exception\ApiException;
-use SignNet\ResellerApi\Exception\ErrorCode;
-use SignNet\ResellerApi\Exception\ForbiddenException;
 use SignNet\ResellerApi\Exception\PrivateLabelGoneException;
-use SignNet\ResellerApi\Exception\RateLimitedException;
-use SignNet\ResellerApi\Exception\ServerException;
-use SignNet\ResellerApi\Exception\TransportException;
 use SignNet\ResellerApi\Model\AssignedAddon;
 use SignNet\ResellerApi\Model\Assignment;
 use SignNet\ResellerApi\Model\PrivateLabel;
 use SignNet\ResellerApi\ResellerClient;
 use SignNet\Whmcs\Db\Cache;
 use SignNet\Whmcs\Provisioning\DomainState;
-use SignNet\Whmcs\Support\ErrorText;
 
 /**
  * A server's portals as Sign.net reports them, each read at most once a minute: the service page and
@@ -34,8 +28,6 @@ use SignNet\Whmcs\Support\ErrorText;
 final class PortalCache
 {
     private const TTL_SECONDS = 60;
-    private const UNAVAILABLE_TTL_SECONDS = 60;
-    private const RATE_LIMITED_MAX_TTL_SECONDS = 3_600;
 
     public function __construct(private readonly int $serverId)
     {
@@ -77,9 +69,7 @@ final class PortalCache
         try {
             $label = $client->getPrivateLabel($tenantId);
         } catch (ApiException $exception) {
-            if (self::isRemembered($exception)) {
-                Cache::put($key, ['unavailable' => ErrorText::describe($exception)], self::unavailableTtl($exception));
-            }
+            FailedRead::keep($key, $exception);
             throw $exception;
         }
         Cache::put($key, self::toArray($label), self::TTL_SECONDS);
@@ -102,33 +92,13 @@ final class PortalCache
         if ($cached === null) {
             return null;
         }
-        if (isset($cached['unavailable'])) {
-            throw new PortalUnavailableException(is_string($cached['unavailable']) ? $cached['unavailable'] : '');
-        }
+        FailedRead::check($cached);
         try {
             return PrivateLabel::fromArray($cached);
         } catch (\UnexpectedValueException) {
             // Written by an older version of the plugin: read it again.
             return null;
         }
-    }
-
-    private static function isRemembered(ApiException $exception): bool
-    {
-        return $exception instanceof RateLimitedException
-            || $exception instanceof ServerException
-            || $exception instanceof TransportException
-            || ($exception instanceof ForbiddenException && $exception->errorCode === ErrorCode::FORBIDDEN);
-    }
-
-    /**
-     * A minute, or as long as Sign.net asks when it is rate limiting, up to an hour.
-     */
-    private static function unavailableTtl(ApiException $exception): int
-    {
-        $retryAfter = $exception instanceof RateLimitedException ? (int) $exception->retryAfterSeconds : 0;
-
-        return min(max(self::UNAVAILABLE_TTL_SECONDS, $retryAfter), self::RATE_LIMITED_MAX_TTL_SECONDS);
     }
 
     private function key(string $tenantId): string

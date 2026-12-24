@@ -54,4 +54,12 @@ final class PortalUser
     {
         return $this->role === self::ROLE_OWNER;
     }
+
+    /**
+     * Sign.net removes neither the owner nor an administrator.
+     */
+    public function canBeRemoved(): bool
+    {
+        return $this->role === self::ROLE_MEMBER;
+    }
 }

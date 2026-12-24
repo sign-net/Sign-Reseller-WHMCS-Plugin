@@ -139,6 +139,15 @@ final class ErrorTextTest extends TestCase
             'Sign.net refused a web address. Enter it in full, such as https://help.example.com; a new portal takes '
                 . 'its web addresses from the addon\'s settings.',
         ];
+        yield 'a portal, named by its address, that is not the reseller\'s' => [
+            new NotFoundException('x', 400, 'unauthorized'),
+            'Sign.net refused: that is not one of your live portals. It may have been deleted in your Sign.net '
+                . 'console.',
+        ];
+        yield 'an administrator Sign.net does not remove' => [
+            new ConflictException('x', 400, 'cannot_remove_owner'),
+            'Sign.net does not remove a portal\'s owner or another of its administrators.',
+        ];
         yield 'not a live portal' => [
             new ValidationException('x', 400, 'invalid_target'),
             'Sign.net refused: that is not one of your live portals. It may have been deleted in your Sign.net '
@@ -240,7 +249,8 @@ final class ErrorTextTest extends TestCase
             'NO_SUBSCRIPTION', 'NOT_ASSIGNED', 'ALREADY_ASSIGNED', 'ALREADY_ATTACHED', 'INVALID_QUANTITY',
             'CONFIRMATION_INVALID', 'CONFIRMATION_EXPIRED',
             // The people on a portal.
-            'INVALID_EMAIL', 'INVALID_NAME', 'SEAT_QUOTA_REACHED', 'USER_NOT_FOUND',
+            'UNAUTHORIZED', 'DOMAIN_NOT_FOUND', 'INVALID_EMAIL', 'INVALID_NAME', 'SEAT_QUOTA_REACHED',
+            'USER_NOT_FOUND', 'CANNOT_REMOVE_OWNER',
         ];
         foreach ($codes as $code) {
             yield $code => [$code];

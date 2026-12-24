@@ -21,6 +21,10 @@ final class ProductSettings
     public const USAGE_SHOWN = 'shown';
     public const USAGE_CHARGED = 'charged';
 
+    public const PEOPLE_HIDDEN = 'hidden';
+    public const PEOPLE_WITHIN_SEATS = 'within_seats';
+    public const PEOPLE_ANY_NUMBER = 'any_number';
+
     /** The choices of each setting, as key => label. The first is what a product with nothing stored has. */
     public const OVER_ALLOWANCE_CHOICES = [
         self::OVER_ALLOWANCE_HOLD => 'Hold for approval',
@@ -39,18 +43,27 @@ final class ProductSettings
         self::USAGE_CHARGED => 'Shown to customers, and extra use counted for charging',
     ];
 
+    public const PEOPLE_CHOICES = [
+        self::PEOPLE_HIDDEN => 'Not shown to customers',
+        self::PEOPLE_WITHIN_SEATS => 'Customers can add people while they have seats free',
+        self::PEOPLE_ANY_NUMBER => 'Customers can add any number of people',
+    ];
+
     /**
      * @param string|null $packageId The Sign.net package the product sells; null when none is set.
      * @param string $overAllowance What happens to an order that would take the reseller past its allowance.
      * @param string $termination When Terminate may delete the portal, whoever runs it.
      * @param string $usage Whether customers see what their portal used, and whether use past the package is counted
      *     for WHMCS to charge.
+     * @param string $people Whether customers manage the people on their portal in WHMCS, and whether they may add
+     *     more than their package has seats for.
      */
     public function __construct(
         public readonly ?string $packageId,
         public readonly string $overAllowance = self::OVER_ALLOWANCE_HOLD,
         public readonly string $termination = self::TERMINATE_ON_CANCELLATION_REQUEST,
         public readonly string $usage = self::USAGE_HIDDEN,
+        public readonly string $people = self::PEOPLE_HIDDEN,
     ) {
     }
 
@@ -68,6 +81,7 @@ final class ProductSettings
             $choice(2, self::OVER_ALLOWANCE_CHOICES),
             $choice(3, self::TERMINATION_CHOICES),
             $choice(4, self::USAGE_CHOICES),
+            $choice(5, self::PEOPLE_CHOICES),
         );
     }
 
@@ -101,6 +115,7 @@ final class ProductSettings
             'configoption2' => $this->overAllowance,
             'configoption3' => $this->termination,
             'configoption4' => $this->usage,
+            'configoption5' => $this->people,
         ];
     }
 
@@ -112,6 +127,19 @@ final class ProductSettings
     public function chargesExtraUse(): bool
     {
         return $this->usage === self::USAGE_CHARGED;
+    }
+
+    public function letsCustomersManagePeople(): bool
+    {
+        return $this->people !== self::PEOPLE_HIDDEN;
+    }
+
+    /**
+     * Whether customers may add only as many people as their package has seats for.
+     */
+    public function keepsPeopleWithinSeats(): bool
+    {
+        return $this->people !== self::PEOPLE_ANY_NUMBER;
     }
 
     public function confirmsOverAllowance(): bool

@@ -16,7 +16,7 @@ final class ApiKeyView
 {
     private const SCOPES = [
         Scope::READ => 'Read your catalogue, allowance and portals',
-        Scope::PROVISION => 'Create, suspend and delete portals',
+        Scope::PROVISION => 'Create, suspend and delete portals, and manage their people',
         Scope::PACKAGES => 'Manage packages and add-ons, and assign them to portals',
     ];
 

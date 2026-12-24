@@ -7,6 +7,7 @@ namespace SignNet\Whmcs\Admin;
 use SignNet\Whmcs\Admin\Addons\AddonsPage;
 use SignNet\Whmcs\Admin\Dashboard\DashboardPage;
 use SignNet\Whmcs\Admin\Packages\PackagesPage;
+use SignNet\Whmcs\Admin\Portals\PortalsPage;
 use SignNet\Whmcs\Db\Schema;
 use SignNet\Whmcs\Support\ErrorText;
 use SignNet\Whmcs\Support\Settings;
@@ -21,6 +22,9 @@ final class AdminRouter
     public const NO_SERVER = 'Add a Sign.net server first (System Settings > Servers), with the API host as '
         . 'Hostname and the snk_ key as Password.';
 
+    /** The addon's address in WHMCS's admin area. */
+    public const URL = 'addonmodules.php?module=' . Version::ADDON;
+
     private const ONE_OF_SEVERAL = 'These pages show the Sign.net account of the server "%s", chosen under System '
         . 'Settings > Addon Modules. Only the lists of portals cover all your servers.';
 
@@ -28,6 +32,7 @@ final class AdminRouter
         'dashboard' => 'Dashboard',
         'packages' => 'Packages',
         'addons' => 'Add-ons',
+        PortalsPage::PAGE => 'Portals',
     ];
 
     /**
@@ -39,7 +44,7 @@ final class AdminRouter
     {
         $moduleLink = $vars['modulelink'] ?? null;
         $request = new AdminRequest(
-            is_string($moduleLink) ? $moduleLink : 'addonmodules.php?module=' . Version::ADDON,
+            is_string($moduleLink) ? $moduleLink : self::URL,
             $method,
             $query,
             $post,
@@ -84,6 +89,7 @@ final class AdminRouter
         return match ($page) {
             'packages' => new PackagesPage($server),
             'addons' => new AddonsPage($server),
+            PortalsPage::PAGE => new PortalsPage(),
             default => new DashboardPage($server, $settings),
         };
     }

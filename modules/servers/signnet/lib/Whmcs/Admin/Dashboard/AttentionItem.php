@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace SignNet\Whmcs\Admin\Dashboard;
 
+use SignNet\Whmcs\Admin\AdminHtml;
+
 /**
  * One thing on the dashboard's attention list.
  */
@@ -32,6 +34,6 @@ final class AttentionItem
             return null;
         }
 
-        return sprintf('clientsservices.php?userid=%d&id=%d', $this->clientId, $this->serviceId);
+        return AdminHtml::serviceUrl($this->clientId, $this->serviceId);
     }
 }
