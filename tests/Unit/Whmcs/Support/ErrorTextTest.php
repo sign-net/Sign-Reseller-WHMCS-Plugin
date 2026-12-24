@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SignNet\Tests\Unit\Whmcs\Support;
 
+use Illuminate\Database\QueryException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -215,5 +216,18 @@ final class ErrorTextTest extends TestCase
             'Could not reach Sign.net: Connection timed out (request req-42)',
             ErrorText::describe($failure),
         );
+    }
+
+    #[Test]
+    public function aDatabaseFailureIsToldWithoutTheStatementAndWhatItHeld(): void
+    {
+        $failure = new QueryException(
+            'default',
+            'insert into `mod_signnet_services` (`owner_email`) values (?)',
+            ['owner@acme.test'],
+            new \PDOException('SQLSTATE[HY000]: General error: 1021 Disk full'),
+        );
+
+        self::assertSame('SQLSTATE[HY000]: General error: 1021 Disk full', ErrorText::describe($failure));
     }
 }

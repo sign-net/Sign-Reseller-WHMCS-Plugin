@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SignNet\Whmcs\Support;
 
+use Illuminate\Database\QueryException;
 use SignNet\ResellerApi\Exception\ApiException;
 use SignNet\ResellerApi\Exception\AuthenticationException;
 use SignNet\ResellerApi\Exception\ConflictException;
@@ -18,8 +19,8 @@ use SignNet\ResellerApi\Exception\TransportException;
 use SignNet\ResellerApi\Exception\ValidationException;
 
 /**
- * What to tell a WHMCS administrator when a call to Sign.net fails. The API client's messages
- * never contain the key or a token, so they are safe to show.
+ * What to tell a WHMCS administrator when a call to Sign.net, or something in WHMCS, fails. The API
+ * client's messages never contain the key or a token, so they are safe to show.
  */
 final class ErrorText
 {
@@ -40,6 +41,9 @@ final class ErrorText
                 . 'endpoint yet; it may be older than this plugin.',
             $error instanceof TransportException => 'Could not reach Sign.net: ' . $error->getMessage(),
             $error instanceof ServerException => self::server($error),
+            // The database's own words, without the statement: it holds what was read or written, such
+            // as a client's email address.
+            $error instanceof QueryException => ($error->getPrevious() ?? $error)->getMessage(),
             default => $error->getMessage(),
         };
         $requestId = $error instanceof ApiException ? $error->requestId : null;

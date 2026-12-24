@@ -256,11 +256,16 @@ final class ServerModule
 
             return AdminTab::fields($link, $label, $error, WhmcsServices::status((int) $params['serviceid']));
         } catch (\Throwable $exception) {
-            return ['Sign.net portal' => 'Unavailable: ' . Html::escape(ErrorText::describe($exception))];
+            $error = ErrorText::describe($exception);
+            PageFailureLog::note('service page', $params, $error);
+
+            return ['Sign.net portal' => 'Unavailable: ' . Html::escape($error)];
         }
     }
 
     /**
+     * The customer reads only that their portal cannot be shown; the activity log says why.
+     *
      * @param array<string, mixed> $params
      *
      * @return array<string, mixed>
@@ -278,8 +283,12 @@ final class ServerModule
                 $error !== null,
                 WhmcsServices::status($serviceId),
             );
-        } catch (\Throwable) {
+        } catch (\Throwable $exception) {
+            $error = ErrorText::describe($exception);
             $variables = ClientAreaView::variables($serviceId, null, null, true, null);
+        }
+        if ($error !== null) {
+            PageFailureLog::note('client area', $params, $error);
         }
 
         return [

@@ -201,9 +201,12 @@ Otherwise change the service's portal address first.
 - **Module log**: with module debug logging on (**System Logs → Module Log**), every call to
   Sign.net is logged, with the key and tokens masked. A failure's message ends with “(request <id>)”,
   and the same id marks that call in the module log.
-- **Activity log**: when a customer's **Check again** fails, they read only “We could not check your
-  portal's address right now. Please try again later.” The reason is in the activity log, in an entry
-  that starts “Sign.net: "Check again" on service #<id> failed:”.
+- **Activity log**: customers read only that something failed, and the activity log says why. For
+  “We could not load your portal's details right now. Please try again later.” on their service page,
+  look for an entry that starts “Sign.net: the client area could not show the portal of service
+  #<id>:”, written at most once an hour for each service. For “We could not check your portal's
+  address right now. Please try again later.”, after **Check again**, look for one that starts
+  “Sign.net: "Check again" on service #<id> failed:”.
 - **Retrying Create is always safe.** If Sign.net's answer was lost, the next run looks for the
   portal before trying again, so it never makes a second one. It links a portal only if it fits the
   lost call: on the address the call asked for, created since the call, and owned by the email

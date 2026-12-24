@@ -58,7 +58,7 @@ Use these values, so the messages you see match this guide.
 |---|---|
 | Your own packages | `QA1-START` “QA Starter”: Monthly, base price 19.00, Documents 100, Seats 5, Templates 3.<br>`QA1-PRO` “QA Pro”: Monthly, base price 49.00, Documents 500, Seats 20, Templates 10, Notarisations 20. |
 | Add-ons | `QA1-SEATS` “5 extra seats”: Monthly, 5.00 per unit, grants Seats 5.<br>`QA1-TAGS`, named `<i>QA</i> & "tags" &amp;`: Monthly, 1.00 per unit, grants Seats 1 (B10).<br>`QA1.DOT` “QA dot”: Monthly, 1.00 per unit, grants Seats 1 (B11). |
-| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p14.qa1.example.com`, as each case says. Only p01 needs DNS. |
+| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p15.qa1.example.com`, as each case says. Only p01 needs DNS. |
 
 ### On Sign.net staging
 
@@ -892,7 +892,9 @@ changes the order the plugin recorded for a service, which looks the same to it.
     deleted service's id to a newer service, which leaves this portal alone. Note its tenant id, <id>, before you
     click "Unlink (keeps the portal)" on service #<id>: after that, WHMCS lists the portal nowhere. Then terminate
     the portal in Sign.net, or link it to another service.”;
-  - the client area shows “Setting up”, and not p12's address.
+  - the client area shows “Unavailable”, and not p12's address;
+  - the activity log has one entry for these pages, however often they are opened within an hour: “Sign.net: the
+    service page could not show the portal of service #<id>:”, then the same message.
 - [ ] In step 6, both succeed. The service's Sign.net fields show p12 again, and the Dashboard no longer lists it.
 - [ ] Step 7 deletes p12.
 
@@ -1024,6 +1026,22 @@ secret).
   activating it again carries on where it left off.”
 - [ ] After activating, the services keep their Sign.net fields (G1's still reads “Deleted”), and the
   settings from A5 are kept.
+
+**I4 · normal · When Sign.net cannot be reached**
+
+1. Order and pay QA Starter on `p15.qa1.example.com`, and note the service's id.
+2. In the server from A2, change the Hostname to `signnet.invalid`, and save.
+3. A minute later, open the service as the test client, and reload the page twice.
+4. Open the service in the admin area.
+5. Put the server's Hostname back and save. On the service, click “Refresh from Sign.net”, then terminate p15.
+
+- [ ] In step 3, the page says “We could not load your portal's details right now. Please try again later.” It
+  shows Status “Unavailable”, and p15's address as plain text.
+- [ ] The activity log has one entry for step 3: “Sign.net: the client area could not show the portal of service
+  #<id>: Could not reach Sign.net: …”.
+- [ ] In step 4, “Sign.net portal” still links to the address, and “Portal status” reads “Unavailable” with the
+  same reason.
+- [ ] In step 5, both succeed.
 
 ### J. WHMCS 9.0
 
