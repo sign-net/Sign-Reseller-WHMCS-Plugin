@@ -38,11 +38,11 @@ final class RequestFactory
         );
     }
 
-    public function upload(string $path, MultipartForm $form, int $timeoutSeconds): Request
+    public function upload(string $url, MultipartForm $form, int $timeoutSeconds): Request
     {
         return new Request(
             'POST',
-            $this->config->uploadBaseUrl . $path,
+            $url,
             $this->headers() + ['Content-Type' => $form->contentType()],
             $form->body(),
             $timeoutSeconds,

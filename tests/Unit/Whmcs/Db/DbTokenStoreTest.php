@@ -33,17 +33,21 @@ final class DbTokenStoreTest extends DatabaseTestCase
     }
 
     #[Test]
-    public function itKeepsTheSlugAndTheBaseHostWithTheToken(): void
+    public function itKeepsWhatWasLearntOfTheConsoleWithTheToken(): void
     {
         $store = new DbTokenStore();
+        $token = new AccessToken('tok', [], 2_000_000_000);
 
-        $store->put(self::FINGERPRINT, new AccessToken('tok', [], 2_000_000_000, 'reseller.sign.test', 'sign.test'));
+        $store->put(self::FINGERPRINT, $token->withConsole('reseller.sign.test', 'sign.test', 'https://up.sign.test'));
         $learnt = (new DbTokenStore())->get(self::FINGERPRINT);
         $store->put(self::FINGERPRINT, new AccessToken('tok-2', [], 2_000_000_000));
         $replaced = (new DbTokenStore())->get(self::FINGERPRINT);
 
-        self::assertSame(['reseller.sign.test', 'sign.test'], [$learnt?->slug, $learnt?->baseHost]);
-        self::assertSame([null, null], [$replaced?->slug, $replaced?->baseHost]);
+        self::assertSame(
+            ['reseller.sign.test', 'sign.test', 'https://up.sign.test'],
+            [$learnt?->slug, $learnt?->baseHost, $learnt?->uploadUrl],
+        );
+        self::assertSame([null, null, null], [$replaced?->slug, $replaced?->baseHost, $replaced?->uploadUrl]);
     }
 
     #[Test]
@@ -66,13 +70,14 @@ final class DbTokenStoreTest extends DatabaseTestCase
         $store = new DbTokenStore();
         $store->put(
             self::FINGERPRINT,
-            new AccessToken('tok-secret', [], 2_000_000_000, 'reseller.sign.test', 'sign.test'),
+            new AccessToken('tok-secret', [], 2_000_000_000, 'reseller.sign.test', 'sign.test', 'https://up.sign.test'),
         );
 
         $store->clear(self::FINGERPRINT);
 
         self::assertNull($store->get(self::FINGERPRINT));
-        self::assertNull(Capsule::table(Schema::TOKENS)->where('fingerprint', self::FINGERPRINT)->value('slug'));
+        $row = (array) Capsule::table(Schema::TOKENS)->where('fingerprint', self::FINGERPRINT)->first();
+        self::assertSame([null, null], [$row['slug'], $row['upload_url']]);
         self::assertSame([], $store->baseHosts());
     }
 

@@ -123,6 +123,10 @@ final class Schema
         self::addColumn(self::TOKENS, 'base_host', static function (Blueprint $table): void {
             $table->string('base_host', 253)->nullable();
         });
+        // Where Sign.net takes files, learnt with the slug; null for the API's own address.
+        self::addColumn(self::TOKENS, 'upload_url', static function (Blueprint $table): void {
+            $table->string('upload_url', 270)->nullable();
+        });
     }
 
     private static function installCache(): void

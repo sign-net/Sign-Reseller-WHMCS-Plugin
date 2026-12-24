@@ -47,9 +47,10 @@ Nothing else is needed. The plugin loads its own classes and uses no Composer at
      the same Sign.net server start with the same ones. Left blank, they show Sign.net's own logo until
      someone uploads another.
    - **Logo upload address**: where the plugin sends logos, for every Sign.net server you have. Left blank,
-     they go to the server's own address, which may refuse files. So upload a logo yourself, on the
-     **Portals** tab, before you let customers do it. If it is refused before it reaches Sign.net's API, ask
-     Sign.net for a logo upload address and enter it here: `https://` and a host, nothing after it.
+     they go where Sign.net's API says. When it names no address they go to the server's own, which may
+     refuse files, so upload a logo yourself, on the **Portals** tab, before you let customers do it. If it
+     is refused before it reaches Sign.net's API, ask Sign.net for a logo upload address and enter it here:
+     `https://` and a host, nothing after it.
    - **Low allowance warning (%)**: below this percentage of an allowance item left, the
      dashboard warns you.
 

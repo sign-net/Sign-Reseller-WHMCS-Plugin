@@ -73,6 +73,7 @@ final class ResellerClient
 
     private readonly TokenProvider $tokens;
     private readonly AuthorizedSender $authorized;
+    private readonly ConsoleSlug $slugs;
     private readonly ConsoleSender $sender;
 
     public function __construct(
@@ -91,10 +92,8 @@ final class ResellerClient
             $this->tokens,
             $clock,
         );
-        $this->sender = new ConsoleSender(
-            $this->authorized,
-            new ConsoleSlug($this->authorized, $this->tokens, $config->timeout),
-        );
+        $this->slugs = new ConsoleSlug($this->authorized, $this->tokens, $config->timeout);
+        $this->sender = new ConsoleSender($this->authorized, $this->slugs);
     }
 
     /**
@@ -334,7 +333,9 @@ final class ResellerClient
             $form->addFile($name, $logo->contents, $logo->mimeType);
         }
 
-        $this->authorized->upload('/console/tenant/upload-logos', $form, $this->config->timeout)->requireOk();
+        $origin = $this->config->uploadBaseUrl ?? $this->slugs->uploadUrl() ?? $this->config->baseUrl;
+        $this->authorized->upload($origin . '/console/tenant/upload-logos', $form, $this->config->timeout)
+            ->requireOk();
     }
 
     /**

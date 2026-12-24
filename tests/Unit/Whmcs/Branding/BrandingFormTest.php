@@ -98,7 +98,7 @@ final class BrandingFormTest extends ModuleTestCase
     #[Test]
     public function itUploadsTheLogosThatWereChosen(): void
     {
-        $this->queueAccessToken();
+        $this->queueToken();
         $this->transport->queueData([]);
         $this->transport->queueData([]);
 
@@ -112,7 +112,7 @@ final class BrandingFormTest extends ModuleTestCase
                 . 'few hours.'),
             $notice,
         );
-        self::assertSame([R::TOKEN_CALL, 'POST /console/tenant/upload-logos'], $this->calls());
+        self::assertSame([...self::FIRST_CALLS, 'POST /console/tenant/upload-logos'], $this->calls());
         $body = (string) $this->transport->lastRequest()->body;
         self::assertStringContainsString('name="logo"', $body);
         self::assertStringNotContainsString('name="bannerLogo"', $body);

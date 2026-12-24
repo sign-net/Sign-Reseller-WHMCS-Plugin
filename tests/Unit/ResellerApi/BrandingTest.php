@@ -106,7 +106,40 @@ final class BrandingTest extends ClientTestCase
     }
 
     #[Test]
-    public function itUploadsWhereSignNetTakesFiles(): void
+    public function itUploadsWhereSignNetSaysFilesGo(): void
+    {
+        $this->storeUsableToken(slug: null);
+        $this->transport->queueData(['uploadBaseUrl' => 'https://files.sign.test'] + ApiFixtures::dashboard());
+        $this->transport->queueData(['message' => 'Logos updated successfully.']);
+        $this->transport->queueData(['message' => 'Logos updated successfully.']);
+
+        $this->client->uploadLogos(self::HOST, null, LogoImage::of(self::PNG));
+        $this->client->uploadLogos(self::HOST, null, LogoImage::of(self::PNG));
+
+        self::assertSame([
+            $this->config->baseUrl . '/console/dashboard',
+            'https://files.sign.test/console/tenant/upload-logos',
+            'https://files.sign.test/console/tenant/upload-logos',
+        ], array_map(static fn (Request $request): string => $request->url, $this->transport->requests()));
+    }
+
+    #[Test]
+    public function aLogoIsNotSentWhenSignNetCannotSayWhere(): void
+    {
+        $this->storeUsableToken(slug: null);
+        $this->transport->queue(new Response(500, [], '<html></html>'));
+
+        try {
+            $this->client->uploadLogos(self::HOST, null, LogoImage::of(self::PNG));
+            self::fail('The upload should have failed.');
+        } catch (ApiException $exception) {
+            self::assertNotInstanceOf(UploadRefusedException::class, $exception);
+        }
+        self::assertStringEndsWith('/console/dashboard', $this->transport->lastRequest()->url);
+    }
+
+    #[Test]
+    public function theAddressItIsGivenGoesBeforeTheOneSignNetNames(): void
     {
         $config = new ClientConfig($this->config->baseUrl, $this->config->apiKey, uploadBaseUrl: 'https://up.test/');
         $this->transport->queueData(['message' => 'Logos updated successfully.']);

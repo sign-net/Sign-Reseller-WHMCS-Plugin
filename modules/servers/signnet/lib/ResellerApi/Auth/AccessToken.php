@@ -15,6 +15,8 @@ final class AccessToken
      *     it is kept with the key's token to spare every process the lookup.
      * @param string|null $baseHost Sign.net's own domain, learnt with the slug: no portal is given an address
      *     on it. Null until then, and when Sign.net did not say.
+     * @param string|null $uploadUrl The origin Sign.net takes files at, learnt with the slug. Null until then,
+     *     and when it named none: files go to the API's own address.
      */
     public function __construct(
         #[\SensitiveParameter]
@@ -23,12 +25,13 @@ final class AccessToken
         public readonly int $expiresAt,
         public readonly ?string $slug = null,
         public readonly ?string $baseHost = null,
+        public readonly ?string $uploadUrl = null,
     ) {
     }
 
-    public function withConsole(string $slug, ?string $baseHost): self
+    public function withConsole(string $slug, ?string $baseHost, ?string $uploadUrl): self
     {
-        return new self($this->token, $this->scopes, $this->expiresAt, $slug, $baseHost);
+        return new self($this->token, $this->scopes, $this->expiresAt, $slug, $baseHost, $uploadUrl);
     }
 
     public function hasScope(string $scope): bool
@@ -55,6 +58,7 @@ final class AccessToken
             'expiresAt' => $this->expiresAt,
             'slug' => $this->slug,
             'baseHost' => $this->baseHost,
+            'uploadUrl' => $this->uploadUrl,
         ];
     }
 }

@@ -57,10 +57,10 @@ final class AuthorizedSender
     /**
      * @throws ApiException
      */
-    public function upload(string $path, MultipartForm $form, int $timeoutSeconds): Exchange
+    public function upload(string $url, MultipartForm $form, int $timeoutSeconds): Exchange
     {
         try {
-            return $this->sendAuthorized($this->requests->upload($path, $form, $timeoutSeconds));
+            return $this->sendAuthorized($this->requests->upload($url, $form, $timeoutSeconds));
         } catch (ServerException $exception) {
             $status = (int) $exception->httpStatus;
             if ($exception->errorCode !== null || $status < 300 || $status >= 500) {

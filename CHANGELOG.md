@@ -23,7 +23,8 @@ Notable changes to the plugin, newest first. The format follows
   the same page. Off until you turn it on.
 - **New portals' logos**, a new addon setting, starts each new portal with the logos of one you choose, instead of
   Sign.net's own.
-- **Logo upload address**, another, is for the address Sign.net may give you to upload logos to.
+- **Logo upload address**, another, is for an address Sign.net may give you to upload logos to. Left blank, logos
+  go where Sign.net's API says.
 - **Where new owners ask for help**, on the Portals tab, sets the support contact in the email that welcomes every
   new portal's owner.
 - The plugin runs on WHMCS 9.1, and on PHP 8.4.

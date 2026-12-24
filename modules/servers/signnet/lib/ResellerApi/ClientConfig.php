@@ -18,9 +18,9 @@ final class ClientConfig
     public readonly string $baseUrl;
 
     /**
-     * The origin files are uploaded to: the API's, unless Sign.net takes them at another.
+     * The origin files are uploaded to; null for the one Sign.net's API names, or else its own.
      */
-    public readonly string $uploadBaseUrl;
+    public readonly ?string $uploadBaseUrl;
 
     public readonly ApiKey $apiKey;
 
@@ -32,7 +32,7 @@ final class ClientConfig
      *     attaches the hostname before it answers.
      * @param bool $retriesTimeouts Whether a call that timed out may be sent again, as one that failed
      *     otherwise may. Without it, nobody waits a second time for what was just too slow.
-     * @param string $uploadBaseUrl As $baseUrl; blank when files go to the API's own origin.
+     * @param string $uploadBaseUrl As $baseUrl; blank to upload files where Sign.net's API says.
      *
      * @throws \InvalidArgumentException
      */
@@ -48,7 +48,7 @@ final class ClientConfig
         string $uploadBaseUrl = '',
     ) {
         $this->baseUrl = self::normalizeBaseUrl($baseUrl);
-        $this->uploadBaseUrl = trim($uploadBaseUrl) === '' ? $this->baseUrl : self::normalizeBaseUrl($uploadBaseUrl);
+        $this->uploadBaseUrl = trim($uploadBaseUrl) === '' ? null : self::normalizeBaseUrl($uploadBaseUrl);
         $this->apiKey = $apiKey instanceof ApiKey ? $apiKey : ApiKey::parse($apiKey);
         if (trim($userAgent) === '' || preg_match('/[\x00-\x1F\x7F]/', $userAgent) === 1) {
             throw new \InvalidArgumentException('The user agent must be non-empty printable text.');

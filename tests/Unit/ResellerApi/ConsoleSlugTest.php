@@ -80,6 +80,47 @@ final class ConsoleSlugTest extends ClientTestCase
     }
 
     #[Test]
+    public function itKeepsWhereSignNetTakesFilesWithTheSlug(): void
+    {
+        $this->storeUsableToken(slug: null);
+        $this->transport->queueData(['uploadBaseUrl' => 'https://files.sign.test'] + ApiFixtures::dashboard());
+        $this->transport->queueData(ApiFixtures::quotaWithPlan());
+
+        $this->client->getQuota();
+
+        self::assertSame('https://files.sign.test', $this->store->get($this->fingerprint())?->uploadUrl);
+        self::assertCount(2, $this->transport->requests(), 'It costs no call of its own.');
+    }
+
+    #[Test]
+    #[DataProvider('uploadAddressesNotUsed')]
+    public function anUploadAddressThatIsNoneStopsNothing(mixed $answered): void
+    {
+        $this->storeUsableToken(slug: null);
+        $this->transport->queueData(['uploadBaseUrl' => $answered] + ApiFixtures::dashboard());
+        $this->transport->queueData(ApiFixtures::quotaWithPlan());
+
+        $this->client->getQuota();
+
+        $stored = $this->store->get($this->fingerprint());
+        self::assertSame([ApiFixtures::SLUG, null], [$stored?->slug, $stored?->uploadUrl]);
+    }
+
+    /**
+     * @return iterable<string, array{mixed}>
+     */
+    public static function uploadAddressesNotUsed(): iterable
+    {
+        yield 'none' => [null];
+        yield 'empty' => [''];
+        yield 'not encrypted' => ['http://files.sign.test'];
+        yield 'with a path' => ['https://files.sign.test/console'];
+        yield 'with a sign-in' => ['https://someone@files.sign.test'];
+        yield 'a host alone' => ['files.sign.test'];
+        yield 'not even text' => [['https://files.sign.test']];
+    }
+
+    #[Test]
     public function itLearnsTheSlugForATokenStoredWithoutOne(): void
     {
         $this->storeUsableToken(slug: null);

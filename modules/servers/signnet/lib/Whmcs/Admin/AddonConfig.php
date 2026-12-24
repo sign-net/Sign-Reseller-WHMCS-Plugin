@@ -43,7 +43,7 @@ final class AddonConfig
         Settings::LOGO_UPLOAD_URL => [
             'label' => 'Logo upload address',
             'help' => 'Where logos are sent, if Sign.net gives you an address for that (https://…). It counts for '
-                . 'every Sign.net server; blank = the server\'s own address.',
+                . 'every Sign.net server; blank = where Sign.net\'s API says, or the server\'s own address.',
         ],
     ];
 
