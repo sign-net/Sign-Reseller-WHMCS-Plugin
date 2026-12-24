@@ -27,10 +27,45 @@ final class AddonsPageTest extends AdminPageTestCase
     }
 
     #[Test]
-    public function itCreatesAnAddonFromTheForm(): void
+    public function itSaysWhenWhatAnAddonGrantsRenews(): void
     {
         $this->queueToken();
+        $this->transport->queueData(SignNetResponses::quota());
+
+        $html = $this->get(['page' => 'addons', 'action' => 'create']);
+
+        self::assertStringContainsString(
+            '<li>Documents and notarisations are given for each cycle of your own Sign.net plan, which is billed '
+            . 'monthly, whatever billing cycle the add-on has.',
+            $html,
+        );
+        self::assertStringContainsString('How many of each item one unit grants.', $html);
+    }
+
+    #[Test]
+    public function itWarnsOfAnAddonBilledOnAnotherCycleThanThePlan(): void
+    {
+        $annual = ['subscription' => ['packageName' => 'Reseller Pro', 'billingCycle' => 'Annual']];
+        $this->queueToken();
+        $this->transport->queueData(SignNetResponses::addon('add-1', 'DOCS100', ['documents' => 100]));
+        $this->transport->queueData($annual + SignNetResponses::quota());
+
+        $html = $this->get(['page' => 'addons', 'action' => 'edit', 'id' => 'add-1']);
+
+        self::assertStringContainsString(
+            '<div class="alert alert-warning">This add-on is billed monthly, but your own Sign.net plan is billed '
+            . 'annually.',
+            $html,
+        );
+    }
+
+    #[Test]
+    public function itCreatesAnAddonFromTheForm(): void
+    {
+        $annual = ['subscription' => ['packageName' => 'Reseller Pro', 'billingCycle' => 'Annual']];
+        $this->queueToken();
         $this->transport->queueData(['id' => 'add-9']);
+        $this->transport->queueData($annual + SignNetResponses::quota());
         $this->transport->queueData(ApiFixtures::page('addons', []));
 
         $html = $this->post(['page' => 'addons', 'action' => 'create'], [
@@ -53,6 +88,7 @@ final class AddonsPageTest extends AdminPageTestCase
             'items' => [['itemCode' => 'documents', 'grantedQty' => 100]],
         ], $this->bodySentTo(SignNetResponses::CREATE_ADDON_CALL));
         self::assertStringContainsString('Add-on DOCS100 was created in Sign.net.', $html);
+        self::assertStringContainsString('This add-on is billed monthly, but your own Sign.net plan', $html);
     }
 
     #[Test]
@@ -158,6 +194,7 @@ final class AddonsPageTest extends AdminPageTestCase
         self::assertStringContainsString('Price must be an amount', $html);
         self::assertStringContainsString('disabled name="items[seats][granted]" value="5"', $html);
         self::assertStringContainsString('name="price" value="six"', $html);
+        self::assertSame([...self::FIRST_CALLS, SignNetResponses::addonCall()], $this->calls());
     }
 
     #[Test]

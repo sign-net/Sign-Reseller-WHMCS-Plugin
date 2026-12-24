@@ -8,6 +8,7 @@ use SignNet\ResellerApi\Model\AddonUpdate;
 use SignNet\Whmcs\Admin\AdminHtml;
 use SignNet\Whmcs\Admin\AdminRequest;
 use SignNet\Whmcs\Admin\Page;
+use SignNet\Whmcs\Admin\PlanCycle;
 use SignNet\Whmcs\Admin\SignNetServer;
 use SignNet\Whmcs\Catalogue\Currencies;
 use SignNet\Whmcs\Support\ErrorText;
@@ -54,8 +55,9 @@ final class AddonsPage implements Page
         $values = $request->isPost()
             ? AddonFormValues::fromRequest($request)
             : AddonFormValues::blank($currencies[0] ?? '');
+        $planCycle = $failure === '' ? PlanCycle::read($this->server) : PlanCycle::unknown();
 
-        return $failure . AddonFormView::create($request, $values, $currencies);
+        return $failure . AddonFormView::create($request, $values, $currencies, $planCycle);
     }
 
     private function create(AdminRequest $request): string
@@ -67,10 +69,14 @@ final class AddonsPage implements Page
             return $this->createForm($request, AdminHtml::alert('danger', ErrorText::describe($error)));
         }
 
-        return $this->listing($request, AdminHtml::alert(
-            'success',
-            sprintf('Add-on %s was created in Sign.net.', strtoupper($values->code)),
-        ));
+        $created = sprintf('Add-on %s was created in Sign.net.', strtoupper($values->code));
+        $planCycle = PlanCycle::read($this->server);
+
+        return $this->listing(
+            $request,
+            AdminHtml::alert('success', $created)
+                . $planCycle->mismatch('add-on', $values->billingCycle, $values->grants),
+        );
     }
 
     private function editForm(AdminRequest $request, string $addonId): string
@@ -81,7 +87,13 @@ final class AddonsPage implements Page
             return $this->listing($request, AdminHtml::alert('danger', ErrorText::describe($error)));
         }
 
-        return AddonFormView::edit($request, $addonId, AddonFormValues::fromAddon($addon), $addon->grantsLocked);
+        return AddonFormView::edit(
+            $request,
+            $addonId,
+            AddonFormValues::fromAddon($addon),
+            $addon->grantsLocked,
+            PlanCycle::read($this->server),
+        );
     }
 
     private function update(AdminRequest $request, string $addonId): string
@@ -105,6 +117,7 @@ final class AddonsPage implements Page
                 $addonId,
                 $grantsLocked ? $values->withGrantsOf($current) : $values,
                 $grantsLocked,
+                PlanCycle::unknown(),
             );
         }
 

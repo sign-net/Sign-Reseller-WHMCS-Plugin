@@ -297,6 +297,8 @@ On QA1-PRO, click “Archive”, then “WHMCS product”. Go back to packages a
    - Granted per unit: Seats 5.
 2. Click “Create add-on”.
 
+- [ ] Below the items, the form says that documents and notarisations are given “for each cycle of your own
+  Sign.net plan, which is billed monthly, whatever billing cycle the add-on has”.
 - [ ] It says “Add-on QA1-SEATS was created in Sign.net.”, and the list shows “5.00 <currency>” and
   “Active”.
 
