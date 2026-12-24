@@ -16,7 +16,7 @@ the plugin supports ([WHMCS 8.13](#on-whmcs-813)).
   real. A key made in the staging console starts `snk_test_` and works only on staging; production's keys start
   `snk_live_`.
 - **Give every portal a new address.** Deleting a portal frees its address only when the domain was never
-  connected, so each case below uses a new one, except those that test this (G3, G4, G5 and G11).
+  connected, so each case below uses a new one, except those that test this (G3, G4, G5, G11, G16 and J7).
 - **Package and add-on codes are permanent too**, and a reseller can hold 100 of each, archived ones
   included. Start this run's codes with its run number (`QA1-…`, and `QA2-…` next time). Use a reseller that
   exists only for testing.
@@ -27,7 +27,7 @@ the plugin supports ([WHMCS 8.13](#on-whmcs-813)).
   not expect it, wait that long. A3 expects the last, and A7 the other two.
 - **Deleting a portal takes two steps.** The test products delete a portal only after a cancellation request. So
   where a case says to terminate a service, click “Allow deletion” on it first, then run “Terminate” within an
-  hour. G1, G6, G7, G10, G13 and G15 test what happens without it.
+  hour. G1, G6, G7, G10, G13, G15, G16 and J5 test what happens without it.
 - **The service page's Sign.net fields can be up to a minute old.** While Sign.net is rate limiting, failing or
   out of reach, they wait a minute before asking again, or longer when Sign.net asks. After changing something
   outside WHMCS, click “Refresh from Sign.net”.
@@ -1887,7 +1887,8 @@ All on p25, whose service stays Active from J.
 1. On QA Mini's Module Settings tab, set “Colours and logos” to “Customers can change them”, and save.
 2. As the client, open p25's service, click “Colours and logos”, and change a colour and a logo.
 
-- [ ] The page opens in place of the Overview, shows what L1 left, and says the same as in L1.
+- [ ] The page opens in place of the Overview and shows what L1 left. It says of the colour what it says in L1, and of
+  the logo “The logo was saved. A browser that showed the old one lately may go on showing it for a few hours.”
 - [ ] The activity log has “Sign.net: the colours of the portal p25.qa1-dns.example.com (service #<id>) were changed.”,
   and one like it for the logos.
 
