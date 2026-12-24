@@ -160,6 +160,6 @@ final class Settings
 
         return filter_var($url, FILTER_VALIDATE_URL) !== false
             && ($scheme === 'https' || $scheme === 'http')
-            && mb_strlen($url, 'UTF-8') <= self::MAX_URL_LENGTH;
+            && strlen($url) <= self::MAX_URL_LENGTH;
     }
 }
