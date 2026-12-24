@@ -12,6 +12,7 @@ use SignNet\ResellerApi\Model\TenantStatus;
 use SignNet\Tests\Support\DatabaseTestCase;
 use SignNet\Whmcs\Admin\Dashboard\AttentionItem;
 use SignNet\Whmcs\Admin\Dashboard\AttentionList;
+use SignNet\Whmcs\Db\Schema;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
 use WHMCS\Database\Capsule;
@@ -457,6 +458,63 @@ final class AttentionListTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function itListsAPortalThatADeletedServicesUnansweredCallMayHaveMade(): void
+    {
+        $this->inDoubt(141, null, 3600);
+
+        $unread = (new AttentionList())->build([], []);
+        $listed = (new AttentionList())->build(self::listed(self::onAddressOf141(3500)), []);
+
+        self::assertSame(['#141 WHMCS service deleted, portal may exist'], self::summaries($unread));
+        self::assertSame(
+            ['Sign.net never answered the call that was to make its portal, so there may be one which no service '
+                . 'manages. Look for its address in the Sign.net console: if it is there, terminate it, or link it to '
+                . 'another service.'],
+            $unread[0]->details,
+        );
+        self::assertSame(['#141 WHMCS service deleted, portal may exist'], self::summaries($listed));
+        self::assertSame(
+            ['Sign.net never answered the call that was to make its portal. It has a portal on that address which no '
+                . 'service manages (tenant t-141): terminate it in Sign.net, or link it to another service.'],
+            $listed[0]->details,
+        );
+    }
+
+    #[Test]
+    public function itSaysWhenToLookForAPortalSignNetMayStillBeMaking(): void
+    {
+        $this->inDoubt(141, null, 60);
+
+        $items = (new AttentionList())->build([self::SERVER_ID => []], []);
+
+        self::assertSame(['#141 WHMCS service deleted, portal may exist'], self::summaries($items));
+        self::assertMatchesRegularExpression(
+            '/^Sign\.net has not answered the call that was to make its portal, and may still make it\. Open this page '
+                . 'again after \d{4}-\d\d-\d\d \d\d:\d\d UTC\.$/',
+            $items[0]->details[0],
+        );
+    }
+
+    #[Test]
+    public function aDeletedServicesUnansweredCallIsForgottenOnceItIsKnownToHaveLeftNoPortal(): void
+    {
+        $this->inDoubt(141, null, 3600);
+
+        self::assertSame([], (new AttentionList())->build([self::SERVER_ID => []], []), 'Sign.net made none.');
+        self::assertSame(
+            [],
+            (new AttentionList())->build(self::listed(self::onAddressOf141(86400)), []),
+            'The portal there is older than the call.',
+        );
+        $this->service(142, 'Active', self::live('t-141'));
+        self::assertSame(
+            [],
+            (new AttentionList())->build(self::listed(self::onAddressOf141(3500)), []),
+            'Another service manages the portal there.',
+        );
+    }
+
+    #[Test]
     public function itListsTheLivePortalOfADeletedServiceWhoseIdWhmcsGaveToANewerOne(): void
     {
         $this->service(118, 'Active', self::live('t-118'));
@@ -559,6 +617,33 @@ final class AttentionListTest extends DatabaseTestCase
     private static function listed(PrivateLabelSummary ...$labels): array
     {
         return [self::SERVER_ID => array_values($labels)];
+    }
+
+    /**
+     * A service whose provisioning call was sent $secondsAgo and never answered.
+     */
+    private function inDoubt(int $serviceId, ?string $whmcsStatus, int $secondsAgo): void
+    {
+        $sentAt = time() - $secondsAgo;
+        $this->service($serviceId, $whmcsStatus, [
+            'attemptState' => ServiceLink::ATTEMPT_UNKNOWN,
+            'attemptAt' => $sentAt,
+            'lastError' => 'Sign.net did not answer. Run Create again.',
+        ]);
+        Capsule::table(Schema::SERVICES)->where('service_id', $serviceId)->update(['updated_at' => $sentAt]);
+    }
+
+    /**
+     * A portal made $secondsAgo on the address service 141 asked for.
+     */
+    private static function onAddressOf141(int $secondsAgo): PrivateLabelSummary
+    {
+        return new PrivateLabelSummary(
+            't-141',
+            'portal141.acme.test',
+            TenantStatus::ACTIVE,
+            createdAt: (time() - $secondsAgo) * 1000,
+        );
     }
 
     /**

@@ -34,6 +34,28 @@ final class OrphanedPortalFlaggerTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function itWarnsThatAPortalMayExistWhenTheDeletedServicesCallWasNeverAnswered(): void
+    {
+        (new ServiceRepository())->save(new ServiceLink(
+            serviceId: 101,
+            serverId: 1,
+            hostname: 'sign.acme.test',
+            attemptState: ServiceLink::ATTEMPT_UNKNOWN,
+            attemptAt: time(),
+        ));
+
+        (new OrphanedPortalFlagger())->flag(['serviceid' => 101, 'userid' => 7]);
+
+        self::assertSame(
+            ['Sign.net: WHMCS service #101 was deleted, but Sign.net never answered the call that was to make its '
+                . 'portal sign.acme.test, so that portal may exist. Open Addons > Sign.net Reseller: the dashboard '
+                . 'lists it if it does.'],
+            WhmcsFake::activityMessages(),
+        );
+        self::assertNull((new ServiceRepository())->find(101)?->lastError, 'The dashboard asks Sign.net\'s list.');
+    }
+
+    #[Test]
     public function itFlagsThePortalWhenTheServiceIsDeletedBeforeTheTablesWereUpgraded(): void
     {
         VersionOneTables::createServiceTable();

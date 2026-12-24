@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace SignNet\Whmcs\Admin\Dashboard\Problems;
 
 use SignNet\Whmcs\Admin\Dashboard\AttentionItem;
+use SignNet\Whmcs\Db\ServiceLink;
+use SignNet\Whmcs\Provisioning\UnansweredCall;
 
 /**
- * A live portal whose WHMCS service was deleted. When Sign.net's list shows the portal is gone too, nothing is left
- * to act on.
+ * A portal that outlived its WHMCS service, or may have: the service's provisioning call was never answered. When
+ * Sign.net's list shows that there is no portal, nothing is left to act on.
  */
 final class OrphanProblems
 {
@@ -17,14 +19,15 @@ final class OrphanProblems
      */
     public static function of(ServiceCase $case): array
     {
-        if (!$case->link->isLive() || $case->isMissing()) {
-            return [];
+        if ($case->link->isLive()) {
+            return $case->isMissing() ? [] : [$case->item(
+                'WHMCS service deleted, portal still live',
+                [$case->hasNewerService() ? self::beforeUnlinking($case) : self::whatToDo($case)],
+            )];
         }
+        $doubt = $case->link->attemptState === ServiceLink::ATTEMPT_UNKNOWN ? self::doubt($case) : null;
 
-        return [$case->item(
-            'WHMCS service deleted, portal still live',
-            [$case->hasNewerService() ? self::beforeUnlinking($case) : self::whatToDo($case)],
-        )];
+        return $doubt === null ? [] : [$case->item('WHMCS service deleted, portal may exist', [$doubt])];
     }
 
     private static function beforeUnlinking(ServiceCase $case): string
@@ -44,5 +47,31 @@ final class OrphanProblems
             'Terminate the portal (tenant %s) in Sign.net, or link it to another service.',
             (string) $case->link->tenantId,
         );
+    }
+
+    /**
+     * What is known of the portal the deleted service's unanswered call may have made; null once Sign.net's list
+     * shows that it made none, or that a service manages the portal on its address.
+     */
+    private static function doubt(ServiceCase $case): ?string
+    {
+        $portal = $case->portals?->onAddress($case->link->hostname);
+
+        return match (true) {
+            $case->portals === null => 'Sign.net never answered the call that was to make its portal, so there may be '
+                . 'one which no service manages. Look for its address in the Sign.net console: if it is there, '
+                . 'terminate it, or link it to another service.',
+            $portal === null => UnansweredCall::lastMayStillBeRunning($case->link) ? sprintf(
+                'Sign.net has not answered the call that was to make its portal, and may still make it. Open this '
+                . 'page again after %s UTC.',
+                gmdate('Y-m-d H:i', UnansweredCall::lastSentAt($case->link) + UnansweredCall::RUNNING_SECONDS),
+            ) : null,
+            $case->portals->isLinked($portal), UnansweredCall::isOlder($case->link, $portal->createdAt) => null,
+            default => sprintf(
+                'Sign.net never answered the call that was to make its portal. It has a portal on that address which '
+                . 'no service manages (tenant %s): terminate it in Sign.net, or link it to another service.',
+                $portal->tenantId,
+            ),
+        };
     }
 }

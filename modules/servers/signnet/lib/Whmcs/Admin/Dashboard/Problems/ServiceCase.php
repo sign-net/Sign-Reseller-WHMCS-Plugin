@@ -20,8 +20,8 @@ final class ServiceCase
      * @param string $status That service's status in WHMCS.
      * @param int $orderId The WHMCS order that service came from.
      * @param string|null $soldPackageId The Sign.net package that service's product sells; null when it sells none.
-     * @param array<array-key, PrivateLabelSummary>|null $portals Sign.net's portals on the service's server, by
-     *     tenant id; null when they could not be read.
+     * @param ServerPortals|null $portals Sign.net's portals on the service's server; null when they could not be
+     *     read.
      */
     public function __construct(
         public readonly ServiceLink $link,
@@ -29,7 +29,7 @@ final class ServiceCase
         public readonly string $status,
         private readonly int $orderId,
         public readonly ?string $soldPackageId,
-        private readonly ?array $portals,
+        public readonly ?ServerPortals $portals,
     ) {
     }
 
@@ -58,7 +58,7 @@ final class ServiceCase
     /** The link's portal in Sign.net's list; null when it is not there, or the list could not be read. */
     public function portal(): ?PrivateLabelSummary
     {
-        return $this->portals[(string) $this->link->tenantId] ?? null;
+        return $this->portals?->find((string) $this->link->tenantId);
     }
 
     /** Whether Sign.net's list was read and does not have the link's portal. */

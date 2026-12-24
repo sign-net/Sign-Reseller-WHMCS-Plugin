@@ -61,7 +61,7 @@ Use these values, so the messages you see match this guide.
 |---|---|
 | Your own packages | `QA1-START` “QA Starter”: Monthly, base price 19.00, Documents 100, Seats 5, Templates 3.<br>`QA1-PRO` “QA Pro”: Monthly, base price 49.00, Documents 500, Seats 20, Templates 10, Notarisations 20. |
 | Add-ons | `QA1-SEATS` “5 extra seats”: Monthly, 5.00 per unit, grants Seats 5.<br>`QA1-TAGS`, named `<i>QA</i> & "tags" &amp;`: Monthly, 1.00 per unit, grants Seats 1 (B10).<br>`QA1.DOT` “QA dot”: Monthly, 1.00 per unit, grants Seats 1 (B11). |
-| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p15.qa1.example.com`, as each case says. Only p01 needs DNS; from its fourth day the Dashboard lists an active portal without it (C13). |
+| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p17.qa1.example.com`, as each case says. Only p01 needs DNS; from its fourth day the Dashboard lists an active portal without it (C13). |
 
 ### On Sign.net staging
 
@@ -984,7 +984,7 @@ changes the order the plugin recorded for a service, which looks the same to it.
 An answer is lost when the connection to Sign.net breaks while it makes a portal. That cannot be arranged by hand,
 so this case changes what the plugin recorded for a service, which looks the same to it.
 
-1. Order and pay QA Starter on `p13.qa1.example.com`, and note the service's id.
+1. Order and pay QA Starter on `p16.qa1.example.com`, and note the service's id.
 2. In WHMCS's database, run:
 
    ```sql
@@ -1004,11 +1004,26 @@ so this case changes what the plugin recorded for a service, which looks the sam
 
 - [ ] In step 3:
   - the first Terminate finds the portal and is refused with G1's message, “Not deleted: …”; the service's
-    Sign.net fields show p13 again, and the activity log has “Sign.net: service #<id> linked to the portal
-    p13.qa1.example.com. Its provisioning call went unanswered, and this portal fits that call: …”;
-  - the second deletes p13.
+    Sign.net fields show p16 again, and the activity log has “Sign.net: service #<id> linked to the portal
+    p16.qa1.example.com. Its provisioning call went unanswered, and this portal fits that call: …”;
+  - the second deletes p16.
 - [ ] Step 5 succeeds, the console lists no new portal, and the activity log has “Sign.net: the unanswered
   provisioning call of service #<id> made no portal, so there was none to delete.”
+
+**G11 · normal · Deleting an order whose Create was never answered**
+
+1. Order and pay QA Starter on `p17.qa1.example.com`, and note the service's id.
+2. Run the statement of G10's step 4 for this service.
+3. Delete the service in WHMCS, then open Addons → Sign.net Reseller → Dashboard.
+4. On the console's Accounts list, click “Deprovision” on p17, and confirm. Open the Dashboard again.
+
+- [ ] After step 3, the activity log has “Sign.net: WHMCS service #<id> was deleted, but Sign.net never answered the
+  call that was to make its portal p17.qa1.example.com, so that portal may exist. Open Addons > Sign.net Reseller:
+  the dashboard lists it if it does.”
+- [ ] In step 3, the Dashboard lists “WHMCS service deleted, portal may exist” against “#<id> (deleted)”, with
+  “Sign.net never answered the call that was to make its portal. It has a portal on that address which no service
+  manages (tenant <id>): terminate it in Sign.net, or link it to another service.”
+- [ ] In step 4, the Dashboard no longer lists it.
 
 ### H. The allowance
 

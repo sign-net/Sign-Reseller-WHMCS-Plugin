@@ -11,6 +11,7 @@ use SignNet\Whmcs\Admin\Dashboard\Problems\DeletedPortalProblems;
 use SignNet\Whmcs\Admin\Dashboard\Problems\OrderProblems;
 use SignNet\Whmcs\Admin\Dashboard\Problems\OrphanProblems;
 use SignNet\Whmcs\Admin\Dashboard\Problems\PlanProblems;
+use SignNet\Whmcs\Admin\Dashboard\Problems\ServerPortals;
 use SignNet\Whmcs\Admin\Dashboard\Problems\ServiceCase;
 use SignNet\Whmcs\Admin\Dashboard\Problems\StatusProblems;
 use SignNet\Whmcs\Db\Rows;
@@ -36,11 +37,16 @@ final class AttentionList
      */
     public function build(array $labels, array $invalidSettings): array
     {
-        $portalsByServer = array_map(self::byTenant(...), $labels);
+        $rows = self::linksWithServices();
+        $linkedTenants = array_values(array_filter(array_column($rows, 'tenant_id'), is_string(...)));
+        $portals = array_map(
+            static fn (array $listed): ServerPortals => new ServerPortals($listed, $linkedTenants),
+            $labels,
+        );
         $items = [];
-        foreach (self::linksWithServices() as $row) {
-            $portals = $portalsByServer[(int) ($row['hosting_server'] ?? $row['server_id'])] ?? null;
-            array_push($items, ...self::problems(self::serviceCase($row, $portals)));
+        foreach ($rows as $row) {
+            $server = (int) ($row['hosting_server'] ?? $row['server_id']);
+            array_push($items, ...self::problems(self::serviceCase($row, $portals[$server] ?? null)));
         }
         foreach ($invalidSettings as $setting) {
             $items[] = self::invalidSetting($setting);
@@ -85,25 +91,9 @@ final class AttentionList
     }
 
     /**
-     * @param list<PrivateLabelSummary> $labels
-     *
-     * @return array<array-key, PrivateLabelSummary>
-     */
-    private static function byTenant(array $labels): array
-    {
-        $portals = [];
-        foreach ($labels as $label) {
-            $portals[$label->tenantId] = $label;
-        }
-
-        return $portals;
-    }
-
-    /**
      * @param array<string, mixed> $row A row of linksWithServices().
-     * @param array<array-key, PrivateLabelSummary>|null $portals
      */
-    private static function serviceCase(array $row, ?array $portals): ServiceCase
+    private static function serviceCase(array $row, ?ServerPortals $portals): ServiceCase
     {
         return new ServiceCase(
             ServiceLink::fromRow($row),

@@ -69,7 +69,7 @@ final class UnansweredCall
             return [self::OTHERS, null];
         }
         $portal = $this->client->getPrivateLabel($label->tenantId);
-        if ($portal->createdAt < ($link->attemptAt - self::CLOCK_SKEW_SECONDS) * 1000) {
+        if (self::isOlder($link, $portal->createdAt)) {
             return [self::OTHERS, $portal];
         }
         if ($this->links->hasOtherCallInDoubt($link->hostname, $link->serviceId)) {
@@ -80,6 +80,17 @@ final class UnansweredCall
         }
 
         return [$isRightAfterTheCall ? self::NO_OWNER_YET : self::MADE, $portal];
+    }
+
+    /**
+     * Whether a portal is older than the service's call, which therefore did not make it.
+     *
+     * @param int|null $createdAt When Sign.net made the portal, in milliseconds; null when it does not say.
+     */
+    public static function isOlder(ServiceLink $link, ?int $createdAt): bool
+    {
+        return $createdAt !== null
+            && $createdAt < ((int) $link->attemptAt - self::CLOCK_SKEW_SECONDS) * 1000;
     }
 
     /**

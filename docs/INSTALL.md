@@ -248,7 +248,8 @@ Otherwise change the service's portal address first.
   succeeds and nothing is left behind. If it made one, the service is linked to it, and Terminate goes on
   as for any other portal: the product's *Automated termination* setting decides. While the call may still
   be running, Terminate says when to run it again. Do not run **Create** for an order you are ending: with
-  no portal there, it would make one.
+  no portal there, it would make one. If you delete the WHMCS service instead, the dashboard lists its
+  address for as long as Sign.net may have a portal on it that no service manages.
 - **"…was made for a WHMCS service since deleted…"**: WHMCS gave this service the id of a deleted
   service whose portal is still live. MySQL 5.7 and MariaDB before 10.2.4 can reuse the newest id
   after a restart, and an import can too. The plugin knows each service by the WHMCS order it came
