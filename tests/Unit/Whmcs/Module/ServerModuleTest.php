@@ -703,6 +703,7 @@ final class ServerModuleTest extends ModuleTestCase
     public function linkExistingPortalRefusesOneAnotherServiceHolds(): void
     {
         $this->insertService();
+        $this->insertService(202, 'Active');
         $this->links->save(new ServiceLink(202, $this->serverId, R::TENANT_ID, 'sign.acme.test'));
         $this->queueToken();
         $this->transport->queueData(R::labels([R::TENANT_ID => 'sign.acme.test']));
@@ -710,6 +711,32 @@ final class ServerModuleTest extends ModuleTestCase
         self::assertSame(
             'That portal is linked to service #202.',
             signnet_linkPortal($this->params(['username' => R::TENANT_ID])),
+        );
+    }
+
+    #[Test]
+    public function linkExistingPortalTakesOneOverFromADeletedService(): void
+    {
+        $this->insertService(self::SERVICE_ID, 'Active');
+        $this->links->save(new ServiceLink(
+            202,
+            $this->serverId,
+            R::TENANT_ID,
+            'sign.acme.test',
+            state: ServiceLink::STATE_ACTIVE,
+            lastError: 'WHMCS service #202 was deleted, …',
+        ));
+        $this->queueToken();
+        $this->transport->queueData(R::labels([R::TENANT_ID => 'sign.acme.test']));
+        $this->transport->queueData(R::label(['primaryHost' => 'sign.acme.test']));
+
+        self::assertSame('success', signnet_linkPortal($this->params(['username' => R::TENANT_ID])));
+
+        self::assertSame(self::SERVICE_ID, $this->links->findByTenant(R::TENANT_ID)?->serviceId);
+        $deleted = $this->links->find(202);
+        self::assertSame(
+            [null, ServiceLink::STATE_UNLINKED, null],
+            [$deleted?->tenantId, $deleted?->state, $deleted?->lastError],
         );
     }
 

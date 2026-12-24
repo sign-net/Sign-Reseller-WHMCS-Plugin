@@ -895,12 +895,16 @@ p01's domain was connected in C8.
 **G5 · normal · Deleting a WHMCS service whose portal is live**
 
 1. Order and pay QA Starter on `p03.qa1.example.com`.
-2. Delete that service in WHMCS.
+2. Delete that service in WHMCS. Open Addons → Sign.net Reseller → Dashboard.
+3. On a service of the test client without a portal (add an unpaid QA Starter order if you need one), set Username
+   to the tenant id the Dashboard gives, save, and click “Link existing portal”. Open the Dashboard again.
+4. Delete that service too, then click “Deprovision” on p03 on the console's Accounts list, and confirm.
 
 - [ ] The activity log has “Sign.net: WHMCS service #<id> was deleted, but its Sign.net portal p03.qa1.example.com
   (tenant <id>) is still active. Terminate it in Sign.net, or link it to another service.”
 - [ ] The Dashboard lists “WHMCS service deleted, portal still live”, against “#<id> (deleted)”.
-- [ ] Deprovisioning p03 on the console's Accounts list (click “Deprovision” and confirm) clears the entry.
+- [ ] Step 3 succeeds, the service's Sign.net fields show p03, and the Dashboard no longer lists the deleted service.
+- [ ] After step 4 the Dashboard lists neither service.
 
 **G6 · normal · The cron deletes after a cancellation request**
 

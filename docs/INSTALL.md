@@ -154,7 +154,7 @@ asks, up to an hour. **Refresh from Sign.net** reads them now.
 | **Retry domain attach** | The domain shows *Not attached*. |
 | **Resend owner invite** | The owner's set-password link expired. Sign.net sends at most one every five minutes. |
 | **Allow deletion** | You want to delete a portal its product protects. It deletes nothing itself: run **Terminate** within an hour (see [Terminating](#terminating)). |
-| **Link existing portal** | The portal already exists in Sign.net, for example one you made in the reseller console. Put its tenant id in the service's *Username* field, or its address in *Domain*, save, then click. The activity log names the portal's owner, so you can check it is the client's: linking does not change the owner. |
+| **Link existing portal** | The portal already exists in Sign.net, for example one you made in the reseller console, or one whose WHMCS service was deleted. Put its tenant id in the service's *Username* field, or its address in *Domain*, save, then click. The activity log names the portal's owner, so you can check it is the client's: linking does not change the owner. |
 | **Unlink (keeps the portal)** | This service should stop managing its portal. The portal itself is left as it is. Sign.net is not asked, so this works after you revoke the API key or delete the server too. |
 
 ### Held orders

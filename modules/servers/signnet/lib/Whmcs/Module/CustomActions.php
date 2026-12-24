@@ -109,7 +109,8 @@ final class CustomActions
     /**
      * Links the service to a portal that already exists: the one whose tenant id is in the
      * service's Username field, or else whose hostname is in its Domain field. The portal may have
-     * been made anywhere, for anyone, so the activity log names its owner.
+     * been made anywhere, for anyone, so the activity log names its owner. One a service WHMCS has
+     * deleted still manages moves here, because no page is left to unlink it from.
      *
      * @param array<string, mixed> $params
      *
@@ -129,7 +130,8 @@ final class CustomActions
             return 'No portal of yours matches the tenant id in Username or the hostname in Domain.';
         }
         $holder = $this->links->findByTenant($label->tenantId);
-        if ($holder !== null && $holder->serviceId !== $serviceId) {
+        $isHeldByAnother = $holder !== null && $holder->serviceId !== $serviceId;
+        if ($isHeldByAnother && WhmcsServices::status($holder->serviceId) !== null) {
             return sprintf('That portal is linked to service #%d.', $holder->serviceId);
         }
         $portal = $this->client->getPrivateLabel($label->tenantId);
@@ -141,6 +143,9 @@ final class CustomActions
             'lastError' => null,
         ]);
         WhmcsServices::showPortal($link);
+        if ($isHeldByAnother) {
+            $this->links->save($holder->unlinked());
+        }
         $this->links->save($link);
         logActivity(sprintf(
             'Sign.net: service #%d linked to the existing portal %s, %s.',

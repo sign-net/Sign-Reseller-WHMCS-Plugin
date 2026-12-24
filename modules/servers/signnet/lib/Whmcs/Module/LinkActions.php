@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace SignNet\Whmcs\Module;
 
 use SignNet\Whmcs\Db\OrphanedLinkException;
-use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
 use SignNet\Whmcs\Provisioning\PlanException;
 use SignNet\Whmcs\Provisioning\ProvisionService;
@@ -56,19 +55,7 @@ final class LinkActions
     public function unlinkPortal(array $params): string
     {
         $link = ManagedPortal::link($this->links->find((int) $params['serviceid']));
-        $this->links->save($link->with([
-            'tenantId' => null,
-            'state' => ServiceLink::STATE_UNLINKED,
-            'attemptState' => ServiceLink::ATTEMPT_NONE,
-            'packageState' => ServiceLink::PACKAGE_NONE,
-            'heldWarnings' => [],
-            'heldExcess' => null,
-            'approvedAt' => null,
-            'lastError' => null,
-            'suspendAttemptAt' => null,
-            'whmcsSuspendedAt' => null,
-            'deletionAllowedAt' => null,
-        ]));
+        $this->links->save($link->unlinked());
         PortalCache::forget((string) $link->tenantId);
         logActivity(sprintf(
             'Sign.net: service #%d unlinked from the portal %s (tenant %s); the portal itself was not changed.',

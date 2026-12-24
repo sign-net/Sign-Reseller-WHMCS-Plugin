@@ -151,6 +151,26 @@ final class ServiceLink
         ]);
     }
 
+    /**
+     * The link once its service no longer manages the portal, which itself is left as it is.
+     */
+    public function unlinked(): self
+    {
+        return $this->with([
+            'tenantId' => null,
+            'state' => self::STATE_UNLINKED,
+            'attemptState' => self::ATTEMPT_NONE,
+            'packageState' => self::PACKAGE_NONE,
+            'heldWarnings' => [],
+            'heldExcess' => null,
+            'approvedAt' => null,
+            'lastError' => null,
+            'suspendAttemptAt' => null,
+            'whmcsSuspendedAt' => null,
+            'deletionAllowedAt' => null,
+        ]);
+    }
+
     /** The link of a service that is to be given a portal: it names none, not even a deleted one. */
     public function forNewPortal(): self
     {
