@@ -21,6 +21,9 @@ final class AdminRouter
     public const NO_SERVER = 'Add a Sign.net server first (System Settings > Servers), with the API host as '
         . 'Hostname and the snk_ key as Password.';
 
+    private const ONE_OF_SEVERAL = 'These pages show the Sign.net account of the server "%s", chosen under System '
+        . 'Settings > Addon Modules. Only the lists of portals cover all your servers.';
+
     private const TABS = [
         'dashboard' => 'Dashboard',
         'packages' => 'Packages',
@@ -62,7 +65,18 @@ final class AdminRouter
             return AdminHtml::alert('warning', self::NO_SERVER);
         }
 
-        return $this->page($page, new SignNetServer($serverId), $settings)->render($request);
+        return self::whoseAccount($serverId)
+            . $this->page($page, new SignNetServer($serverId), $settings)->render($request);
+    }
+
+    /**
+     * With several Sign.net servers, each a reseller account of its own, says which one the pages show.
+     */
+    private static function whoseAccount(int $serverId): string
+    {
+        $servers = SignNetServers::active();
+
+        return count($servers) < 2 ? '' : AdminHtml::alert('info', sprintf(self::ONE_OF_SEVERAL, $servers[$serverId]));
     }
 
     private function page(string $page, SignNetServer $server, Settings $settings): Page

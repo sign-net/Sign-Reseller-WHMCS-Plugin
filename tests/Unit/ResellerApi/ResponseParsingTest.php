@@ -539,6 +539,42 @@ final class ResponseParsingTest extends ClientTestCase
     }
 
     #[Test]
+    public function itReadsPoints(): void
+    {
+        $this->transport->queueData(ApiFixtures::points([
+            ApiFixtures::pointsBucket(
+                'documents',
+                130,
+                ['Grant' => 100, 'Transfer' => -20, 'Overage' => 50, 'Adjust' => 5, 'Consume' => -9],
+                carried: 40,
+                nextLapse: ['units' => 25, 'at' => ApiFixtures::CREATED_AT],
+            ),
+            ApiFixtures::pointsBucket('seats', -2),
+        ]));
+
+        $points = $this->client->getPoints();
+
+        self::assertTrue($points->reseller->hasPool);
+        [$documents, $seats] = $points->reseller->buckets;
+        self::assertSame(['documents', 130, 1300, 10], [
+            $documents->itemCode,
+            $documents->units,
+            $documents->points,
+            $documents->pointsPerUnit,
+        ]);
+        self::assertSame(155, $documents->creditedThisCycle(), 'What was given to portals did not come in.');
+        self::assertSame([40, 25, ApiFixtures::CREATED_AT], [
+            $documents->carried,
+            $documents->nextLapseUnits,
+            $documents->nextLapseAt,
+        ]);
+        self::assertSame([-2, null, null], [$seats->units, $seats->carried, $seats->nextLapseAt]);
+        self::assertSame(self::T, $points->privateLabels[0]->tenantId);
+        self::assertFalse($points->privateLabels[0]->hasPool);
+        self::assertSame([], $points->privateLabels[0]->buckets);
+    }
+
+    #[Test]
     public function itIgnoresFieldsItDoesNotKnow(): void
     {
         $body = ApiFixtures::privateLabel() + ['sso_url' => 'https://example.test', 'labels' => ['x']];

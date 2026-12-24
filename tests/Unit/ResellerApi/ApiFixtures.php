@@ -10,6 +10,7 @@ namespace SignNet\Tests\Unit\ResellerApi;
 final class ApiFixtures
 {
     public const TENANT_ID = '0f1e2d3c4b5a69788796a5b4c3d2e1f0';
+    public const RESELLER_ID = 'c4d3e2f1a0b9584736251403f2e1d0c9';
     public const CREATED_AT = 1_758_000_000_000;
 
     /** The reseller's primary host, which addresses its console endpoints. */
@@ -17,6 +18,19 @@ final class ApiFixtures
 
     /** Sign.net's own domain on this server. */
     public const BASE_HOST = 'sign.test';
+
+    private const POINTS_MOVEMENTS = [
+        'Opening',
+        'Grant',
+        'Transfer',
+        'Return',
+        'Consume',
+        'Release',
+        'Overage',
+        'Revoke',
+        'Adjust',
+        'Expire',
+    ];
 
     /**
      * GET /console/dashboard, as a key sees it.
@@ -282,6 +296,60 @@ final class ApiFixtures
                     'carried' => ['documents' => 20, 'notarizations' => 0],
                 ],
             ],
+        ];
+    }
+
+    /**
+     * @param list<array<string, mixed>> $resellerBuckets
+     * @param list<array<string, mixed>> $labelBuckets
+     *
+     * @return array<string, mixed>
+     */
+    public static function points(array $resellerBuckets, array $labelBuckets = []): array
+    {
+        return [
+            'reseller' => [
+                'tenantId' => self::RESELLER_ID,
+                'primaryHost' => self::SLUG,
+                'hasPool' => $resellerBuckets !== [],
+                'drawsFrom' => null,
+                'buckets' => $resellerBuckets,
+            ],
+            'cycle' => ['start' => self::CREATED_AT, 'end' => null],
+            'rates' => ['documents' => 10, 'seats' => 100, 'templates' => 50, 'notarizations' => 20],
+            'privateLabels' => [
+                [
+                    'tenantId' => self::TENANT_ID,
+                    'primaryHost' => 'sign.acme.test',
+                    'hasPool' => $labelBuckets !== [],
+                    'drawsFrom' => $labelBuckets === [] ? self::RESELLER_ID : null,
+                    'buckets' => $labelBuckets,
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * @param array<string, int> $activity
+     * @param array{units: int, at: int}|null $nextLapse
+     *
+     * @return array<string, mixed>
+     */
+    public static function pointsBucket(
+        string $itemCode,
+        int $units,
+        array $activity = [],
+        ?int $carried = null,
+        ?array $nextLapse = null,
+    ): array {
+        return [
+            'itemCode' => $itemCode,
+            'units' => $units,
+            'pointsPerUnit' => 10,
+            'points' => $units * 10,
+            'activity' => $activity + array_fill_keys(self::POINTS_MOVEMENTS, 0),
+            'carried' => $carried,
+            'nextLapse' => $nextLapse,
         ];
     }
 
