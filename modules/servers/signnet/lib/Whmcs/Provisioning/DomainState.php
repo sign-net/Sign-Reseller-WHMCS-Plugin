@@ -38,19 +38,42 @@ final class DomainState
     }
 
     /**
-     * The DNS records in a stored domain setup, skipping anything malformed.
+     * The DNS records the customer still has to create: none once the DNS is verified.
      *
      * @param array<string, mixed>|null $stored
      *
      * @return list<array{type: string, name: string, value: string}>
      */
-    public static function records(?array $stored): array
+    public static function recordsToCreate(?array $stored): array
+    {
+        return ($stored['verified'] ?? null) === true ? [] : self::records($stored);
+    }
+
+    /**
+     * The DNS records in a stored domain setup, skipping anything malformed. A name can hold only one CNAME, so
+     * where Sign.net lists several for a name they are alternatives in order of preference, and only the first
+     * is given.
+     *
+     * @param array<string, mixed>|null $stored
+     *
+     * @return list<array{type: string, name: string, value: string}>
+     */
+    private static function records(?array $stored): array
     {
         $records = [];
+        $cnameNames = [];
         foreach (is_array($stored['records'] ?? null) ? $stored['records'] : [] as $record) {
-            if (self::isRecord($record)) {
-                $records[] = ['type' => $record['type'], 'name' => $record['name'], 'value' => $record['value']];
+            if (!self::isRecord($record)) {
+                continue;
             }
+            if (strcasecmp($record['type'], 'CNAME') === 0) {
+                $name = strtolower(rtrim($record['name'], '.'));
+                if (isset($cnameNames[$name])) {
+                    continue;
+                }
+                $cnameNames[$name] = true;
+            }
+            $records[] = ['type' => $record['type'], 'name' => $record['name'], 'value' => $record['value']];
         }
 
         return $records;

@@ -9,6 +9,7 @@ use SignNet\ResellerApi\Model\ItemCode;
 use SignNet\ResellerApi\Model\PrivateLabel;
 use SignNet\Whmcs\Admin\CatalogueLabels;
 use SignNet\Whmcs\Db\ServiceLink;
+use SignNet\Whmcs\Provisioning\DomainState;
 
 /**
  * What the customer sees on the service's Overview (templates/overview.tpl): their portal's
@@ -58,7 +59,9 @@ final class ClientAreaView
             'organisationUrl' => $portalUrl === null ? null : $portalUrl . '/organisation',
             'showLinks' => $state === self::ACTIVE && $whmcsStatus === 'Active',
             // Only a portal waiting on its DNS asks for records: a suspended one cannot be used either way.
-            'dnsRecords' => $state === self::DNS_PENDING && $label !== null ? self::dnsRecords($label) : [],
+            'dnsRecords' => $state === self::DNS_PENDING && $label !== null
+                ? DomainState::recordsToCreate(DomainState::toArray($label->domainSetup))
+                : [],
             // Until the address is connected there may be no records yet; checking again is what connects it.
             'canCheckAgain' => $state === self::DNS_PENDING,
             'packageName' => $label?->package?->name,
@@ -90,30 +93,6 @@ final class ClientAreaView
         }
 
         return $label->domainSetup->attached && $label->domainSetup->verified ? self::ACTIVE : self::DNS_PENDING;
-    }
-
-    /**
-     * The records to create. A name can hold only one CNAME, so where Sign.net lists several for a name they are
-     * alternatives in order of preference, and only the first is shown.
-     *
-     * @return list<array{type: string, name: string, value: string}>
-     */
-    private static function dnsRecords(PrivateLabel $label): array
-    {
-        $records = [];
-        $cnameNames = [];
-        foreach ($label->domainSetup->records as $record) {
-            if (strcasecmp($record->type, 'CNAME') === 0) {
-                $name = strtolower(rtrim($record->name, '.'));
-                if (isset($cnameNames[$name])) {
-                    continue;
-                }
-                $cnameNames[$name] = true;
-            }
-            $records[] = ['type' => $record->type, 'name' => $record->name, 'value' => $record->value];
-        }
-
-        return $records;
     }
 
     /**

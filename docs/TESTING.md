@@ -403,7 +403,7 @@ Open the service in the admin area.
   names each item, such as “Seats 10”. Notarisations, if listed, read “Notarisations from your allowance”.
 - [ ] “Portal users” counts the portal's seats. For now that is 1: the owner.
 - [ ] “Domain” reads “DNS pending”, with a Type / Name / Value table. The table is usually one CNAME record for
-  p01.qa1-dns.example.com.
+  p01.qa1-dns.example.com, and never holds two CNAMEs for the same name.
 - [ ] There is no “Needs attention” row.
 
 **C4 · high · Resending the owner's invite**
@@ -424,7 +424,7 @@ Check the test client's mailbox, or the client's Emails tab in WHMCS.
 - [ ] WHMCS's “Your Sign.net portal is ready” names the portal `Tom & Jerry's "QA" <1> &amp;` exactly. The
   first `&` is a plain ampersand, and the typed `&amp;` is still `&amp;`, not `&`. It also gives:
   - the address https://p01.qa1-dns.example.com;
-  - the DNS record to create;
+  - the DNS record to create, the same as the service page lists (C3);
   - that the owner's link expires after 24 hours.
 - [ ] Sign.net's own email with the set-password link has arrived too.
 
@@ -440,7 +440,8 @@ As the test client, open the service.
 
 - [ ] The Overview is headed `Tom & Jerry's "QA" <1> &amp;` and shows Status “DNS pending”. The address shows
   as plain text, not a link.
-- [ ] “Point your domain at your portal” lists the record. Its “Copy” button changes to “Copied”.
+- [ ] “Point your domain at your portal” lists the same record as the service page. Its “Copy” button changes to
+  “Copied”.
 - [ ] “Your package: QA Starter” lists “Documents: 100”, “Seats: 10” and “Templates: 3”, with no Notarisations line
   (QA Starter gives none, so the portal notarises from your pool), and under “Add-ons:” shows “5 extra seats × 1”.
 - [ ] There is no “Open portal” button.
@@ -450,8 +451,7 @@ As the test client, open the service.
 
 **C8 · critical · Going live**
 
-1. Create the DNS record the service page shows. If it lists more than one CNAME for the same name, they are
-   alternatives: create only the first.
+1. Create the DNS record the service page shows.
 2. When it resolves, click “Check again” as the client. The browser may warn about the certificate for a few
    minutes while one is issued.
 

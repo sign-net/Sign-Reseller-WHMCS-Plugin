@@ -34,7 +34,7 @@ final class WelcomeEmailFields
         }
         $records = array_map(
             static fn (array $record): string => $record['type'] . ' ' . $record['name'] . ' ' . $record['value'],
-            DomainState::records($link->domainSetup),
+            DomainState::recordsToCreate($link->domainSetup),
         );
 
         return array_map(Html::escape(...), [

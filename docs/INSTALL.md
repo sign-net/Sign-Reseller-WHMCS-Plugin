@@ -118,7 +118,7 @@ use these merge fields:
 | `{$signnet_portal_name}` | The portal's name |
 | `{$signnet_portal_host}` | The portal address |
 | `{$signnet_owner_email}` | The owner's email, where Sign.net sends the set-password link |
-| `{$signnet_dns_records}` | The DNS records the customer still has to create, one per line |
+| `{$signnet_dns_records}` | The DNS records the customer still has to create, one per line. Empty once the DNS is verified |
 | `{$signnet_domain_ready}` | `yes` once the address is served, otherwise `no` |
 
 Sign.net emails the owner a set-password link that expires after 24 hours. If it expires, use

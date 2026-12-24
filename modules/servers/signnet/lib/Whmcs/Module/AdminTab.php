@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace SignNet\Whmcs\Module;
 
 use SignNet\ResellerApi\Model\AssignedAddon;
-use SignNet\ResellerApi\Model\DnsRecord;
 use SignNet\ResellerApi\Model\ItemCode;
 use SignNet\ResellerApi\Model\PrivateLabel;
 use SignNet\ResellerApi\Model\TenantStatus;
 use SignNet\Whmcs\Admin\CatalogueLabels;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\WhmcsServices;
+use SignNet\Whmcs\Provisioning\DomainState;
 use SignNet\Whmcs\Support\Html;
 
 /**
@@ -147,16 +147,17 @@ final class AdminTab
             $setup->attached => '<span class="label label-warning">DNS pending</span>',
             default => '<span class="label label-danger">Not attached</span> Use "Retry domain attach".',
         };
-        if ($setup->verified || $setup->records === []) {
+        $records = DomainState::recordsToCreate(DomainState::toArray($setup));
+        if ($records === []) {
             return $state;
         }
         $rows = array_map(
-            static fn (DnsRecord $record): array => [
-                Html::escape($record->type),
-                '<code>' . Html::escape($record->name) . '</code>',
-                '<code>' . Html::escape($record->value) . '</code>',
+            static fn (array $record): array => [
+                Html::escape($record['type']),
+                '<code>' . Html::escape($record['name']) . '</code>',
+                '<code>' . Html::escape($record['value']) . '</code>',
             ],
-            $setup->records,
+            $records,
         );
 
         return $state . ($setup->note === null ? '' : ' ' . Html::escape($setup->note))
