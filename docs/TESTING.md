@@ -428,6 +428,16 @@ On QA1-SEATS, click “Configurable option”, set “Maximum quantity” to 0, 
 - [ ] In step 4, the add-ons page says “One order can take any number of add-on QA1-SEATS: its maximum is 0, which
   WHMCS reads as no limit. Enter a maximum and save.” After saving, it no longer does.
 
+**B16 · high · A product keeps its archived package**
+
+1. On the addon's Packages page, click “Archive” on QA1-PRO, and on QA1-YEAR, which no product sells.
+2. Open the QA Pro product's Module Settings, change nothing, and save.
+3. Click “Activate” on QA1-PRO.
+
+- [ ] In step 2, “Sign.net package” has “QA Pro (QA1-PRO) (archived)” selected, the last in its list, before and
+  after you save. QA1-YEAR is not in the list.
+- [ ] After step 3, the setting reads “QA Pro (QA1-PRO)”.
+
 ### C. The first order
 
 **C1 · high · Checkout checks the portal address**

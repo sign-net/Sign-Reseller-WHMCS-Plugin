@@ -45,6 +45,16 @@ final class WhmcsCatalogue
     }
 
     /**
+     * Those of them set to sell a package.
+     *
+     * @return array<int, string>
+     */
+    public static function signNetProductsSelling(string $packageId): array
+    {
+        return self::names(self::ofThisModule()->where('configoption1', $packageId));
+    }
+
+    /**
      * @return array<int, string>
      */
     public static function productGroups(): array

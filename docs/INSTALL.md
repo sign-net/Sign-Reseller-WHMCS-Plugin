@@ -103,7 +103,7 @@ Label*, and add two text custom fields: `Portal address` (required, shown on the
 
 | Setting | Choices |
 |---|---|
-| **Sign.net package** | Your active packages, read live from Sign.net. |
+| **Sign.net package** | Your active packages, read live from Sign.net, and any archived one a product still sells, marked *(archived)*. Orders for an archived package fail; portals that hold it keep it. |
 | **Orders over the allowance** | *Hold for approval* (default): an order that would take you past your Sign.net allowance waits, and nothing is created until you approve it. *Confirm automatically*: it goes ahead, and the activity log says how far past the allowance it went. Sign.net bills you for the excess in whole bundles, for the items your plan sells extra of; see [Your allowance](#your-allowance). |
 | **Automated termination** | *Only after a cancellation request* (default): the cron deletes a portal only when the client asked to cancel. *Always*: the cron deletes on any termination, overdue ones included. *Never*: only an administrator can delete. An administrator's own **Terminate** always deletes. |
 
