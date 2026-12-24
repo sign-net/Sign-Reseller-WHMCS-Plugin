@@ -7,6 +7,7 @@ namespace SignNet\Tests\Unit\Whmcs\Customer;
 use PHPUnit\Framework\Attributes\Test;
 use SignNet\ResellerApi\Model\ItemCode;
 use SignNet\Tests\Support\SignNetResponses as R;
+use SignNet\Tests\Support\Upload;
 use SignNet\Tests\Support\WhmcsCatalogueSchema;
 use SignNet\Tests\Support\WhmcsFake;
 use SignNet\Tests\Unit\ResellerApi\ApiFixtures;
@@ -49,18 +50,14 @@ final class TranslatedPagesTest extends AdminPageTestCase
         WhmcsFake::$texts = array_map(static fn (string $text): string => '«' . $text . '»', $_LANG);
         $this->insertService(status: 'Active');
         $this->linkPortal();
-        (new UsageRepository())->save(new PortalUse(
-            R::TENANT_ID,
-            new UsageReading(1_796_083_200_000, null, [], [], [ItemCode::DOCUMENTS => 120], [], time()),
-            new ExtraCharges(),
-        ));
+        $this->readUsage(120);
         $this->queueToken();
     }
 
     protected function tearDown(): void
     {
         unset($_GET['customAction'], $_SERVER['REQUEST_METHOD']);
-        $_POST = [];
+        $_POST = $_FILES = [];
         parent::tearDown();
     }
 
@@ -71,12 +68,22 @@ final class TranslatedPagesTest extends AdminPageTestCase
 
         $view = $this->customerSees('');
 
+        self::assertGivesWhatItsTemplateNames('overview', $view);
         self::assertSame('«Active»', $view['stateLabel']);
         self::assertSame('«Your package: Starter»', $view['packageTitle']);
         self::assertSame('«Documents»', $view['allocated'][0]['item'] ?? null);
         self::assertSame('««Documents»: 120 of 500 used»', $view['usage']['items'][0]['text']);
         self::assertSame('«Open portal»', $view['text']['overview_open']);
         self::assertSame(['Acme Sign', 'Starter'], self::notTranslated($view));
+
+        $this->readUsage(620, until: 1_798_761_600_000);
+        $view = $this->customerSees('');
+
+        self::assertSame('«120 over»', $view['usage']['items'][0]['past']);
+        self::assertSame(
+            '«Documents and notarisations are counted from 01/12/2026 and start again on 01/01/2027.»',
+            $view['usage']['counted'],
+        );
     }
 
     #[Test]
@@ -93,6 +100,7 @@ final class TranslatedPagesTest extends AdminPageTestCase
             'email' => 'ada@acme.test',
         ]);
 
+        self::assertGivesWhatItsTemplateNames('people', $view);
         self::assertSame(
             ['«ada@acme.test was added, and is sent an email with a link to set a password.»'],
             $view['notices'][0]['lines'],
@@ -114,6 +122,7 @@ final class TranslatedPagesTest extends AdminPageTestCase
             'shown' => ['colorPrimary' => '#1976d2'],
         ]);
 
+        self::assertGivesWhatItsTemplateNames('branding', $view);
         self::assertSame(
             ['««Primary» is not a colour in hex, such as #1976d2, so nothing was changed.»'],
             $view['notices'][0]['lines'],
@@ -121,6 +130,57 @@ final class TranslatedPagesTest extends AdminPageTestCase
         self::assertSame('«Colours and logos of Acme Sign»', $view['title']);
         self::assertSame('«Buttons and key highlights»', $view['branding']['colors'][0]['hint']);
         self::assertSame([BrandingForm::COLOR_PATTERN], self::notTranslated($view));
+    }
+
+    #[Test]
+    public function whatBecameOfAFormIsSaidInTheirLanguage(): void
+    {
+        $members = ['members' => [ApiFixtures::user()]];
+        $added = ApiFixtures::addedPeople([
+            'ada@acme.test' => 'created',
+            'bo@acme.test' => 'created',
+            'cy@acme.test' => 'INVALID_EMAIL',
+        ]);
+        $added['results'][0]['isAdmin'] = true;
+        foreach ([$this->portal(), $members, [], $members, [], $added] as $answer) {
+            $this->transport->queueData($answer);
+        }
+        $this->transport->queueError(403, 'INSUFFICIENT_SCOPE');
+        $list = "Ada, Lovelace, ada@acme.test\n";
+
+        $lines = array_merge(...array_map(
+            static fn (array $view): array => array_merge(...array_column($view['notices'], 'lines')),
+            [
+                $this->customerSees('people', ['do' => 'remove', 'user' => 'u-1']),
+                $this->customerSees('people', ['do' => 'invite', 'user' => 'u-1']),
+                $this->customerSees('people', ['do' => 'add_list', 'list' => '']),
+                $this->customerSees('people', ['do' => 'check_list', 'list' => $list . str_repeat("cy\n", 12)]),
+                $this->customerSees('people', ['do' => 'add_list', 'list' => $list]),
+            ],
+        ));
+
+        self::assertCount(19, $lines);
+        self::assertSame(
+            array_fill(0, 10, 'cy'),
+            array_values((array) preg_grep('/^«.*»$/u', $lines, PREG_GREP_INVERT)),
+            'Only what they typed is not a text.',
+        );
+    }
+
+    #[Test]
+    public function newColoursAndLogosAreSaidInTheirLanguage(): void
+    {
+        $this->transport->queueData($this->portal());
+        foreach ([[], ApiFixtures::branding(), [], ApiFixtures::branding()] as $answer) {
+            $this->transport->queueJson(200, $answer === [] ? ['status' => 'OK', 'data' => []] : $answer);
+        }
+
+        $colours = $this->customerSees('branding', ['do' => 'colors', 'colors' => ['colorPrimary' => '#123456']]);
+        $_FILES = ['logo' => Upload::of('<svg></svg>'), 'sign_in_logo' => Upload::of('<svg></svg>')];
+        $logos = $this->customerSees('branding', ['do' => 'logos']);
+
+        self::assertStringStartsWith('«The colours were saved.', $colours['notices'][0]['lines'][0]);
+        self::assertStringStartsWith('«The logos were saved.', $logos['notices'][0]['lines'][0]);
     }
 
     #[Test]
@@ -182,6 +242,22 @@ final class TranslatedPagesTest extends AdminPageTestCase
     }
 
     #[Test]
+    public function checkoutGivesEveryReasonInTheirLanguage(): void
+    {
+        self::learnSignNetsOwnDomain();
+        $productId = WhmcsCatalogueSchema::insertProduct('starter', 'signnet');
+        $order = static fn (string $address): array => ['pid' => $productId, 'domain' => $address];
+
+        $errors = (new CartValidator())->validate(
+            [$order(''), $order('new.acme.test'), $order('new.acme.test'), $order('acme.sign.test')],
+            ['custtype' => 'new'],
+        );
+
+        self::assertCount(4, $errors);
+        self::assertSame([], self::notTranslated($errors));
+    }
+
+    #[Test]
     public function whatCreateAnswersIsInEnglish(): void
     {
         $this->insertService(102);
@@ -215,6 +291,15 @@ final class TranslatedPagesTest extends AdminPageTestCase
         self::assertStringNotContainsString('«', $portals . $people . $branding);
     }
 
+    private function readUsage(int $documents, ?int $until = null): void
+    {
+        (new UsageRepository())->save(new PortalUse(
+            R::TENANT_ID,
+            new UsageReading(1_796_083_200_000, $until, [], [], [ItemCode::DOCUMENTS => $documents], [], time()),
+            new ExtraCharges(),
+        ));
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -241,7 +326,20 @@ final class TranslatedPagesTest extends AdminPageTestCase
     }
 
     /**
+     * Smarty shows nothing where a template names what it is not given.
+     *
      * @param array<string, mixed> $view
+     */
+    private static function assertGivesWhatItsTemplateNames(string $template, array $view): void
+    {
+        $file = __DIR__ . '/../../../../modules/servers/signnet/templates/' . $template . '.tpl';
+        preg_match_all('/\$signnet\.(\w+)/', (string) file_get_contents($file), $names);
+
+        self::assertSame([], array_values(array_diff($names[1], array_keys($view))), $template);
+    }
+
+    /**
+     * @param array<mixed> $view
      *
      * @return list<string> What has a capitalised word outside « and »: a name, or a text nobody can translate.
      */
@@ -249,7 +347,8 @@ final class TranslatedPagesTest extends AdminPageTestCase
     {
         $words = [];
         array_walk_recursive($view, static function (mixed $value) use (&$words): void {
-            if (is_string($value) && preg_match('/^[^«]*\b\p{Lu}\p{Ll}/u', $value) === 1) {
+            $rest = is_string($value) ? preg_replace('/«(?:[^«»]++|(?R))*+»/u', '', $value) : '';
+            if (preg_match('/\b\p{Lu}\p{Ll}/u', (string) $rest) === 1) {
                 $words[] = $value;
             }
         });

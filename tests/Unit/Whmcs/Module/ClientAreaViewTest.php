@@ -67,7 +67,7 @@ final class ClientAreaViewTest extends TestCase
     {
         $view = ClientAreaView::variables(7, new ServiceLink(serviceId: 7, serverId: 1), null, false, 'Pending');
 
-        self::assertSame('setting_up', $view['state']);
+        self::assertSame(['setting_up', 'Setting up'], [$view['state'], $view['stateLabel']]);
     }
 
     #[Test]
@@ -123,6 +123,7 @@ final class ClientAreaViewTest extends TestCase
         $view = ClientAreaView::variables(7, $link, $label, false, 'Active');
 
         self::assertSame(['dns_pending', [], true], [$view['state'], $view['dnsRecords'], $view['canCheckAgain']]);
+        self::assertSame('DNS pending', $view['stateLabel']);
     }
 
     #[Test]

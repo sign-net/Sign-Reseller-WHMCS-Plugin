@@ -28,12 +28,13 @@ final class CustomerTextsTest extends TestCase
     #[Test]
     public function aResellerCanCopyEveryLineAsItStands(): void
     {
-        $file = (string) file_get_contents(self::MODULE . 'texts.php');
-        preg_match_all('/^\$_LANG\[\'(signnet_[a-z_]+)\'\] = "([^"$\\\\<>]+)";$/m', $file, $lines);
+        $lines = explode("\n", (string) file_get_contents(self::MODULE . 'texts.php'));
+        $texts = (array) preg_grep('/\$_LANG/', $lines);
+        $asCopied = '/^\$_LANG\[\'signnet_[a-z_]+\'\] = "[^"$\\\\<>]+";$/';
 
-        self::assertSame(substr_count($file, '$_LANG['), count($lines[0]), 'One line, and nothing PHP or HTML reads.');
-        self::assertSame(self::texts(), array_combine($lines[1], $lines[2]));
-        self::assertCount(count($lines[0]), self::texts(), 'No text is there twice.');
+        $others = preg_grep($asCopied, $texts, PREG_GREP_INVERT);
+        self::assertSame([], $others, 'One line, and nothing PHP or HTML reads.');
+        self::assertCount(count($texts), self::texts(), 'No text is there twice.');
     }
 
     #[Test]
@@ -51,9 +52,11 @@ final class CustomerTextsTest extends TestCase
     #[Test]
     public function everyTextIsShownSomewhereAndNoOtherIsAskedFor(): void
     {
-        $named = array_unique([...self::namedInTemplates(), ...self::namedInCode()]);
+        $named = [...self::namedInTemplates(), ...self::namedInCode()];
+        $keys = array_keys(self::texts());
 
-        self::assertEqualsCanonicalizing(array_keys(self::texts()), array_diff($named, self::OTHER_NAMES));
+        self::assertSame([], array_values(array_diff($keys, $named)), 'Shown nowhere.');
+        self::assertSame([], array_values(array_diff($named, $keys, self::OTHER_NAMES)), 'Not in texts.php.');
     }
 
     #[Test]
@@ -69,13 +72,16 @@ final class CustomerTextsTest extends TestCase
     public function theTemplatesHoldNoWordsOfTheirOwn(): void
     {
         foreach (self::templates() as $name => $template) {
-            self::assertDoesNotMatchRegularExpression('/\'\p{Lu}[^\'\n]*\'/u', $template, $name . ': in its script.');
+            preg_match_all('/<script.*?<\/script>/s', $template, $scripts);
+            preg_match_all('/(["\'`])\p{Lu}\p{Ll}.*?\1/u', implode('', $scripts[0]), $said);
+            self::assertSame([], $said[0], $name . ': in its script.');
 
-            $page = (string) preg_replace(['/<script>.*?<\/script>/s', '/\{[^{}]*\}/'], '', $template);
+            $page = (string) preg_replace(['/<script.*?<\/script>/s', '/\{[^{}]*\}/'], '', $template);
             $read = '/ (?:aria-label|title|alt|placeholder|data-confirm|data-copied)="([^"]*)"/';
             preg_match_all($read, $page, $attributes);
             $words = html_entity_decode(strip_tags(implode(' ', [$page, ...$attributes[1]])));
-            self::assertDoesNotMatchRegularExpression('/\p{L}/u', $words, $name);
+            preg_match_all('/\p{L}+/u', $words, $own);
+            self::assertSame([], $own[0], $name);
         }
     }
 

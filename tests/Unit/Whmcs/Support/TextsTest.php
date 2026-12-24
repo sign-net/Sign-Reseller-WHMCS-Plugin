@@ -75,10 +75,11 @@ final class TextsTest extends TestCase
     #[Test]
     public function aTextIsReadAsHtmlAndGivenAsPlainText(): void
     {
-        WhmcsFake::$texts[self::KEY] = '&laquo; :package &raquo; &amp; d&eacute;j&agrave; <b>R&D</b>';
+        WhmcsFake::$texts[self::KEY] =
+            '&laquo; :package &raquo; &amp; d&eacute;j&agrave; <b>R&D</b> &#039;&quot;&apos;';
 
         self::assertSame(
-            '« Starter » & déjà <b>R&D</b>',
+            '« Starter » & déjà <b>R&D</b> \'"\'',
             Texts::forCustomer()->get(self::KEY, self::VALUES),
             'The page escapes it, so a tag shows and does nothing.',
         );

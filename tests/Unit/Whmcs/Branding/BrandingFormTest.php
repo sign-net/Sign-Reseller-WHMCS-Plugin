@@ -29,6 +29,22 @@ final class BrandingFormTest extends ModuleTestCase
     ];
 
     #[Test]
+    public function everyColourHasItsOwnNameAndHint(): void
+    {
+        self::assertSame([
+            'colorPrimary' => ['Primary', 'Buttons and key highlights'],
+            'colorPrimaryForeground' => ['Text on primary', 'Text on primary buttons'],
+            'colorAccent' => ['Accent', 'Hover background of secondary buttons'],
+            'colorAccentForeground' => ['Text on accent', 'Text on the accent background'],
+            'colorAppBarBackground' => ['Top bar', 'Background of the top navigation bar'],
+            'colorFooterBackground' => [
+                'Footer',
+                'Background of the footer. Leave it empty for your portal\'s own design.',
+            ],
+        ], BrandingForm::colors());
+    }
+
+    #[Test]
     public function itSendsOnlyTheColoursThatWereChanged(): void
     {
         $this->queueAccessToken();
