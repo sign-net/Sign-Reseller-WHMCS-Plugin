@@ -45,12 +45,17 @@ final class ErrorMapper
         ErrorCode::ALREADY_ATTACHED,
         ErrorCode::CANNOT_REMOVE_OWNER,
         ErrorCode::SEAT_QUOTA_REACHED,
+        ErrorCode::ALREADY_IN_DOMAIN,
     ];
     private const NOT_FOUND_CODES = [
         ErrorCode::PACKAGE_NOT_FOUND,
         ErrorCode::ADDON_NOT_FOUND,
         ErrorCode::USER_NOT_FOUND,
         ErrorCode::NOT_ASSIGNED,
+        ErrorCode::NOT_FOUND,
+        ErrorCode::DOMAIN_NOT_FOUND,
+        // At 400 it is said of a portal named by its address that is not a live one of the caller's.
+        ErrorCode::UNAUTHORIZED,
     ];
 
     public function __construct(private readonly Clock $clock)

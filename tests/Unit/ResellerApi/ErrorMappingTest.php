@@ -77,8 +77,32 @@ final class ErrorMappingTest extends ClientTestCase
             ConflictException::class,
             'seat_quota_reached',
         ];
+        yield '400 ALREADY_IN_DOMAIN' => [
+            400,
+            $refusal('ALREADY_IN_DOMAIN'),
+            ConflictException::class,
+            'already_in_domain',
+        ];
         yield '400 USER_NOT_FOUND' => [400, $refusal('USER_NOT_FOUND'), NotFoundException::class, 'user_not_found'];
         yield '400 NOT_ASSIGNED' => [400, $refusal('NOT_ASSIGNED'), NotFoundException::class, 'not_assigned'];
+        yield '400 DOMAIN_NOT_FOUND' => [
+            400,
+            $refusal('DOMAIN_NOT_FOUND'),
+            NotFoundException::class,
+            'domain_not_found',
+        ];
+        yield '400 UNAUTHORIZED for a portal that is not the caller\'s' => [
+            400,
+            $refusal('UNAUTHORIZED'),
+            NotFoundException::class,
+            'unauthorized',
+        ];
+        yield '400 NOT_FOUND for a portal with no settings' => [
+            400,
+            $refusal('NOT_FOUND'),
+            NotFoundException::class,
+            'not_found',
+        ];
         yield '400 in the token endpoint\'s shape' => [
             400,
             $json(['error' => 'invalid_request']),
