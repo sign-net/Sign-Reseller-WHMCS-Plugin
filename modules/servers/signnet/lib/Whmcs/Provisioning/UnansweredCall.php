@@ -20,7 +20,8 @@ use SignNet\Whmcs\Db\ServiceRepository;
  * the call was sent, and its owner has the email address the call gave, which may since have
  * changed on the client. A new portal can be listed before its owner exists, so one with no owner
  * fits only when looked at on a later run than the call's: right after a call, it may be another
- * order's portal, whose owner is still to come, while a portal with none later never gets one.
+ * order's portal, whose owner is still to come, while a portal with none later gets one only from
+ * MissingOwner.
  */
 final class UnansweredCall
 {

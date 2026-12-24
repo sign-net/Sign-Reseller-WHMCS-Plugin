@@ -165,7 +165,7 @@ place, then click **Retry domain attach**.
 | **Approve over-allowance & retry** | An order or a change of plan is held over your allowance and you want it to go ahead. The approval covers only the run it starts, and only the figures it was held with: if that run fails, or would go further past your allowance by then, approve again. |
 | **Retry domain attach** | The domain shows *Not attached*, or a portal that was live no longer opens although its DNS records are in place. |
 | **Resend owner invite** | The owner's set-password link expired. Sign.net sends at most one every five minutes. |
-| **Link existing portal** | The portal already exists in Sign.net, for example one you made in the reseller console. Put its tenant id in the service's *Username* field, or its address or custom domain in *Domain*, save, then click. The client area and the welcome email then show the portal's own name, owner and DNS records. The activity log names the owner too, so you can check it is the client's: linking does not change the owner. |
+| **Link existing portal** | The portal already exists in Sign.net, for example one you made in the reseller console. Put its tenant id in the service's *Username* field, or its address or custom domain in *Domain*, save, then click. The client area and the welcome email then show the portal's own name, owner and DNS records. The activity log names the owner too, so you can check it is the client's: linking does not change the owner. A portal with no users at all has none, so the client becomes its owner, and Sign.net emails them a link to set their password. |
 | **Unlink (keeps the portal)** | This service should stop managing its portal, for example to manage another one. The portal itself is left as it is. The service's *Username* no longer holds its tenant id, which the activity log keeps. |
 
 ### Held orders
@@ -221,13 +221,14 @@ Otherwise change the service's portal address first.
   lost call: on the address the call asked for, created since the call, and owned by the email
   address the call gave (the client's at the time, even if it has changed since). A portal with no
   owner yet fits only on a later run than the call's, because right after the call it may be another
-  order's, whose owner is still to come. No portal fits while another service of this WHMCS has a
-  call in doubt for the same address. Any other portal on that address is reported as already in
-  use; if it is yours, link it with **Link existing portal**. Leave the portal address as it is
-  until that run. A run on a changed address still looks at the old one first: it links the portal
-  the call made there rather than make a second, and it keeps the new address waiting while the call
-  may still be running (ten minutes after it was sent), or while a portal created on the old address
-  since the call might be the call's. The message then says how to go on.
+  order's, whose owner is still to come. That run then makes the client its owner, so that somebody
+  can sign in to it. No portal fits while another service of this WHMCS has a call in doubt for the
+  same address. Any other portal on that address is reported as already in use; if it is yours, link
+  it with **Link existing portal**. Leave the portal address as it is until that run. A run on a
+  changed address still looks at the old one first: it links the portal the call made there rather
+  than make a second, and it keeps the new address waiting while the call may still be running (ten
+  minutes after it was sent), or while a portal created on the old address since the call might be
+  the call's. The message then says how to go on.
 - **"Another command on this service is still running…"**: the plugin runs the commands on one service
   one after the other. This one waited five seconds for the one before it, then gave up, and has
   changed nothing. Run it again in a minute.

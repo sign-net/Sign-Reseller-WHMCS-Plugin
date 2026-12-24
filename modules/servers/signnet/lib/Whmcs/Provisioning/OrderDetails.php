@@ -57,12 +57,7 @@ final class OrderDetails
                 (string) ($params['domain'] ?? ''),
             ]),
         );
-        $firstName = self::name($client['firstname'] ?? '', 'first name');
-        $lastName = self::name($client['lastname'] ?? '', 'last name');
-        $email = trim($client['email'] ?? '');
-        if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
-            throw new InvalidOrderException('The client has no valid email address to own the portal.');
-        }
+        $owner = self::ownerFrom($params);
 
         return new self(
             $hostname,
@@ -70,11 +65,11 @@ final class OrderDetails
                 $customFields[self::NAME_FIELD_KEY] ?? '',
                 $customFields[self::NAME_FIELD] ?? '',
                 $client['companyname'] ?? '',
-                $firstName . ' ' . $lastName,
+                $owner['firstName'] . ' ' . $owner['lastName'],
             ]), self::MAX_PORTAL_NAME_LENGTH),
-            $email,
-            $firstName,
-            $lastName,
+            $owner['email'],
+            $owner['firstName'],
+            $owner['lastName'],
             self::addonQuantitiesFrom($params),
         );
     }
@@ -82,6 +77,28 @@ final class OrderDetails
     public function portalUrl(): string
     {
         return 'https://' . $this->hostname;
+    }
+
+    /**
+     * The client, as the owner of their portal.
+     *
+     * @param array<string, mixed> $params WHMCS module parameters.
+     *
+     * @return array{email: string, firstName: string, lastName: string}
+     *
+     * @throws InvalidOrderException
+     */
+    public static function ownerFrom(array $params): array
+    {
+        $client = self::stringMap($params['clientsdetails'] ?? []);
+        $firstName = self::name($client['firstname'] ?? '', 'first name');
+        $lastName = self::name($client['lastname'] ?? '', 'last name');
+        $email = trim($client['email'] ?? '');
+        if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            throw new InvalidOrderException('The client has no valid email address to own the portal.');
+        }
+
+        return ['email' => $email, 'firstName' => $firstName, 'lastName' => $lastName];
     }
 
     /**

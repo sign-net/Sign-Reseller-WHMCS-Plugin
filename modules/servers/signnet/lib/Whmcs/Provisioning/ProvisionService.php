@@ -47,6 +47,7 @@ final class ProvisionService
     private readonly AddonCatalogue $addons;
     private readonly UnansweredCall $unanswered;
     private readonly HostnameClaims $claims;
+    private readonly MissingOwner $missingOwner;
     private readonly PortalDeletion $deletion;
 
     public function __construct(
@@ -58,6 +59,7 @@ final class ProvisionService
         $this->addons = new AddonCatalogue($client);
         $this->unanswered = new UnansweredCall($client, $links);
         $this->claims = new HostnameClaims($links);
+        $this->missingOwner = new MissingOwner($client);
         $this->deletion = new PortalDeletion($links);
     }
 
@@ -225,14 +227,15 @@ final class ProvisionService
             ));
         }
         if ($portal !== null && $found === UnansweredCall::MADE) {
-            return $this->fail($this->adopt($link, $portal, $params), sprintf(
-                'The portal address was not changed to %1$s. The earlier provisioning call, whose answer never '
-                . 'arrived, made a portal on %2$s, and this service now manages it; the plugin cannot move a '
-                . 'portal to another address. Set the service\'s portal address back to %2$s, then run Create '
-                . 'again to finish.',
-                $order->hostname,
-                $link->hostname,
-            ));
+            return $this->giveOwner($link, $portal, $params)
+                ?? $this->fail($this->adopt($link, $portal, $params), sprintf(
+                    'The portal address was not changed to %1$s. The earlier provisioning call, whose answer never '
+                    . 'arrived, made a portal on %2$s, and this service now manages it; the plugin cannot move a '
+                    . 'portal to another address. Set the service\'s portal address back to %2$s, then run Create '
+                    . 'again to finish.',
+                    $order->hostname,
+                    $link->hostname,
+                ));
         }
         $why = self::whyTheNewAddressWaits($found, $link, $order);
 
@@ -446,8 +449,8 @@ final class ProvisionService
         return $this->fail($link, sprintf(
             'Sign.net did not confirm that the portal was created. A portal on %s may be the one this call made, '
             . 'but it has no owner yet, so it cannot be told apart from another order\'s. Run Create again in a '
-            . 'minute: it links the portal if it still has no owner then, or if its owner has the email address '
-            . 'this call gave.',
+            . 'minute: it links the portal if its owner has the email address this call gave, or makes the client '
+            . 'its owner if it still has none.',
             $link->hostname,
         ));
     }
@@ -474,7 +477,38 @@ final class ProvisionService
         ProductSettings $product,
         array $params,
     ): string {
-        return $this->finish($this->adopt($link, $portal, $params), $this->plan($product, $params), $product, $params);
+        return $this->giveOwner($link, $portal, $params) ?? $this->finish(
+            $this->adopt($link, $portal, $params),
+            $this->plan($product, $params),
+            $product,
+            $params,
+        );
+    }
+
+    /**
+     * Makes the client the owner of a portal the unanswered call left without one. While that fails the call
+     * stays in doubt, so the next run tries again, knowing the portal by the client's email address should they
+     * be on it after all.
+     *
+     * @param array<string, mixed> $params
+     *
+     * @return string|null Why it failed; null when the portal has an owner.
+     */
+    private function giveOwner(ServiceLink $link, PrivateLabel $portal, array $params): ?string
+    {
+        if ($portal->owner !== null) {
+            return null;
+        }
+        try {
+            $this->missingOwner->add($portal, $params);
+        } catch (PlanException $exception) {
+            return $this->fail(
+                $link->with(['ownerEmail' => OrderDetails::ownerFrom($params)['email']]),
+                $exception->getMessage(),
+            );
+        }
+
+        return null;
     }
 
     /**
@@ -486,6 +520,7 @@ final class ProvisionService
     {
         $adopted = $this->links->save(WhmcsSuspension::observe($link, PortalSuspension::of($portal))->with([
             'tenantId' => $portal->tenantId,
+            'ownerEmail' => $portal->owner->email ?? OrderDetails::ownerFrom($params)['email'],
             'attemptState' => ServiceLink::ATTEMPT_NONE,
             'attemptAt' => null,
             'domainSetup' => DomainState::toArray($portal->domainSetup),
@@ -498,7 +533,7 @@ final class ProvisionService
             $adopted->serviceId,
             $adopted->hostname,
             $portal->owner === null
-                ? 'has no owner yet'
+                ? 'had no owner'
                 : sprintf('is owned by %s, the email address the call gave', $portal->owner->email),
         ), (int) ($params['userid'] ?? 0));
 

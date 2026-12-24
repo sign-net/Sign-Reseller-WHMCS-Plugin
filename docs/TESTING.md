@@ -813,6 +813,18 @@ straight away, so this case writes the earlier state by hand.
   p01.qa1-dns.example.com to its hosting yet, so the portal does not open.”
 - [ ] In step 3, the Dashboard no longer lists it: opening the service page stored what Sign.net says now.
 
+**F7 · normal · Linking a portal nobody is on**
+
+1. On the F2 service, click “Unlink (keeps the portal)”.
+2. Ask Sign.net to remove p02's owner, so that nobody is on it.
+3. Click “Link existing portal”.
+
+- [ ] Step 3 succeeds, and “Owner” shows the client's name and email address.
+- [ ] The activity log has “Sign.net: the portal p02.qa1.example.com had no owner, so the client was made its owner
+  (<client's email>). Sign.net emails them a link to set their password.”, and that email arrives. If the owner you
+  gave p02 in F1 was the client, the entry ends instead with “Sign.net sent them no email: click "Resend owner
+  invite" if they have no password yet.”
+
 ### G. Deleting portals
 
 **G1 · critical · Terminate**

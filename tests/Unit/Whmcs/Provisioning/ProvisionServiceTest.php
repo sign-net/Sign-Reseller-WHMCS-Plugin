@@ -494,8 +494,8 @@ final class ProvisionServiceTest extends ModuleTestCase
         self::assertSame(
             'Sign.net did not confirm that the portal was created. A portal on sign.acme.test may be the one this '
             . 'call made, but it has no owner yet, so it cannot be told apart from another order\'s. Run Create '
-            . 'again in a minute: it links the portal if it still has no owner then, or if its owner has the email '
-            . 'address this call gave.',
+            . 'again in a minute: it links the portal if its owner has the email address this call gave, or makes '
+            . 'the client its owner if it still has none.',
             $first,
         );
         self::assertFalse($this->link()->isLinked());
@@ -504,6 +504,7 @@ final class ProvisionServiceTest extends ModuleTestCase
 
         $this->transport->queueData(R::labels([R::TENANT_ID => 'sign.acme.test']));
         $this->transport->queueData(R::labelCreatedAt(time(), null));
+        $this->transport->queueData(R::userAdded());
         $this->transport->queueData(R::assignment('pkg-1'));
 
         self::assertSame('success', $this->service()->create($this->params()));
@@ -512,7 +513,7 @@ final class ProvisionServiceTest extends ModuleTestCase
         self::assertContains(
             'Sign.net: service #101 linked to the portal sign.acme.test. Its provisioning call went unanswered, and '
             . 'this portal fits that call: it has the address the call asked for, was created after the call was '
-            . 'sent (allowing ten minutes for clock differences), and has no owner yet.',
+            . 'sent (allowing ten minutes for clock differences), and had no owner.',
             WhmcsFake::activityMessages(),
         );
     }

@@ -16,6 +16,7 @@ use SignNet\Whmcs\Db\WhmcsServices;
 use SignNet\Whmcs\Provisioning\DomainState;
 use SignNet\Whmcs\Provisioning\HostnameNormalizer;
 use SignNet\Whmcs\Provisioning\InvalidOrderException;
+use SignNet\Whmcs\Provisioning\MissingOwner;
 use SignNet\Whmcs\Provisioning\PlanException;
 use SignNet\Whmcs\Provisioning\PortalDeletion;
 use SignNet\Whmcs\Provisioning\PortalSuspension;
@@ -98,7 +99,9 @@ final class CustomActions
         $link = $this->linked($params);
         $owner = PortalCache::get($this->client, $link)->owner;
         if ($owner === null) {
-            return 'The portal has no owner account to invite.';
+            return 'The portal has no owner to invite. If it has no users at all, click "Unlink (keeps the portal)", '
+                . 'then "Link existing portal", which makes the client its owner. Otherwise ask Sign.net to make one '
+                . 'of its users an administrator.';
         }
         $this->client->resendInvite((string) $link->tenantId, $owner->userId);
         logActivity(
@@ -118,6 +121,8 @@ final class CustomActions
      * @throws PlanException When Username and Domain disagree.
      * @throws OrphanedLinkException
      * @throws ApiException
+     * @throws PlanException When the portal has nobody on it and the client could not be made its owner.
+     * @throws InvalidOrderException
      */
     public function linkPortal(array $params): string
     {
@@ -135,27 +140,7 @@ final class CustomActions
         if ($holder !== null && $holder->serviceId !== $serviceId) {
             return sprintf('That portal is linked to service #%d.', $holder->serviceId);
         }
-        $portal = $this->client->getPrivateLabel($label->tenantId);
-        // Every field, an empty one too: the link may still hold those of a portal it named before.
-        $link = WhmcsSuspension::observe($link, PortalSuspension::of($portal))->with([
-            'serverId' => (int) ($params['serverid'] ?? 0),
-            'tenantId' => $label->tenantId,
-            'hostname' => $label->primaryHost,
-            'portalName' => $label->appName ?? '',
-            'ownerEmail' => $portal->owner->email ?? '',
-            'domainSetup' => DomainState::toArray($portal->domainSetup),
-            'attemptState' => ServiceLink::ATTEMPT_NONE,
-            'attemptAt' => null,
-            'lastError' => null,
-        ]);
-        WhmcsServices::showPortal($link);
-        $this->links->save($link);
-        logActivity(sprintf(
-            'Sign.net: service #%d linked to the existing portal %s, %s.',
-            $serviceId,
-            $link->hostname,
-            $portal->owner === null ? 'which has no owner account' : 'owned by ' . $portal->owner->email,
-        ), (int) ($params['userid'] ?? 0));
+        $this->takeOver($link, $label, $params);
 
         return ProvisionService::SUCCESS;
     }
@@ -225,6 +210,43 @@ final class CustomActions
         $this->saveDomain($link, $setup);
 
         return ProvisionService::SUCCESS;
+    }
+
+    /**
+     * Links the service to the portal, which gets the client as its owner first when nobody is on it.
+     *
+     * @param array<string, mixed> $params
+     *
+     * @throws ApiException
+     * @throws PlanException
+     * @throws InvalidOrderException
+     */
+    private function takeOver(ServiceLink $link, PrivateLabelSummary $label, array $params): void
+    {
+        $portal = $this->client->getPrivateLabel($label->tenantId);
+        $ownerEmail = $portal->owner === null && $portal->memberCount === 0
+            ? (new MissingOwner($this->client))->add($portal, $params)
+            : $portal->owner->email ?? '';
+        // Every field, an empty one too: the link may still hold those of a portal it named before.
+        $link = WhmcsSuspension::observe($link, PortalSuspension::of($portal))->with([
+            'serverId' => (int) ($params['serverid'] ?? 0),
+            'tenantId' => $label->tenantId,
+            'hostname' => $label->primaryHost,
+            'portalName' => $label->appName ?? '',
+            'ownerEmail' => $ownerEmail,
+            'domainSetup' => DomainState::toArray($portal->domainSetup),
+            'attemptState' => ServiceLink::ATTEMPT_NONE,
+            'attemptAt' => null,
+            'lastError' => null,
+        ]);
+        WhmcsServices::showPortal($link);
+        $this->links->save($link);
+        logActivity(sprintf(
+            'Sign.net: service #%d linked to the existing portal %s, %s.',
+            $link->serviceId,
+            $link->hostname,
+            $ownerEmail === '' ? 'which has no owner account' : 'owned by ' . $ownerEmail,
+        ), (int) ($params['userid'] ?? 0));
     }
 
     private function saveDomain(ServiceLink $link, DomainSetup $answer): void
