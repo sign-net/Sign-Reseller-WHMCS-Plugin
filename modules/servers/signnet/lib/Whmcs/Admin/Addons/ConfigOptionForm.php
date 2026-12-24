@@ -44,6 +44,8 @@ final class ConfigOptionForm
         ) . self::productChoices($request, $addon, $option);
 
         return '<h2>' . Html::escape(sprintf('Sell %s (%s) in WHMCS', $addon->name, $addon->code)) . '</h2>'
+            . ($addon->isActive ? '' : AdminHtml::alert('warning', 'This add-on is archived in Sign.net, so orders '
+                . 'for it fail. Untick every product to stop selling it, or activate the add-on.'))
             . '<p>' . Html::escape(self::intro($addon, $option)) . '</p>'
             . AdminHtml::form(
                 $request->url('addons', ['action' => 'option', 'id' => $addon->addonId]),

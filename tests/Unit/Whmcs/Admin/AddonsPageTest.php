@@ -335,6 +335,45 @@ final class AddonsPageTest extends AdminPageTestCase
     }
 
     #[Test]
+    public function itMakesNoOptionForAnArchivedAddon(): void
+    {
+        $productId = WhmcsCatalogueSchema::insertProduct('Starter portal', 'signnet');
+        $this->queueToken();
+        $this->transport->queueData(self::addonWith(['isActive' => false]));
+
+        $html = $this->post(['page' => 'addons', 'action' => 'option', 'id' => 'add-1'], [
+            'max_quantity' => '10',
+            'products' => [(string) $productId],
+        ]);
+
+        self::assertStringContainsString(
+            '<div class="alert alert-warning">Add-on SEATS5 is archived in Sign.net, so orders for it would fail. '
+            . 'Activate it to sell it in WHMCS.</div>',
+            $html,
+        );
+        self::assertStringNotContainsString('Create configurable option', $html);
+        self::assertNull((new ConfigOptionFactory())->find('SEATS5'));
+    }
+
+    #[Test]
+    public function itStopsSellingAnArchivedAddonThatHasAnOption(): void
+    {
+        $productId = WhmcsCatalogueSchema::insertProduct('Starter portal', 'signnet');
+        (new ConfigOptionFactory())->save(Addon::fromArray(ApiFixtures::addon()), 10, [$productId]);
+        $this->queueToken();
+        $this->transport->queueData(self::addonWith(['isActive' => false]));
+
+        $html = $this->post(['page' => 'addons', 'action' => 'option', 'id' => 'add-1'], ['max_quantity' => '10']);
+
+        self::assertStringContainsString('offered on 0 product(s).', $html);
+        self::assertStringContainsString(
+            'This add-on is archived in Sign.net, so orders for it fail. Untick every product to stop selling it',
+            $html,
+        );
+        self::assertSame([], (new ConfigOptionFactory())->find('SEATS5')?->linkedProductIds);
+    }
+
+    #[Test]
     public function itRefusesAMaximumQuantityOf0WhichWhmcsReadsAsNoLimit(): void
     {
         $productId = WhmcsCatalogueSchema::insertProduct('Starter portal', 'signnet');

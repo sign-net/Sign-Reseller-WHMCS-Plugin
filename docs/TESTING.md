@@ -404,6 +404,18 @@ On QA1-SEATS, click “Configurable option”, set “Maximum quantity” to 0, 
   but not QA Lifetime, and says “On a one-time product, WHMCS would charge this add-on for one month only, and on
   a free one not at all.”
 
+**B15 · high · An archived add-on is not sold**
+
+1. On the addon's Add-ons page, click “Archive” on QA1-ONCE, then “Configurable option”.
+2. Go back to add-ons. Click “Archive” on QA1-SEATS, then “Configurable option”.
+3. Go back to add-ons, and click “Activate” on QA1-SEATS.
+
+- [ ] Archiving says “The add-on is archived. It still counts towards your 100, and its code stays taken.”
+- [ ] In step 1, “Configurable option” offers no form, and says “Add-on QA1-ONCE is archived in Sign.net, so
+  orders for it would fail. Activate it to sell it in WHMCS.”
+- [ ] In step 2, the form is there, since the option exists already. It says “This add-on is archived in
+  Sign.net, so orders for it fail. Untick every product to stop selling it, or activate the add-on.”
+
 ### C. The first order
 
 **C1 · high · Checkout checks the portal address**

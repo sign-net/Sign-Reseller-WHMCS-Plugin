@@ -36,6 +36,12 @@ final class ConfigOptionActions
             return AdminHtml::alert('danger', ErrorText::describe($error))
                 . AdminHtml::link($request->url('addons'), 'Back to add-ons', 'btn btn-default');
         }
+        if (!$addon->isActive && $this->options->find($addon->code) === null) {
+            return AdminHtml::alert('warning', sprintf(
+                'Add-on %s is archived in Sign.net, so orders for it would fail. Activate it to sell it in WHMCS.',
+                $addon->code,
+            )) . AdminHtml::link($request->url('addons'), 'Back to add-ons', 'btn btn-default');
+        }
         $outcome = $request->isPost() ? $this->save($request, $addon) : '';
 
         return $outcome . ConfigOptionForm::render($request, $addon, $this->options->find($addon->code));
