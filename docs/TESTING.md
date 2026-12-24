@@ -165,6 +165,8 @@ Use these values, so the messages you see match this guide.
 - [ ] After step 1, “Needs attention” lists “Addon setting "Primary colour" is not valid”, with “It must be a
   colour (#rrggbb). New portals ignore it until it is fixed under System Settings > Addon Modules.”
 - [ ] After step 2, the entry is gone.
+- [ ] Configure lists “Sign.net server”, “Portal support URL”, “Portal website URL”, six colours and “Low
+  allowance warning (%)”. It has no switches for a portal's features.
 
 **A6 · normal · Upgrading from 1.0**
 

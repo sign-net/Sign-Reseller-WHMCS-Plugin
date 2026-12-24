@@ -46,15 +46,10 @@ final class AddonModuleTest extends DatabaseTestCase
                 Settings::DEFAULT_SERVER,
                 ...array_keys(Settings::URL_SETTINGS),
                 ...array_keys(Settings::COLOUR_SETTINGS),
-                ...array_keys(Settings::FEATURE_SETTINGS),
                 Settings::LOW_ALLOWANCE_PERCENT,
             ],
             array_keys($config['fields']),
         );
-        $stamps = $config['fields']['feature_stamps'];
-        self::assertSame('dropdown', $stamps['Type']);
-        self::assertSame(['default' => 'Sign.net default', 'on' => 'On', 'off' => 'Off'], $stamps['Options']);
-        self::assertSame('default', $stamps['Default']);
         self::assertSame('10', $config['fields'][Settings::LOW_ALLOWANCE_PERCENT]['Default']);
     }
 

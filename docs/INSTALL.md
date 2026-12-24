@@ -34,9 +34,9 @@ Nothing else is needed. The plugin loads its own classes and uses no Composer at
 2. **Configure**: give your admin roles access, then set:
    - **Sign.net server**: the server the addon's pages use. Leave it on the first Sign.net server
      unless you have several.
-   - **Portal defaults**: the support and website URLs, colours (`#rrggbb`) and features every new
-     portal starts with. Anything left blank or on *Sign.net default* keeps Sign.net's own default.
-     Customers can change their portal's look later from its Organisation page.
+   - **Portal defaults**: the support and website URLs and the colours (`#rrggbb`) every new portal
+     starts with. Anything left blank keeps Sign.net's own default. Customers can change their
+     portal's look later from its Organisation page.
    - **Low allowance warning (%)**: below this percentage of an allowance item left, the
      dashboard warns you.
 

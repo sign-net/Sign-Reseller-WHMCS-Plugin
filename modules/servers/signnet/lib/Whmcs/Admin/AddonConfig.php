@@ -32,24 +32,6 @@ final class AddonConfig
         'color_footer_background' => 'Footer background',
     ];
 
-    private const FEATURE_LABELS = [
-        'feature_business_registration' => 'Business registration',
-        'feature_business_profile' => 'Business profile',
-        'feature_domain_selector' => 'Domain selector',
-        'feature_points_system' => 'Points system',
-        'feature_sign_up_page' => 'Sign-up page',
-        'feature_referral_codes' => 'Referral codes',
-        'feature_stamps' => 'Stamps',
-        'feature_help_videos' => 'Help videos',
-        'feature_social_links' => 'Social links',
-    ];
-
-    private const FEATURE_CHOICES = [
-        Settings::FEATURE_DEFAULT => 'Sign.net default',
-        Settings::FEATURE_ON => 'On',
-        Settings::FEATURE_OFF => 'Off',
-    ];
-
     /**
      * @return array{
      *     name: string,
@@ -70,7 +52,6 @@ final class AddonConfig
             'fields' => [Settings::DEFAULT_SERVER => self::serverField()]
                 + self::urlFields()
                 + self::colourFields()
-                + self::featureFields()
                 + [Settings::LOW_ALLOWANCE_PERCENT => self::lowAllowanceField()],
         ];
     }
@@ -80,10 +61,7 @@ final class AddonConfig
      */
     public static function label(string $setting): string
     {
-        return self::URL_FIELDS[$setting]['label']
-            ?? self::COLOUR_LABELS[$setting]
-            ?? self::FEATURE_LABELS[$setting]
-            ?? $setting;
+        return self::URL_FIELDS[$setting]['label'] ?? self::COLOUR_LABELS[$setting] ?? $setting;
     }
 
     /**
@@ -121,25 +99,6 @@ final class AddonConfig
         $fields = [];
         foreach (array_keys(Settings::COLOUR_SETTINGS) as $setting) {
             $fields[$setting] = self::textField(self::label($setting), '#rrggbb, blank = Sign.net\'s default', '10');
-        }
-
-        return $fields;
-    }
-
-    /**
-     * @return array<string, array<string, mixed>>
-     */
-    private static function featureFields(): array
-    {
-        $fields = [];
-        foreach (array_keys(Settings::FEATURE_SETTINGS) as $setting) {
-            $fields[$setting] = [
-                'FriendlyName' => self::label($setting),
-                'Type' => 'dropdown',
-                'Options' => self::FEATURE_CHOICES,
-                'Default' => Settings::FEATURE_DEFAULT,
-                'Description' => 'What new portals start with.',
-            ];
         }
 
         return $fields;
