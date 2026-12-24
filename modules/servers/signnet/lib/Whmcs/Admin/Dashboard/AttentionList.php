@@ -16,10 +16,11 @@ use WHMCS\Database\Capsule;
 
 /**
  * What needs an administrator: orders held over the allowance, provisioning that failed or is in
- * doubt, portal addresses not attached, WHMCS and Sign.net disagreeing about a portal (a service
- * WHMCS has ended among them), services WHMCS goes on billing though their portal was deleted,
- * suspensions made outside WHMCS on services it has suspended, live portals whose WHMCS service is
- * gone (also where WHMCS has given its id to a newer service), and addon settings new portals ignore.
+ * doubt, portal owners who were not emailed, portal addresses not attached, WHMCS and Sign.net
+ * disagreeing about a portal (a service WHMCS has ended among them), services WHMCS goes on billing
+ * though their portal was deleted, suspensions made outside WHMCS on services it has suspended, live
+ * portals whose WHMCS service is gone (also where WHMCS has given its id to a newer service), and addon
+ * settings new portals ignore.
  *
  * @phpstan-type Service array{clientId: int, status: string, orderId: int}
  * @phpstan-type Statuses array<array-key, string>
@@ -73,6 +74,7 @@ final class AttentionList
             default => [
                 self::held($link, $service),
                 self::provisioning($link, $service),
+                self::ownerNotEmailed($link, $service),
                 self::domainNotAttached($link, $service),
                 self::statusMismatch($link, $service, $statuses),
                 self::suspendedOutside($link, $service, $statuses),
@@ -164,6 +166,17 @@ final class AttentionList
             ]),
             default => null,
         };
+    }
+
+    /**
+     * @param Service $service
+     */
+    private static function ownerNotEmailed(ServiceLink $link, array $service): ?AttentionItem
+    {
+        return $link->awaitsOwnerInvite($service['status']) ? self::item($link, $service, 'The owner was not emailed', [
+            'The portal was created, but Sign.net could not send its owner the set-password email. Click "Resend '
+                . 'owner invite" on the service.',
+        ]) : null;
     }
 
     /**

@@ -1085,6 +1085,10 @@ The run cannot settle two assumptions, and it does not need to:
 - **Whether WHMCS gives the Sign.net package dropdown the product's server.** When it does not, the plugin
   uses the addon's Sign.net server. With a single server, as here, both give the same list.
 
+Nor can it show a portal whose owner Sign.net could not email, because nothing in WHMCS can cause that. Create
+still succeeds then, and until “Resend owner invite” does too, the service page's “Needs attention” and the
+Dashboard's “The owner was not emailed” ask for it. The automated tests cover it.
+
 ## Reporting a failure
 
 Report each failure with the

@@ -175,6 +175,10 @@ final class AdminTab
         if ($link !== null && $link->lastError !== null) {
             $items[] = $link->lastError;
         }
+        if ($link !== null && $link->awaitsOwnerInvite($whmcsStatus)) {
+            $items[] = 'The portal was created, but Sign.net could not send its owner the set-password email. Click '
+                . '"Resend owner invite".';
+        }
         $mismatch = match (true) {
             $whmcsStatus === null => null,
             $label !== null => self::mismatch($label, $whmcsStatus),

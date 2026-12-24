@@ -285,7 +285,12 @@ final class ApiFixtures
      */
     public static function provisionResult(?array $package = null): array
     {
-        $result = ['tenantId' => self::TENANT_ID, 'ownerUserId' => 'u-owner', 'domainSetup' => self::domainSetup()];
+        $result = [
+            'tenantId' => self::TENANT_ID,
+            'ownerUserId' => 'u-owner',
+            'ownerEmailed' => true,
+            'domainSetup' => self::domainSetup(),
+        ];
 
         return $package === null ? $result : $result + ['package' => $package];
     }

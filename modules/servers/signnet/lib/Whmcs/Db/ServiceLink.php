@@ -53,6 +53,8 @@ final class ServiceLink
      *     an earlier version of the plugin recorded.
      * @param array<string, int>|null     $heldExcess How far past the allowance the held plan goes, by item code:
      *     what an approval covers. Null when nothing is held, and for a plan an earlier version held.
+     * @param int|null                    $ownerNotEmailedAt When Sign.net made the portal but could not send its
+     *     owner the set-password email; null once it has sent one.
      */
     public function __construct(
         public readonly int $serviceId,
@@ -76,6 +78,7 @@ final class ServiceLink
         public readonly ?int $suspendAttemptAt = null,
         public readonly ?int $whmcsSuspendedAt = null,
         public readonly ?array $heldExcess = null,
+        public readonly ?int $ownerNotEmailedAt = null,
     ) {
     }
 
@@ -99,6 +102,15 @@ final class ServiceLink
     public function isForOrder(?int $orderId): bool
     {
         return $orderId === null || $this->orderId === null || $this->orderId === $orderId;
+    }
+
+    /**
+     * Whether the portal's owner is still to be sent the set-password email. Not once WHMCS has ended the service:
+     * its portal is to be deleted, so nobody needs to sign in there.
+     */
+    public function awaitsOwnerInvite(?string $whmcsStatus): bool
+    {
+        return $this->ownerNotEmailedAt !== null && !in_array($whmcsStatus, WhmcsServices::ENDED_STATUSES, true);
     }
 
     /** The link once Sign.net reports its portal not suspended. */
@@ -144,6 +156,7 @@ final class ServiceLink
             'approvedAt' => null,
             'lastError' => null,
             'suspendAttemptAt' => null,
+            'ownerNotEmailedAt' => null,
         ]);
     }
 
@@ -197,6 +210,7 @@ final class ServiceLink
             'suspend_attempt_at' => $this->suspendAttemptAt,
             'whmcs_suspended_at' => $this->whmcsSuspendedAt,
             'held_excess' => $this->heldExcess === null ? null : json_encode($this->heldExcess),
+            'owner_not_emailed_at' => $this->ownerNotEmailedAt,
         ];
     }
 
@@ -228,6 +242,7 @@ final class ServiceLink
             suspendAttemptAt: self::nullableInt($row['suspend_attempt_at'] ?? null),
             whmcsSuspendedAt: self::nullableInt($row['whmcs_suspended_at'] ?? null),
             heldExcess: self::intMap($row['held_excess'] ?? null),
+            ownerNotEmailedAt: self::nullableInt($row['owner_not_emailed_at'] ?? null),
         );
     }
 

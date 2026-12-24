@@ -99,6 +99,7 @@ final class CustomActions
             return 'The portal has no owner account to invite.';
         }
         $this->client->resendInvite((string) $link->tenantId, $owner->userId);
+        $this->links->saveChanges($link, $link->with(['ownerNotEmailedAt' => null]));
         logActivity(
             sprintf('Sign.net: set-password email resent to the owner of %s.', $link->hostname),
             (int) ($params['userid'] ?? 0),
@@ -176,6 +177,7 @@ final class CustomActions
             'lastError' => null,
             'suspendAttemptAt' => null,
             'whmcsSuspendedAt' => null,
+            'ownerNotEmailedAt' => null,
         ]));
         PortalCache::forget((string) $link->tenantId);
         logActivity(sprintf(
