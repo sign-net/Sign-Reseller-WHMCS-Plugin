@@ -104,7 +104,7 @@ Label*, and add two text custom fields: `Portal address` (required, shown on the
 | Setting | Choices |
 |---|---|
 | **Sign.net package** | Your active packages, read live from Sign.net. |
-| **Orders over the allowance** | *Hold for approval* (default): an order that would take you past your Sign.net allowance waits, and nothing is created until you approve it. *Confirm automatically*: it goes ahead, you are billed for the excess, and the activity log says how far past the allowance it went. |
+| **Orders over the allowance** | *Hold for approval* (default): an order that would take you past your Sign.net allowance waits, and nothing is created until you approve it. *Confirm automatically*: it goes ahead, and the activity log says how far past the allowance it went. Sign.net bills you for the excess in whole bundles, for the items your plan sells extra of; see [Your allowance](#your-allowance). |
 | **Automated termination** | *Only after a cancellation request* (default): the cron deletes a portal only when the client asked to cancel. *Always*: the cron deletes on any termination, overdue ones included. *Never*: only an administrator can delete. An administrator's own **Terminate** always deletes. |
 
 ## 5. Sell add-ons (optional)
@@ -171,6 +171,16 @@ asks, up to an hour. **Refresh from Sign.net** reads them now.
 | **Link existing portal** | The portal already exists in Sign.net, for example one you made in the reseller console. Put its tenant id in the service's *Username* field, or its address in *Domain*, save, then click. The activity log names the portal's owner, so you can check it is the client's: linking does not change the owner. |
 | **Unlink (keeps the portal)** | This service should stop managing its portal. The portal itself is left as it is. |
 
+### Your allowance
+
+The addon's dashboard shows what your Sign.net plan includes and what is left of it. **Remaining** is
+what you can still promise to portals now. Your Sign.net bill is worked out differently: for each
+portal it counts the most the portal was given in the cycle, or what it used if that is more, deleted
+portals included. So deleting a portal, or moving it to a smaller package, frees allowance at once but
+lowers your bill only from the next cycle, or not at all if your plan is billed once. **Past the
+allowance** says what happens to more than your plan includes: Sign.net bills it in whole bundles, or
+does not bill it and may refuse it.
+
 ### Held orders
 
 A held order stays *Pending*. Its Create failed with a message that starts `[signnet:held]` and
@@ -184,9 +194,10 @@ approve the change, or ask Sign.net to raise your allowance and click **Apply pl
 ### Suspensions
 
 Suspending signs everyone on the portal out and blocks sign-in. Their documents and the package are
-kept, so you are still billed for the portal; terminating is what ends that. WHMCS's suspension
-reason is passed to Sign.net, where you and Sign.net staff can see it; the portal's people never
-do. If Sign.net itself suspended a portal, Unsuspend explains that only Sign.net can lift it.
+kept, so the package still counts on your Sign.net bill; terminating ends that, from your plan's next
+cycle. WHMCS's suspension reason is passed to Sign.net, where you and Sign.net staff can see it; the
+portal's people never do. If Sign.net itself suspended a portal, Unsuspend explains that only Sign.net
+can lift it.
 
 WHMCS lifts on its own only the suspension it made. Before WHMCS's automatic unsuspension, for
 example once the client pays an overdue invoice, the plugin reads the portal from Sign.net, and it

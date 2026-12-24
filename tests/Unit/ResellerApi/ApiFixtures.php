@@ -232,6 +232,7 @@ final class ApiFixtures
                     'labelsBeyondAllocation' => 0,
                     'remaining' => 18,
                     'overAllocatedBy' => 0,
+                    'overageBundleSize' => 5,
                 ],
             ],
             'byPrivateLabel' => [

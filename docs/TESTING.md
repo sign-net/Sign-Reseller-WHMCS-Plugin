@@ -191,12 +191,17 @@ calls the API Sign.net has retired, so on staging its calls now fail.
 
 Open Addons → Sign.net Reseller → Dashboard.
 
-- [ ] “Plan and allowance” shows “Plan: <your plan's name> (Monthly).”, then “The Used column counts” and the
-  dates from one month ago to today (UTC).
+- [ ] “Plan and allowance” shows “Plan: <your plan's name> (Monthly). This cycle began on <date> (UTC).” The
+  date is less than a month ago.
 - [ ] A table lists Documents, Seats, Templates and Notarisations under “Included”, “Allocated now”, “Used
-  outside packages”, “Remaining” and “Used”.
+  outside packages”, “Remaining”, “Used” and “Past the allowance”.
   The figures match the console's “Package quota” card, which calls Documents “Documents sent”. “Used outside
   packages” is the card's “Also taken from your allowance” figures added together, or 0 where it shows none.
+- [ ] “Past the allowance” reads “Billed in bundles of <n>”, or “Not billed; Sign.net may refuse it”, as your
+  plan has it for each item.
+- [ ] Below the table, three notes start “Remaining is what you can still promise to portals now.”, “Used
+  outside packages is what your own team used” and “Used counts documents and notarisations since the cycle
+  began.”
 - [ ] “API key” shows “Environment: Test”, since a staging key starts `snk_test_`, and all three scopes read
   “Granted”.
 - [ ] “Needs attention” says “Nothing needs your attention.”
@@ -1008,8 +1013,8 @@ Run “Terminate” on the p06 service.
 4. On its service, change the product to QA Last 2 and save. Run “Change Package”.
 5. Terminate p13.
 
-- [ ] In step 3 the service goes Active with no hold, and Seats' “Remaining” is 0, though the portal's owner
-  has a seat already.
+- [ ] In step 3 the service goes Active with no hold, and Seats' “Remaining” is 0 with “None left” at the end of
+  its row, though the portal's owner has a seat already.
 - [ ] Step 4 succeeds, and “Refresh from Sign.net” then shows “QA Last 2 (QA1-LAST2)”.
 - [ ] After step 5, Seats' “Remaining” is S again.
 
