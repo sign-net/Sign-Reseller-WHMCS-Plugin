@@ -51,19 +51,18 @@ final class Cache
     }
 
     /**
-     * Takes $key for $ttlSeconds unless someone holds it. The insert is the check, so of two
-     * processes asking at the same moment only one is given it.
+     * Takes $key for $ttlSeconds unless someone holds it. The write is the check, so of two processes
+     * asking at the same moment only one is given it. A claim that has ended is replaced rather than
+     * deleted first: a delete that meets another process's insert can end in a deadlock.
      */
     public static function claim(string $key, int $ttlSeconds): bool
     {
         $now = time();
-        Capsule::table(Schema::CACHE)->where('cache_key', $key)->where('expires_at', '<', $now)->delete();
+        $claim = ['payload' => '[]', 'expires_at' => $now + $ttlSeconds];
+        $ended = Capsule::table(Schema::CACHE)->where('cache_key', $key)->where('expires_at', '<', $now);
 
-        return Capsule::table(Schema::CACHE)->insertOrIgnore([
-            'cache_key' => $key,
-            'payload' => '[]',
-            'expires_at' => $now + $ttlSeconds,
-        ]) === 1;
+        return $ended->update($claim) === 1
+            || Capsule::table(Schema::CACHE)->insertOrIgnore(['cache_key' => $key] + $claim) === 1;
     }
 
     /**
