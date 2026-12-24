@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SignNet\Tests\Unit\Whmcs\Module;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use SignNet\Tests\Support\ModuleTestCase;
 use SignNet\Tests\Support\SignNetResponses as R;
@@ -11,12 +12,15 @@ use SignNet\Whmcs\Admin\EmailTemplateInstaller;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
 use SignNet\Whmcs\Hooks\WelcomeEmailFields;
+use WHMCS\Database\Capsule;
 
 /**
  * "Link existing portal": which portal it finds, and what the service then holds of it.
  */
 final class LinkPortalTest extends ModuleTestCase
 {
+    private const OTHER_TENANT = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+
     private const DNS_PENDING = [
         'attached' => true,
         'verified' => false,
@@ -62,6 +66,85 @@ final class LinkPortalTest extends ModuleTestCase
         $this->transport->queueData(R::label(['domainSetup' => self::DNS_PENDING]));
         $view = signnet_ClientArea($this->params())['templateVariables']['signnet'];
         self::assertSame('Acme Sign', $view['portalName']);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function waysToWriteAnAddress(): iterable
+    {
+        yield 'the address' => ['xn--bcher-kva.acme.test'];
+        yield 'as a browser shows it' => ['https://xn--bcher-kva.acme.test/login'];
+        yield 'with a port and a dot at the end' => ['XN--bcher-kva.acme.test.:443'];
+        yield 'in its own letters' => ['Bücher.acme.test'];
+        yield 'the custom domain' => ['portal.other.test'];
+        yield 'the custom domain as a browser shows it' => ['https://Portal.other.test/'];
+    }
+
+    #[Test]
+    #[DataProvider('waysToWriteAnAddress')]
+    public function thePortalIsFoundByItsAddressHoweverThatIsWritten(string $domain): void
+    {
+        $labels = R::labels([
+            self::OTHER_TENANT => 'another.acme.test',
+            R::TENANT_ID => 'xn--bcher-kva.acme.test',
+        ]);
+        $labels['privateLabels'][1]['customDomain'] = 'portal.other.test';
+        $this->transport->queueData($labels);
+        $this->transport->queueData(R::label());
+
+        self::assertSame('success', signnet_linkPortal($this->params(['domain' => $domain])));
+        self::assertSame(
+            [R::TENANT_ID, 'xn--bcher-kva.acme.test'],
+            [$this->link()->tenantId, $this->link()->hostname],
+        );
+        self::assertSame(
+            'xn--bcher-kva.acme.test',
+            Capsule::table('tblhosting')->where('id', self::SERVICE_ID)->value('domain'),
+            'The service then holds the portal\'s own address.',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function domainsThatNameNoPortal(): iterable
+    {
+        yield 'none' => [''];
+        yield 'not an address' => ['acme'];
+        yield 'another address' => ['other.acme.test'];
+    }
+
+    #[Test]
+    #[DataProvider('domainsThatNameNoPortal')]
+    public function noPortalIsLinkedForADomainThatNamesNone(string $domain): void
+    {
+        $this->transport->queueData(R::labels([R::TENANT_ID => 'sign.acme.test']));
+
+        self::assertSame(
+            'No portal of yours matches the tenant id in Username or the hostname in Domain.',
+            signnet_linkPortal($this->params(['domain' => $domain])),
+        );
+        self::assertNull($this->links->find(self::SERVICE_ID));
+    }
+
+    #[Test]
+    public function aTenantIdInUsernameCountsBeforeTheDomain(): void
+    {
+        $this->transport->queueData(R::labels([
+            R::TENANT_ID => 'sign.acme.test',
+            self::OTHER_TENANT => 'other.acme.test',
+        ]));
+        $this->transport->queueData(R::label());
+
+        self::assertSame('success', signnet_linkPortal($this->params([
+            'username' => self::OTHER_TENANT,
+            'domain' => 'sign.acme.test',
+        ])));
+        self::assertSame(
+            [self::OTHER_TENANT, 'other.acme.test'],
+            [$this->link()->tenantId, $this->link()->hostname],
+        );
     }
 
     #[Test]

@@ -165,7 +165,7 @@ place, then click **Retry domain attach**.
 | **Approve over-allowance & retry** | An order or a change of plan is held over your allowance and you want it to go ahead. The approval covers only the run it starts, and only the figures it was held with: if that run fails, or would go further past your allowance by then, approve again. |
 | **Retry domain attach** | The domain shows *Not attached*, or a portal that was live no longer opens although its DNS records are in place. |
 | **Resend owner invite** | The owner's set-password link expired. Sign.net sends at most one every five minutes. |
-| **Link existing portal** | The portal already exists in Sign.net, for example one you made in the reseller console. Put its tenant id in the service's *Username* field, or its address in *Domain*, save, then click. The client area and the welcome email then show the portal's own name, owner and DNS records. The activity log names the owner too, so you can check it is the client's: linking does not change the owner. |
+| **Link existing portal** | The portal already exists in Sign.net, for example one you made in the reseller console. Put its tenant id in the service's *Username* field, or its address or custom domain in *Domain*, save, then click. The client area and the welcome email then show the portal's own name, owner and DNS records. The activity log names the owner too, so you can check it is the client's: linking does not change the owner. |
 | **Unlink (keeps the portal)** | This service should stop managing its portal. The portal itself is left as it is. |
 
 ### Held orders

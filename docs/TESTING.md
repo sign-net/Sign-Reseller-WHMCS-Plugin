@@ -738,13 +738,13 @@ Click “Apply plan”.
 
 **F2 · high · Link an existing portal**
 
-1. On the F1 service, set Domain to `p02.qa1.example.com` and save. Its Create failed, so WHMCS has not filled
-   the field in.
+1. On the F1 service, set Domain to `https://p02.qa1.example.com/`, as a browser shows the address, and save. Its
+   Create failed, so WHMCS has not filled the field in.
 2. Click “Link existing portal”.
 3. Click “Apply plan”.
 
 - [ ] Step 2 succeeds.
-- [ ] The Username becomes the console portal's tenant id.
+- [ ] The Username becomes the console portal's tenant id, and Domain reads `p02.qa1.example.com`.
 - [ ] The Sign.net fields show p02.
 - [ ] As the client, the service's page has the “App Name” you gave p02 in F1 as its heading.
 - [ ] The activity log has “Sign.net: service #<id> linked to the existing portal p02.qa1.example.com, owned by

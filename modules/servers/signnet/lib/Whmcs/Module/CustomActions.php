@@ -15,6 +15,7 @@ use SignNet\Whmcs\Db\ServiceRepository;
 use SignNet\Whmcs\Db\WhmcsServices;
 use SignNet\Whmcs\Provisioning\DomainState;
 use SignNet\Whmcs\Provisioning\HostnameNormalizer;
+use SignNet\Whmcs\Provisioning\InvalidOrderException;
 use SignNet\Whmcs\Provisioning\PlanException;
 use SignNet\Whmcs\Provisioning\PortalDeletion;
 use SignNet\Whmcs\Provisioning\PortalSuspension;
@@ -110,8 +111,8 @@ final class CustomActions
 
     /**
      * Links the service to a portal that already exists: the one whose tenant id is in the
-     * service's Username field, or else whose hostname is in its Domain field. The portal may have
-     * been made anywhere, for anyone, so the activity log names its owner.
+     * service's Username field, or else whose address or custom domain is in its Domain field. The
+     * portal may have been made anywhere, for anyone, so the activity log names its owner.
      *
      * @param array<string, mixed> $params
      *
@@ -268,14 +269,28 @@ final class CustomActions
     {
         $username = strtolower(trim((string) ($params['username'] ?? '')));
         $tenantId = preg_match(WhmcsServices::TENANT_ID_PATTERN, $username) === 1 ? $username : null;
-        $domain = trim((string) ($params['domain'] ?? ''));
-        $hostname = $domain !== '' && HostnameNormalizer::isValid(strtolower($domain)) ? strtolower($domain) : null;
+        $hostname = self::hostnameIn((string) ($params['domain'] ?? ''));
         foreach ($this->client->listPrivateLabels() as $label) {
-            if ($label->tenantId === $tenantId || ($tenantId === null && $label->primaryHost === $hostname)) {
+            $isTheOne = $tenantId === null
+                ? $hostname !== null && in_array($hostname, [$label->primaryHost, $label->customDomain], true)
+                : $label->tenantId === $tenantId;
+            if ($isTheOne) {
                 return $label;
             }
         }
 
         return null;
+    }
+
+    /**
+     * The hostname in the service's Domain field, read as Create reads an address; null when it holds none.
+     */
+    private static function hostnameIn(string $domain): ?string
+    {
+        try {
+            return HostnameNormalizer::normalize($domain);
+        } catch (InvalidOrderException) {
+            return null;
+        }
     }
 }
