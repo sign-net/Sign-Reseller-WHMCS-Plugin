@@ -94,21 +94,14 @@ final class ServerModule
             ],
             'Orders over the allowance' => [
                 'Type' => 'dropdown',
-                'Options' => [
-                    ProductSettings::OVER_ALLOWANCE_HOLD => 'Hold for approval',
-                    ProductSettings::OVER_ALLOWANCE_AUTO => 'Confirm automatically',
-                ],
+                'Options' => ProductSettings::OVER_ALLOWANCE_CHOICES,
                 'Default' => ProductSettings::OVER_ALLOWANCE_HOLD,
                 'SimpleMode' => true,
                 'Description' => 'What happens to an order that would take you past your Sign.net allowance.',
             ],
             'Automated termination' => [
                 'Type' => 'dropdown',
-                'Options' => [
-                    ProductSettings::TERMINATE_ON_CANCELLATION_REQUEST => 'Only after a cancellation request',
-                    ProductSettings::TERMINATE_ALWAYS => 'Always',
-                    ProductSettings::TERMINATE_NEVER => 'Never',
-                ],
+                'Options' => ProductSettings::TERMINATION_CHOICES,
                 'Default' => ProductSettings::TERMINATE_ON_CANCELLATION_REQUEST,
                 'SimpleMode' => true,
                 'Description' => 'When Terminate may delete a portal, whoever runs it. Deleting cannot be undone, '

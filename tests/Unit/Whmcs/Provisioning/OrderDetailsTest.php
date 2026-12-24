@@ -6,6 +6,7 @@ namespace SignNet\Tests\Unit\Whmcs\Provisioning;
 
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use SignNet\Whmcs\Module\ServerModule;
 use SignNet\Whmcs\Provisioning\InvalidOrderException;
 use SignNet\Whmcs\Provisioning\OrderDetails;
 use SignNet\Whmcs\Provisioning\ProductSettings;
@@ -164,14 +165,35 @@ final class OrderDetailsTest extends TestCase
         self::assertTrue($labels->confirmsOverAllowance());
         self::assertSame(ProductSettings::TERMINATE_ALWAYS, $labels->termination);
 
-        self::assertSame(
-            ['configoption1' => 'pkg-1', 'configoption2' => 'auto', 'configoption3' => 'never'],
-            $settings->toConfigOptions(),
-        );
+        self::assertSame([
+            'configoption1' => 'pkg-1',
+            'configoption2' => 'auto',
+            'configoption3' => 'never',
+        ], $settings->toConfigOptions());
 
         $defaults = ProductSettings::fromParams([]);
         self::assertNull($defaults->packageId);
         self::assertFalse($defaults->confirmsOverAllowance());
         self::assertSame(ProductSettings::TERMINATE_ON_CANCELLATION_REQUEST, $defaults->termination);
+    }
+
+    #[Test]
+    public function itReadsEveryChoiceByItsKeyAndByTheLabelAWhmcsMayStore(): void
+    {
+        $position = 0;
+        foreach (ServerModule::configOptions() as $name => $option) {
+            $setting = 'configoption' . ++$position;
+            if ($option['Type'] !== 'dropdown') {
+                continue;
+            }
+            $read = static fn (string $stored): string
+                => ProductSettings::fromParams([$setting => $stored])->toConfigOptions()[$setting];
+            self::assertSame($option['Default'], $read(''), $name);
+            foreach ($option['Options'] as $key => $label) {
+                self::assertSame($key, $read($key), $name);
+                self::assertSame($key, $read($label), $name);
+            }
+        }
+        self::assertSame(3, $position);
     }
 }

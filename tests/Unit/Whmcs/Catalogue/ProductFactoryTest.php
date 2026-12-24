@@ -142,10 +142,13 @@ final class ProductFactoryTest extends DatabaseTestCase
 
         $product = Rows::first(Capsule::table('tblproducts')->where('id', $productId));
         self::assertNotNull($product);
-        self::assertSame(
-            ['signnet', 'pkg-1', 'auto', 'always'],
-            [$product['servertype'], $product['configoption1'], $product['configoption2'], $product['configoption3']],
-        );
+        $expected = [
+            'servertype' => 'signnet',
+            'configoption1' => 'pkg-1',
+            'configoption2' => 'auto',
+            'configoption3' => 'always',
+        ];
+        self::assertSame($expected, array_intersect_key($product, $expected));
     }
 
     #[Test]
@@ -254,8 +257,7 @@ final class ProductFactoryTest extends DatabaseTestCase
             5,
             'Starter portal',
             $serverGroupId,
-            ProductSettings::OVER_ALLOWANCE_AUTO,
-            ProductSettings::TERMINATE_NEVER,
+            new ProductSettings('pkg-1', ProductSettings::OVER_ALLOWANCE_AUTO, ProductSettings::TERMINATE_NEVER),
             9,
         );
     }
