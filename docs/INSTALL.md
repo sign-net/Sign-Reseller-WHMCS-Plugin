@@ -135,8 +135,8 @@ On the service's Overview in the client area:
   (at most once a minute). A check that fails only tells the customer it could not be done; the
   reason goes to the activity log;
 - their package and add-ons;
-- once the portal is live: **Open portal**, and a link to its Organisation page, where the owner
-  changes colours, logos and people.
+- once the portal is live: **Open portal**, and a link to its Organisation page, where the portal's
+  administrators change its colours and logos, and invite and remove people.
 
 ## Running it
 

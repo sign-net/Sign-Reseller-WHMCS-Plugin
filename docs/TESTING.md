@@ -482,7 +482,8 @@ As the test client, open the service.
 - [ ] The portal opens, using the primary colour from A5.
 - [ ] The browser tab's title ends with `Tom & Jerry's "QA" <1> &amp;`, exactly as typed: the portal takes it from
   the name Sign.net holds.
-- [ ] “Theme and people” in the client area opens the portal's Organisation page.
+- [ ] “Theme and people” in the client area opens the portal's Organisation page. There the owner can do what the
+  line under the button says: change the portal's colours and logos, and invite and remove people.
 
 **C10 · high · Create is safe to repeat**
 
