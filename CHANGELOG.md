@@ -15,6 +15,10 @@ Notable changes to the plugin, newest first. The format follows
   the product to, and nobody is charged until you turn on a metric and price it.
 - The dashboard shows your points pool and what is left of it, unused documents and notarisations that lapse within
   seven days, and the portals that may need a bigger package.
+- **People on a portal.** The addon's new **Portals** tab lists your live portals, and its **People** page adds one
+  person or a pasted list of up to 100, removes someone, and emails them a new link to set a password.
+- A product can give its customers the same page in WHMCS, within the package's seats or beyond them. Off until you
+  turn it on.
 - The plugin runs on WHMCS 9.1, and on PHP 8.4.
 - **Allow deletion**, a new button on the service page, lets one **Terminate** within an hour delete a portal
   its product protects. The button deletes nothing itself.

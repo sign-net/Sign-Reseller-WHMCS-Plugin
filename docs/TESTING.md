@@ -63,7 +63,7 @@ Use these values, so the messages you see match this guide.
 |---|---|
 | Your own packages | `QA1-START` “QA Starter”: Monthly, base price 19.00, Documents 100, Seats 5, Templates 3.<br>`QA1-PRO` “QA Pro”: Monthly, base price 49.00, Documents 500, Seats 20, Templates 10, Notarisations 20.<br>`QA1-YEAR` “QA Yearly”: Annually, base price 190.00, Documents 100, Seats 5 (B13).<br>`QA1-MINI` “QA Mini”: Monthly, base price 9.00, Documents 2, Seats 2, Templates 1 (J1). |
 | Add-ons | `QA1-SEATS` “5 extra seats”: Monthly, 5.00 per unit, grants Seats 5.<br>`QA1-TAGS`, named `<i>QA</i> & "tags" &amp;`: Monthly, 1.00 per unit, grants Seats 1 (B10).<br>`QA1.DOT` “QA dot”: Monthly, 1.00 per unit, grants Seats 1 (B11).<br>`QA1-ONCE` “QA once”: One time, 20.00 per unit, grants Documents 50 (B14). |
-| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p24.qa1.example.com`, as each case says, `late.qa1-dns.example.com` in C13, and `p25.qa1-dns.example.com` (J1) and p26 (J5). Only p01 and p25 need DNS; from its fourth day the Dashboard lists an active portal without it (C13). |
+| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p24.qa1.example.com`, as each case says, `late.qa1-dns.example.com` in C13, and `p25.qa1-dns.example.com` (J1), p26 (J5) and p27 (K8). Only p01 and p25 need DNS; from its fourth day the Dashboard lists an active portal without it (C13). |
 
 ### On Sign.net staging
 
@@ -114,7 +114,7 @@ Use these values, so the messages you see match this guide.
   Addons > Sign.net Reseller.”
 - [ ] System Settings → Email Templates lists “Sign.net Portal Welcome” among the product emails, with the
   subject “Your portal has been set up”.
-- [ ] The addon shows the tabs “Dashboard”, “Packages” and “Add-ons”. Because no server exists yet, it says
+- [ ] The addon shows the tabs “Dashboard”, “Packages”, “Add-ons” and “Portals”. Because no server exists yet, it says
   “Add a Sign.net server first (System Settings > Servers), with the API host as Hostname and the snk_ key as
   Password.”
 
@@ -193,7 +193,7 @@ Only on a WHMCS where version 1.1.0 or 1.0 of the plugin was installed and linke
 - [ ] The activity log has no new line that starts with “Sign.net”.
 - [ ] The Dashboard opens and shows “Plan and allowance”.
 - [ ] The service still shows its portal, with its status read from Sign.net. Its product's Module Settings tab
-  shows the choices it had, and the new “Usage” on “Not shown to customers”.
+  shows the choices it had, and the new “Usage” and “People on the portal” on “Not shown to customers”.
 - [ ] The client's page shows the same portal and address as in the screenshot, and no more than before.
 - [ ] In the module log, the first call after a new token is “GET /console/dashboard [<id>]”, and the calls
   after it name paths under “/console/<your reseller's host>/reseller/”. No entry after the upgrade names
@@ -312,7 +312,8 @@ On QA1-PRO, click “Archive”, then “WHMCS product”. Go back to packages a
     selected.
   - “Orders over the allowance” reads “Hold for approval”.
   - “Automated termination” reads “Only after a cancellation request”.
-  - “Usage” reads “Not shown to customers”, as the form in step 2 offered it.
+  - “Usage” and “People on the portal” each read “Not shown to customers”, as the form in
+    step 2 offered them.
 - [ ] Pricing offers only Monthly, at 19.00, with no setup fee. Every other cycle is disabled.
 - [ ] Custom Fields lists:
   - “Portal address”: required, shown on the order form, described “Where your portal will live, e.g.
@@ -579,6 +580,7 @@ Open the service in the admin area.
 - [ ] “Package” reads “QA Starter (QA1-START)”, then “Add-ons: QA1-SEATS × 1”, then an “Allocated:” line that
   names each item, such as “Seats 10”. Notarisations, if listed, read “Notarisations from your allowance”.
 - [ ] “Usage” says “Not read yet. WHMCS's cron reads it about once an hour.”, or lists the four items once it has.
+- [ ] “Manage the portal” has the button “People”.
 - [ ] “Portal users” counts the portal's seats. For now that is 1: the owner.
 - [ ] “Domain” reads “DNS pending”, with a Type / Name / Value table. The table is usually one CNAME record for
   p01.qa1-dns.example.com, and never holds two CNAMEs for the same name.
@@ -1737,6 +1739,123 @@ secret).
 - [ ] After step 1, “Metric Statistics” shows 1 for Extra seats.
 - [ ] After step 3 it shows 0, although the service was still Active.
 
+### K. The people on a portal
+
+All on p25, whose service stays Active from J. Use aliases of the second mailbox for the people you add.
+
+**K1 · high · The portals you manage**
+
+Open Addons → Sign.net Reseller → Portals.
+
+- [ ] It lists each live portal WHMCS manages, with its client, its service's id and status, and what it has used of
+  its package, such as “Seats: 3 of 2” with “1 past the package” for p25. A deleted or unlinked portal is not there.
+
+**K2 · critical · Add a person**
+
+1. On the p25 service, click “People” beside “Manage the portal”. Remove the two people J3 added.
+2. Under “Add a person”, add “First name” `Zoë "Z"`, “Last name” `O'Hara & Co` and an alias, then click “Add”.
+3. Click “Email a set-password link” beside them until it is refused. The sixth click at the latest is.
+
+- [ ] Step 1 opens the Portals tab at p25. It says “People on this portal: <n>. Seats in its package: 2.” The owner has
+  no “Remove” button. “Remove” asks “Remove <address> from this portal? They can no longer sign in. What they signed
+  and sent stays.”, then says “<address> was removed, and can no longer sign in. What they signed and sent stays on
+  the portal.”
+- [ ] Step 2 says “<address> was added, and is sent an email with a link to set a password.” The list shows them as
+  `Zoë "Z" O'Hara & Co`, “Member”, and so does the console. The email comes from the portal's name, and its link
+  opens the portal.
+- [ ] In step 3, a click that is not refused says “<address> is sent another email with a link to set a password. The
+  link works for a day.” The refusal reads “Sign.net limits how often a person is sent the set-password email. Try
+  again in <n> minutes. …”
+- [ ] The activity log has “Sign.net: <address> added to the portal p25.qa1-dns.example.com (service #<id>).”
+
+**K3 · high · Paste a list**
+
+1. Under “Add several people”, paste these lines, with two more aliases in place of the addresses, and click “Check
+   the list”:
+
+   ```
+   Cy, O'Brien, cy@example.com
+   Di; Yu; di@example.com
+   No address here
+   Ed, Goh, ed@example
+   ```
+
+2. Click “Cancel”, then paste and check the same list again, and click “Add”.
+3. Add the same list once more.
+
+- [ ] Step 1 shows “Add these 2 people?” with both names and addresses. Above it, “These lines are left out. Each needs
+  a first name, a last name, both at most 50 characters, and an email address:” names “No address here” and “Ed, Goh,
+  ed@example”. Nobody is added yet.
+- [ ] Step 2 says “2 people were added, and are each sent an email with a link to set a password.” The portal now has
+  more people than seats: from here you may go past them.
+- [ ] Step 3 says “2 people are on the portal already.”
+
+**K4 · critical · Customers manage their own people**
+
+1. As the client, open p25's service.
+2. On QA Mini's Module Settings tab, set “People on the portal” to “Customers can add people while they have seats
+   free”, and save. Reload the client's page, then click “People”.
+3. Remove everyone but the owner. Then add one person, and look at the page again.
+4. Set the product to “Customers can add any number of people”, save, and add another person.
+
+- [ ] In step 1, the page does not offer People.
+- [ ] In step 2, the page has “People” under “Manage your portal here”. It opens in place of the Overview, and lists
+  the same people as K2's page. It offers no way to make an administrator.
+- [ ] While every seat is taken, it says “Your package has no seats free. Contact us to add more people.” in place of
+  the forms.
+- [ ] In step 3, the forms come back once a seat is free, and go again once it is taken.
+- [ ] In step 4, the page says “You can add more: each person past your package is an extra seat, which you may be
+  charged for.”, and the person is added.
+- [ ] The activity log names p25 and the address for each change, as it does for yours.
+
+**K5 · high · Who may open it**
+
+1. As the client, open User Management and invite a second user, with an alias, who may view products but not manage
+   them. Accept the invitation, sign in as that user and open p25's service.
+2. Open the address of the People page itself: `clientarea.php?action=productdetails&id=<id>&customAction=people`.
+3. As the client, let that user manage products too. Reload both as them.
+4. As an administrator, open the client in WHMCS and use “Login as Owner”. Open p25's People page there, and add
+   someone.
+
+- [ ] In step 1, “Manage your portal here” is not there.
+- [ ] Step 2 shows the Overview.
+- [ ] In step 3, both show People. WHMCS's API calls the permission `manageproducts`: note what WHMCS calls it on
+  this page.
+- [ ] Step 4 works. Write down who the activity log says added them.
+
+**K6 · normal · A form from an earlier session is refused**
+
+1. As the client, open p25's People page and fill in “Add a person”.
+2. In another tab, sign out and in again. Submit the first tab's form.
+
+- [ ] It says “This page had been open too long, so nothing was changed. Try again.”, and nobody is added.
+
+**K7 · high · Administrators, and people who come back**
+
+1. On p25's People page in the admin area, add an alias with “Make them an administrator of the portal” ticked. Do the
+   same for somebody who is on the portal already.
+2. Remove a member, then add them again under another name.
+
+- [ ] Step 1 says of the first “<address> is one of the portal's administrators.”, and of the second “<address> was on
+  the portal already, and is now one of its administrators.” Both are listed as “Administrator” and have no “Remove”
+  button.
+- [ ] The activity log has “Sign.net: <address> added as an administrator to the portal p25.qa1-dns.example.com (service
+  #<id>).” for the first, and the same with “made an administrator of” for the second.
+- [ ] Step 2 says “<address> is back on the portal, under the name they had there before. They are not sent an email: if
+  they have no password yet, email them a link to set one.” The list shows the earlier name, and no email arrives.
+
+**K8 · normal · Before the address works, and while suspended**
+
+1. Order and pay QA Mini on `p27.qa1.example.com`, and leave its DNS alone.
+2. Open its service as the client, then its “People” page from the admin area. Terminate p27.
+3. Suspend p25 and open its “People” page from the admin area. Then unsuspend it.
+
+- [ ] In step 2, the client's page does not offer People, because the link in a new person's email would not open.
+  Yours does, and warns: “The portal's address did not work when it was last checked. Until it does, the link in the
+  email a new person gets does not open.”
+- [ ] In step 3 the page warns: “The service is suspended, so nobody can sign in to the portal until you unsuspend
+  it.”
+
 ### On WHMCS 8.13
 
 1. On the WHMCS 8.13 install, do the [In WHMCS](#in-whmcs) setup steps.
@@ -1787,6 +1906,9 @@ fails, the assumption is probably what broke.
 | WHMCS asks once more what a portal used when its service ends, and bills what it had not, but not when the module refuses to end it | J5 |
 | WHMCS bills a client only for what a portal used on that client's service | J6 step 3 |
 | WHMCS charges for the last number of seats and templates it was given, so it must be given 0 once the portal is gone | J7 step 3 |
+| `customAction` in the service's address reaches the module, which answers a page in place of the Overview | K4 |
+| `generate_token('plain')` gives the client area's own token, which each session has its own of | K4: the forms work. K6: an earlier session's does not |
+| `GetUserPermissions` names `manageproducts` for a user who may manage products | K5 step 3 |
 
 It also checks what the plugin assumes of Sign.net's reseller console, which it calls with the API key:
 
