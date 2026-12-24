@@ -915,6 +915,8 @@ p01's domain was connected in C8.
 3. On a service of the test client without a portal (add an unpaid QA Starter order if you need one), set Username
    to the tenant id the Dashboard gives, save, and click “Link existing portal”. Open the Dashboard again.
 4. Delete that service too, then click “Deprovision” on p03 on the console's Accounts list, and confirm.
+5. In the admin area (Orders → Add New Order), order QA Starter on `p03.qa1.example.com` again, then run “Create”
+   on its service.
 
 - [ ] The activity log has “Sign.net: WHMCS service #<id> was deleted, but its Sign.net portal p03.qa1.example.com
   (tenant <id>) is still active. Terminate it in Sign.net, or link it to another service.”
@@ -922,6 +924,8 @@ p01's domain was connected in C8.
   portal (tenant <id>) in Sign.net, or link it to another service.”
 - [ ] Step 3 succeeds, the service's Sign.net fields show p03, and the Dashboard no longer lists the deleted service.
 - [ ] After step 4 the Dashboard lists neither service.
+- [ ] Step 5 makes a new portal: p03's domain was never connected, so its address was free. If Sign.net says the
+  address is already in use, it could not read the domain when p03 was deleted.
 
 **G6 · normal · The cron deletes after a cancellation request**
 

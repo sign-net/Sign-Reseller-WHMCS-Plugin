@@ -20,12 +20,15 @@ final class HostnameClaims
     }
 
     /**
-     * Another service on the same Sign.net server that has the address, or is waiting for a portal on it.
+     * Another service on the same Sign.net server that has the address, or is waiting for a portal on it. A portal
+     * a deleted service left on it does not count: it may have been deleted since, which only Sign.net knows.
      */
     public function holder(string $hostname, int $serverId, int $exceptServiceId): ?ServiceLink
     {
         foreach ($this->links->withHostname($hostname) as $link) {
-            if ($link->serverId === $serverId && $link->serviceId !== $exceptServiceId && self::isHeld($link)) {
+            $isAnother = $link->serverId === $serverId && $link->serviceId !== $exceptServiceId;
+            $isLeftBehind = $link->isLive() && self::wasDeleted($link);
+            if ($isAnother && !$isLeftBehind && self::isHeld($link)) {
                 return $link;
             }
         }
@@ -34,8 +37,8 @@ final class HostnameClaims
     }
 
     /**
-     * Whether a new order for the address is known to end in a refusal: a service holds it, or its portal kept it
-     * when the service was unlinked or the portal deleted.
+     * Whether a new order for the address is likely to end in a refusal: a service holds it, a deleted service left
+     * a portal on it, or its portal kept it when the service was unlinked or the portal deleted.
      */
     public function isTaken(string $hostname): bool
     {

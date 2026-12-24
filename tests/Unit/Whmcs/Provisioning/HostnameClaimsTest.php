@@ -31,7 +31,7 @@ final class HostnameClaimsTest extends DatabaseTestCase
             ['tenantId' => 't-55', 'state' => ServiceLink::STATE_ACTIVE], 'Active', true, true,
         ];
         yield 'a live portal whose service was deleted' => [
-            ['tenantId' => 't-55', 'state' => ServiceLink::STATE_SUSPENDED], null, true, true,
+            ['tenantId' => 't-55', 'state' => ServiceLink::STATE_SUSPENDED], null, false, true,
         ];
         yield 'an order waiting for its portal' => [[], 'Pending', true, true];
         yield 'an order that was cancelled' => [[], 'Cancelled', false, false];
