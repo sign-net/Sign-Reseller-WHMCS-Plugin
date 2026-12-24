@@ -27,6 +27,10 @@ Notable changes to the plugin, newest first. The format follows
   go where Sign.net's API says.
 - **Where new owners ask for help**, on the Portals tab, sets the support contact in the email that welcomes every
   new portal's owner.
+- **Your customers' language.** You can translate what customers read from the plugin, on their service's page and at
+  checkout, or put it in your own words, in WHMCS's override files (`lang/overrides`). No update touches those, and a
+  text you leave out shows in English. The order form's **Portal address** and **Portal name** can be translated in
+  WHMCS too.
 - The plugin runs on WHMCS 9.1, and on PHP 8.4.
 - **Allow deletion**, a new button on the service page, lets one **Terminate** within an hour delete a portal
   its product protects. The button deletes nothing itself.
@@ -161,6 +165,8 @@ Notable changes to the plugin, newest first. The format follows
   left the package out, so saving the product for another reason could give it a different one.
 - An order field with a display name, such as `Portal address|Your portal's address`, is recognised at checkout,
   and linking a product no longer adds a second one.
+- An order no longer fails because a configurable option's name is only digits, or because there is a space before the
+  `|` in an order field's name.
 - A WHMCS product add-on given the Sign.net module by mistake no longer touches the portal of the service it
   belongs to. Its commands say why they do nothing.
 

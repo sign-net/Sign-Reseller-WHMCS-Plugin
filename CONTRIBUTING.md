@@ -55,6 +55,7 @@ committed, in the files or in any commit a change adds.
 | `modules/servers/signnet/lib/ResellerApi/` | `SignNet\ResellerApi`: the API client. **Never references WHMCS** (CI greps for it), because it is meant to become a standalone package. |
 | `modules/servers/signnet/lib/Whmcs/` | `SignNet\Whmcs`: `Db/` (the plugin's tables and WHMCS's `tblhosting`), `Support/` (settings, logging, error text, HTML), `Provisioning/` (create, plan, lifecycle), `Module/` (what the entry functions do), `Usage/` (what portals used, and what counts as extra), `People/` and `Branding/` (a portal's people, colours and logos), `Customer/` (the customer's own pages), `Admin/`, `Catalogue/` and `Hooks/` (the addon). |
 | `modules/servers/signnet/templates/` | Client-area Smarty templates. |
+| `modules/servers/signnet/texts.php` | What customers read, in English, as lines a reseller can copy into WHMCS's override files. |
 | `tests/` | PHPUnit. `tests/stubs/` fakes WHMCS; `tests/Support/` holds the base test cases and canned Sign.net answers. |
 
 ## Rules
@@ -100,6 +101,13 @@ committed, in the files or in any commit a change adds.
 - **What a customer sees or can do is the reseller's choice**, product by product, and off until they choose. A
   client-area page or form answers only through `Customer\CustomerArea`, which checks the product's setting, who
   is signed in, the token and how often.
+- **What a customer reads is in `texts.php`**, so that resellers can translate it. A template shows it as
+  `{$signnet.text.<key without signnet_>|escape}`, and PHP asks `Support\Texts`: `Texts::forCustomer()` answers in the
+  reseller's words, `new Texts()` in the plugin's own English, for administrators and for whatever is logged or stored.
+  Write whole sentences, with `:name` where a value goes. Name a key in full, `'signnet_…'`, because a test looks for
+  it. Never rename or remove a key or a template variable that was released, or give it another meaning: resellers'
+  language files and copied templates use them. What WHMCS stores or translates itself is not there: metrics' names,
+  the order form's fields and the welcome email.
 - **ConfigOptions are positional.** WHMCS stores them as `configoption1..N`: only ever append, and read a blank
   one as the choice that changes nothing, which is what every product sold before has.
 - **The plugin's tables are never dropped.** `Db\Schema::install()` is idempotent and only adds.

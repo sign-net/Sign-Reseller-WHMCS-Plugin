@@ -31,6 +31,8 @@ It has two parts:
   them into WHMCS products and configurable options.
 - **A client area that explains itself.** Customers see their portal's state, the DNS records to create,
   each with a Copy button, and what their package includes.
+- **In your customers' language.** Translate what customers read from the plugin, or put it in your own words, in
+  WHMCS's language overrides.
 - **Usage, and charging for it.** See how much of its package each portal has used, show it to customers if you
   like, and have WHMCS bill them for what goes past it, at your own prices.
 - **People and branding without leaving WHMCS.** Add, import and remove the people on a portal, email them a new
@@ -76,8 +78,9 @@ approval, and nothing is created in Sign.net until then.
 
 ## Known limitations
 
-What the plugin tells your customers, on their service's page and at checkout, is in English only. The other limits
-come from Sign.net's current API:
+The plugin comes in English. You can [translate what your customers
+read](docs/INSTALL.md#8-your-customers-language-optional), but not the names of packages, add-ons and usage metrics, nor
+what you see yourself in the admin area. The other limits come from Sign.net's current API:
 
 - A hostname can be used by one portal only, whichever reseller sold it. Deleting a portal frees its
   hostname only if the domain was never connected; otherwise nobody can use it again. Checkout can
