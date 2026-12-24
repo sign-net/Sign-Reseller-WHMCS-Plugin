@@ -29,6 +29,12 @@ final class WhmcsSchema
             $table->text('suspendreason')->nullable();
         });
 
+        $schema->create('tblclients', static function (Blueprint $table): void {
+            $table->increments('id');
+            $table->string('firstname')->default('');
+            $table->string('lastname')->default('');
+        });
+
         $schema->create('tblservers', static function (Blueprint $table): void {
             $table->increments('id');
             $table->string('name')->default('');

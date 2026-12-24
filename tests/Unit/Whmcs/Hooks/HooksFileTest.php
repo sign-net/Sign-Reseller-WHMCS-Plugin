@@ -59,11 +59,12 @@ final class HooksFileTest extends DatabaseTestCase
         $productId = WhmcsCatalogueSchema::insertProduct('Sign.net Starter', 'signnet');
         $_SESSION['cart']['products'] = [['pid' => $productId, 'domain' => 'acme']];
 
-        $errors = self::$hooks['ShoppingCartValidateCheckout'](['a' => 'checkout', 'submit' => 'true']);
+        $errors = self::$hooks['ShoppingCartValidateCheckout'](['custtype' => 'new', 'firstname' => 'Ada']);
 
         self::assertIsArray($errors);
-        self::assertCount(1, $errors);
-        self::assertStringStartsWith('Sign.net Starter: ', $errors[0]);
+        self::assertCount(2, $errors);
+        self::assertStringStartsWith('Your first and last name are both needed', $errors[0]);
+        self::assertStringStartsWith('Sign.net Starter: ', $errors[1]);
     }
 
     #[Test]

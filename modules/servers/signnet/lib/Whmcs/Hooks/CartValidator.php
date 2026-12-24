@@ -6,16 +6,18 @@ namespace SignNet\Whmcs\Hooks;
 
 use SignNet\Whmcs\Catalogue\PortalFields;
 use SignNet\Whmcs\Catalogue\WhmcsCatalogue;
+use SignNet\Whmcs\Db\Rows;
 use SignNet\Whmcs\Db\ServiceRepository;
 use SignNet\Whmcs\Provisioning\HostnameClaims;
 use SignNet\Whmcs\Provisioning\HostnameNormalizer;
 use SignNet\Whmcs\Provisioning\InvalidOrderException;
 use SignNet\Whmcs\Provisioning\SignNetDomain;
+use WHMCS\Database\Capsule;
 
 /**
  * Stops a checkout (ShoppingCartValidateCheckout) whose Sign.net portals could not be created: an
- * address that is not a hostname, the same address twice in the cart, one under Sign.net's own domain, or one
- * that is taken.
+ * address that is not a hostname, the same address twice in the cart, one under Sign.net's own domain, one
+ * that is taken, or a client without the names a portal's owner needs.
  *
  * @phpstan-type CartProduct array{pid: int, domain: string, customfields: array<array-key, mixed>}
  */
@@ -24,15 +26,20 @@ final class CartValidator
     /**
      * @param mixed $cartProducts The cart's products as WHMCS keeps them in the session: each with
      *     "pid", "domain" and "customfields" (custom field id => value).
+     * @param array<string, mixed> $checkout The hook's parameters.
      *
      * @return list<string> Messages for the customer, as HTML.
      */
-    public function validate(mixed $cartProducts): array
+    public function validate(mixed $cartProducts, array $checkout): array
     {
         $claims = new HostnameClaims(new ServiceRepository());
-        $errors = [];
+        $orders = $this->portalOrders(self::products($cartProducts));
+        $errors = $orders === [] || self::isNamed($checkout) ? [] : [
+            'Your first and last name are both needed to set up your portal. Add them to your details, then check out '
+                . 'again.',
+        ];
         $seen = [];
-        foreach ($this->portalOrders(self::products($cartProducts)) as $order) {
+        foreach ($orders as $order) {
             try {
                 $host = HostnameNormalizer::normalize($order['address']);
             } catch (InvalidOrderException $invalid) {
@@ -51,6 +58,33 @@ final class CartValidator
         }
 
         return array_map(CustomerHtml::escape(...), array_values(array_unique($errors)));
+    }
+
+    /**
+     * Whether the client has the first and last name a portal's owner needs. Who a client is that only signs in with
+     * this checkout is not known yet, so Create checks theirs.
+     *
+     * @param array<string, mixed> $checkout
+     */
+    private static function isNamed(array $checkout): bool
+    {
+        $clientId = $checkout['clientId'] ?? null;
+        $client = match (true) {
+            is_numeric($clientId) && (int) $clientId > 0 => Rows::first(
+                Capsule::table('tblclients')->where('id', (int) $clientId)->select('firstname', 'lastname'),
+            ),
+            ($checkout['custtype'] ?? null) === 'new' => $checkout,
+            default => null,
+        };
+        if ($client === null) {
+            return true;
+        }
+        $names = array_map(
+            static fn (string $field): string => is_string($client[$field] ?? null) ? trim($client[$field]) : '',
+            ['firstname', 'lastname'],
+        );
+
+        return !in_array('', $names, true);
     }
 
     /**

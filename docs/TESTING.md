@@ -516,7 +516,7 @@ On QA1-SEATS, click “Configurable option”, set “Maximum quantity” to 0, 
 
 ### C. The first order
 
-**C1 · high · Checkout checks the portal address**
+**C1 · high · Checkout checks the portal address and the owner's name**
 
 1. As the test client, open the store and add QA Starter with Portal address `not a host`. Go to checkout
    and complete the order.
@@ -524,6 +524,9 @@ On QA1-SEATS, click “Configurable option”, set “Maximum quantity” to 0, 
    the order.
 3. Empty the cart. Add QA Starter with Portal address `<b>qa1</b>`, and complete the order.
 4. Empty the cart.
+5. In the admin area, blank the test client's last name and save. As the client, add QA Starter with Portal
+   address `p08.qa1.example.com`, and complete the order.
+6. Empty the cart, and put the last name back.
 
 - [ ] Step 1 is refused: “QA Starter: "not a host" is not a valid portal address. Use a hostname such as
   sign.example.com: letters, digits and hyphens, with at least one dot.”
@@ -531,6 +534,9 @@ On QA1-SEATS, click “Configurable option”, set “Maximum quantity” to 0, 
   address.”
 - [ ] Step 3 is refused as step 1 is, with “?” for what no address holds: “QA Starter: "?b?qa1?/b?" is not a
   valid portal address. …”
+- [ ] Step 5 is refused: “Your first and last name are both needed to set up your portal. Add them to your
+  details, then check out again.” Without a name for its owner, the portal could not be made once the order is
+  paid. WHMCS may refuse to save a client without a last name; if it does, note that and skip step 5.
 
 **C2 · critical · Order and pay**
 

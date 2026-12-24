@@ -25,15 +25,21 @@ if (!class_exists(\SignNet\Whmcs\Hooks\HookGuard::class)) {
     return;
 }
 
-add_hook('ShoppingCartValidateCheckout', 1, static function (): array {
-    return \SignNet\Whmcs\Hooks\HookGuard::run(
-        'ShoppingCartValidateCheckout',
-        static fn (): array => (new \SignNet\Whmcs\Hooks\CartValidator())->validate(
-            $_SESSION['cart']['products'] ?? [],
-        ),
-        [],
-    );
-});
+add_hook(
+    'ShoppingCartValidateCheckout',
+    1,
+    /** @param array<string, mixed> $vars */
+    static function (array $vars): array {
+        return \SignNet\Whmcs\Hooks\HookGuard::run(
+            'ShoppingCartValidateCheckout',
+            static fn (): array => (new \SignNet\Whmcs\Hooks\CartValidator())->validate(
+                $_SESSION['cart']['products'] ?? [],
+                $vars,
+            ),
+            [],
+        );
+    },
+);
 
 add_hook(
     'EmailPreSend',
