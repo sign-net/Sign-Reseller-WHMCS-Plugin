@@ -102,7 +102,7 @@ final class UnansweredCall
         if (self::isOlder($link, $portal->createdAt)) {
             return [self::OTHERS, $portal];
         }
-        if ($this->links->hasOtherCallInDoubt($link->hostname, $link->serviceId)) {
+        if ((new HostnameClaims($this->links))->hasOtherCallInDoubt($link)) {
             return [self::UNSURE, $portal];
         }
         if ($portal->owner !== null) {

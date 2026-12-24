@@ -629,6 +629,28 @@ final class ProvisionServiceTest extends ModuleTestCase
     }
 
     #[Test]
+    public function anUnansweredCallOfAServiceDeletedSinceDoesNotKeepAnOrderFromItsPortal(): void
+    {
+        $this->links->save(new ServiceLink(
+            202,
+            $this->serverId,
+            hostname: 'sign.acme.test',
+            attemptState: ServiceLink::ATTEMPT_UNKNOWN,
+            attemptAt: time() - 86400,
+        ));
+        $this->queueToken();
+        $this->transport->queueData(R::quota());
+        $this->transport->queueData(R::package());
+        $this->transport->queue(new TransportException('Operation timed out', true));
+        $this->transport->queueData(R::labels([R::TENANT_ID => 'sign.acme.test']));
+        $this->transport->queueData(R::labelCreatedAt(time()));
+        $this->transport->queueData(R::assignment('pkg-1'));
+
+        self::assertSame('success', $this->service()->create($this->params()));
+        self::assertSame(R::TENANT_ID, $this->link()->tenantId);
+    }
+
+    #[Test]
     public function aPortalSomeoneElseOwnsIsNotAdoptedAfterALostAnswer(): void
     {
         $this->queueToken();

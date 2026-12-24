@@ -52,6 +52,21 @@ final class HostnameClaims
         return false;
     }
 
+    /**
+     * Whether another service, on whichever server, has an unanswered call that may have made a portal on the
+     * service's address.
+     */
+    public function hasOtherCallInDoubt(ServiceLink $asking): bool
+    {
+        foreach ($this->links->withHostname($asking->hostname) as $link) {
+            if ($link->serviceId !== $asking->serviceId && self::isInDoubt($link)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static function isHeld(ServiceLink $link): bool
     {
         return $link->isLive() || self::isInDoubt($link) || self::isWaiting($link);

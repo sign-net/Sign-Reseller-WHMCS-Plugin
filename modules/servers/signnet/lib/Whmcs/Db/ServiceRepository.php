@@ -67,16 +67,6 @@ final class ServiceRepository
         );
     }
 
-    /** Whether another service has a provisioning call in doubt for `$hostname`. */
-    public function hasOtherCallInDoubt(string $hostname, int $exceptServiceId): bool
-    {
-        return Capsule::table(Schema::SERVICES)
-            ->where('hostname', $hostname)
-            ->where('attempt_state', ServiceLink::ATTEMPT_UNKNOWN)
-            ->where('service_id', '!=', $exceptServiceId)
-            ->exists();
-    }
-
     /** @return list<ServiceLink> */
     public function all(): array
     {
