@@ -20,15 +20,16 @@ final class HostnameClaims
     }
 
     /**
-     * Another service on the same Sign.net server that has the address, or is waiting for a portal on it. A portal
-     * a deleted service left on it does not count: it may have been deleted since, which only Sign.net knows.
+     * Another service on the same Sign.net server that has the address of the service asking for a portal, or comes
+     * first for a portal on it. A portal a deleted service left on it does not count: it may have been deleted since,
+     * which only Sign.net knows.
      */
-    public function holder(string $hostname, int $serverId, int $exceptServiceId): ?ServiceLink
+    public function holder(ServiceLink $asking): ?ServiceLink
     {
-        foreach ($this->links->withHostname($hostname) as $link) {
-            $isAnother = $link->serverId === $serverId && $link->serviceId !== $exceptServiceId;
+        foreach ($this->links->withHostname($asking->hostname) as $link) {
+            $isAnother = $link->serverId === $asking->serverId && $link->serviceId !== $asking->serviceId;
             $isLeftBehind = $link->isLive() && self::wasDeleted($link);
-            if ($isAnother && !$isLeftBehind && self::isHeld($link)) {
+            if ($isAnother && !$isLeftBehind && self::isHeld($link) && !self::givesWay($link, $asking)) {
                 return $link;
             }
         }
@@ -54,6 +55,19 @@ final class HostnameClaims
     private static function isHeld(ServiceLink $link): bool
     {
         return $link->isLive() || self::isInDoubt($link) || self::isWaiting($link);
+    }
+
+    /**
+     * Whether a service that only waits for a portal on the address lets the asking one go first: one whose own call
+     * for it was never answered, and else the older of the two. Without that, each would block the other for good.
+     */
+    private static function givesWay(ServiceLink $link, ServiceLink $asking): bool
+    {
+        $isAskingInDoubt = $asking->attemptState === ServiceLink::ATTEMPT_UNKNOWN;
+
+        return !$link->isLive()
+            && !self::isInDoubt($link)
+            && ($isAskingInDoubt || $asking->serviceId < $link->serviceId);
     }
 
     /**

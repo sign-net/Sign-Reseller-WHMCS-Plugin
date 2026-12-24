@@ -302,7 +302,7 @@ final class ProvisionService
      */
     private function refusal(ServiceLink $link, OrderDetails $order, ProductSettings $product, array $params): ?string
     {
-        $holder = $this->claims->holder($order->hostname, $link->serverId, $link->serviceId);
+        $holder = $this->claims->holder($link);
         if ($holder !== null) {
             return $this->fail(
                 $link,

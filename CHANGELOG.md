@@ -161,6 +161,8 @@ Notable changes to the plugin, newest first. The format follows
 - A second **Create** that Sign.net refuses, or that never reaches it, no longer settles an order whose first call may
   still be running. **Terminate** then reported success, and the portal the first call went on to make stayed live
   and billed to you, with no service in WHMCS to manage it.
+- Two orders waiting for the same address no longer block each other for good, each refused because of the other. An
+  order whose provisioning call was never answered goes first, and otherwise the older one.
 - Changing a portal's address while a provisioning call is in doubt no longer leaves behind a portal that call
   made. Create first looks at the old address, links the portal there if it fits the call, and says the address
   was not changed. It also keeps the new address waiting while the call may still be running, for ten minutes

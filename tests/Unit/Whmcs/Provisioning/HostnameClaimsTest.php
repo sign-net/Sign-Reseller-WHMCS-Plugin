@@ -65,7 +65,7 @@ final class HostnameClaimsTest extends DatabaseTestCase
         $this->save($link, $status);
         $claims = new HostnameClaims(new ServiceRepository());
 
-        self::assertSame($isHeld ? self::SERVICE_ID : null, $claims->holder(self::HOST, 1, 101)?->serviceId);
+        self::assertSame($isHeld ? self::SERVICE_ID : null, $claims->holder(self::asking(101))?->serviceId);
         self::assertSame($isTaken, $claims->isTaken(self::HOST));
         self::assertFalse($claims->isTaken('other.acme.test'));
     }
@@ -76,8 +76,8 @@ final class HostnameClaimsTest extends DatabaseTestCase
         $this->save(['tenantId' => 't-55', 'state' => ServiceLink::STATE_ACTIVE], 'Active');
         $claims = new HostnameClaims(new ServiceRepository());
 
-        self::assertNull($claims->holder(self::HOST, 1, self::SERVICE_ID), 'A service may use its own address.');
-        self::assertNull($claims->holder(self::HOST, 2, 101), 'Another server is another Sign.net.');
+        self::assertNull($claims->holder(self::asking(self::SERVICE_ID)), 'A service may use its own address.');
+        self::assertNull($claims->holder(self::asking(101, serverId: 2)), 'Another server is another Sign.net.');
         self::assertTrue($claims->isTaken(self::HOST), 'A cart does not know its order\'s server yet.');
     }
 
@@ -88,8 +88,56 @@ final class HostnameClaimsTest extends DatabaseTestCase
         $this->save(['attemptState' => ServiceLink::ATTEMPT_UNKNOWN, 'attemptAt' => $sentAt], null);
         $claims = new HostnameClaims(new ServiceRepository());
 
-        self::assertNull($claims->holder(self::HOST, 1, 101));
+        self::assertNull($claims->holder(self::asking(101)));
         self::assertFalse($claims->isTaken(self::HOST), 'Sign.net refuses the address if the call made a portal.');
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, int, string, bool}> The other service's link, and the id
+     *     and attempt state of the one that asks.
+     */
+    public static function twoOrdersForOneAddress(): iterable
+    {
+        $inDoubt = ['attemptState' => ServiceLink::ATTEMPT_UNKNOWN, 'attemptAt' => 1_700_000_000];
+
+        yield 'the older one waits' => [[], self::SERVICE_ID + 1, ServiceLink::ATTEMPT_FAILED, true];
+        yield 'the newer one waits' => [[], self::SERVICE_ID - 1, ServiceLink::ATTEMPT_FAILED, false];
+        yield 'the older one waits, the newer one\'s call is in doubt' => [
+            [], self::SERVICE_ID + 1, ServiceLink::ATTEMPT_UNKNOWN, false,
+        ];
+        yield 'the newer one\'s call is in doubt' => [
+            $inDoubt, self::SERVICE_ID - 1, ServiceLink::ATTEMPT_FAILED, true,
+        ];
+        yield 'the newer one has its portal' => [
+            ['tenantId' => 't-55', 'state' => ServiceLink::STATE_ACTIVE],
+            self::SERVICE_ID - 1,
+            ServiceLink::ATTEMPT_UNKNOWN,
+            true,
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $other ServiceLink properties.
+     */
+    #[Test]
+    #[DataProvider('twoOrdersForOneAddress')]
+    public function ofTwoOrdersForOneAddressOnlyOneBlocksTheOther(
+        array $other,
+        int $askingId,
+        string $attemptState,
+        bool $isBlocked,
+    ): void {
+        $this->save($other, 'Pending');
+        $asking = self::asking($askingId)->with(['attemptState' => $attemptState]);
+
+        $holder = (new HostnameClaims(new ServiceRepository()))->holder($asking);
+
+        self::assertSame($isBlocked ? self::SERVICE_ID : null, $holder?->serviceId);
+    }
+
+    private static function asking(int $serviceId, int $serverId = 1): ServiceLink
+    {
+        return new ServiceLink($serviceId, $serverId, hostname: self::HOST);
     }
 
     /**
