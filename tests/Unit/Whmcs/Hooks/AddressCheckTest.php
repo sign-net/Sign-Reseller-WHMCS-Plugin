@@ -115,6 +115,19 @@ final class AddressCheckTest extends ModuleTestCase
     }
 
     #[Test]
+    public function itLeavesThePortalOfADeletedServiceAlone(): void
+    {
+        $this->portal(1);
+        $this->portal(2);
+        Capsule::table('tblhosting')->where('id', 1)->delete();
+        Capsule::table('tblhosting')->where('id', 2)->update(['orderid' => 901]);
+
+        (new AddressCheck())->run();
+
+        self::assertSame([], $this->calls(), 'Neither the deleted service nor the newer one with its id wants it.');
+    }
+
+    #[Test]
     public function itStopsWhenSignNetCannotAnswer(): void
     {
         $this->portal(1);

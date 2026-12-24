@@ -36,10 +36,15 @@ final class WhmcsServices
         return $status === null ? null : (string) $status;
     }
 
-    /** The server the service is on now, or 0 when it is on none or no longer exists. */
-    public static function server(int $serviceId): int
+    /**
+     * The server the link's service is on now, which may have changed since its portal was made; null once WHMCS has
+     * deleted that service, and perhaps given its id to a newer one.
+     */
+    public static function serverOf(ServiceLink $link): ?int
     {
-        return (int) Capsule::table('tblhosting')->where('id', $serviceId)->value('server');
+        $service = Rows::first(Capsule::table('tblhosting')->where('id', $link->serviceId));
+
+        return $service !== null && $link->isFor(ServiceIdentity::fromRow($service)) ? (int) $service['server'] : null;
     }
 
     /** Whether the service's product sells portals with this module. */

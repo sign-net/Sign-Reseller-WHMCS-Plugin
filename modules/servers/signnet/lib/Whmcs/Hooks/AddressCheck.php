@@ -43,12 +43,13 @@ final class AddressCheck
             if ($asked === self::PORTALS_A_RUN) {
                 return;
             }
-            if (!self::isDue($link)) {
+            $serverId = self::isDue($link) ? WhmcsServices::serverOf($link) : null;
+            if ($serverId === null) {
                 continue;
             }
             $asked++;
             try {
-                self::check($links, $link);
+                self::check($links, $link, $serverId);
             } catch (PrivateLabelGoneException) {
                 (new PortalDeletion($links))->record($link, 0);
             } catch (\InvalidArgumentException) {
@@ -69,9 +70,8 @@ final class AddressCheck
             && Cache::claim('address:' . $link->tenantId, self::SECONDS_BETWEEN_CHECKS);
     }
 
-    private static function check(ServiceRepository $links, ServiceLink $link): void
+    private static function check(ServiceRepository $links, ServiceLink $link, int $serverId): void
     {
-        $serverId = WhmcsServices::server($link->serviceId);
         $client = ClientFactory::fromServerId($serverId, Patience::OnePortal);
         $label = (new PortalCache($serverId))->get($client, (string) $link->tenantId);
         $links->saveChanges(
