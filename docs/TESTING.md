@@ -753,6 +753,25 @@ On the p01 service, click “Retry domain attach”.
 - [ ] It succeeds and changes nothing, because p01 is already attached. It is the fix for a “Domain” that
   reads “Not attached”.
 
+**F6 · normal · The Dashboard follows an address attached later**
+
+Sign.net can attach a portal's address some time after it makes the portal. It attaches this run's addresses
+straight away, so this case writes the earlier state by hand.
+
+1. In WHMCS's database, run this for the p01 service:
+
+   ```sql
+   UPDATE mod_signnet_services
+   SET domain_json = '{"attached":false,"verified":false,"records":[],"note":null}' WHERE service_id = <id>;
+   ```
+
+2. Open the addon's Dashboard.
+3. Open the service in the admin area, then the Dashboard again.
+
+- [ ] In step 2, the Dashboard lists “Portal address not attached yet”, with “Sign.net has not attached
+  p01.qa1-dns.example.com to its hosting yet, so the portal does not open.”
+- [ ] In step 3, the Dashboard no longer lists it: opening the service page stored what Sign.net says now.
+
 ### G. Deleting portals
 
 **G1 · critical · Terminate**

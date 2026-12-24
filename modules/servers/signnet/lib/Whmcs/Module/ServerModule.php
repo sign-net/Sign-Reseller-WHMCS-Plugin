@@ -16,6 +16,7 @@ use SignNet\Whmcs\Db\Schema;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
 use SignNet\Whmcs\Db\WhmcsServices;
+use SignNet\Whmcs\Provisioning\DomainState;
 use SignNet\Whmcs\Provisioning\InvalidOrderException;
 use SignNet\Whmcs\Provisioning\LifecycleService;
 use SignNet\Whmcs\Provisioning\PlanException;
@@ -396,7 +397,7 @@ final class ServerModule
 
     /**
      * The service's link, and its portal as Sign.net reports it: nothing to read for a service without one, or
-     * whose portal was deleted.
+     * whose portal was deleted. The link keeps what it learns of the portal's domain.
      *
      * @param array<string, mixed> $params
      *
@@ -413,7 +414,9 @@ final class ServerModule
             return [$link, null, null];
         }
         try {
-            return [$link, PortalCache::get(ClientFactory::fromParams($params), $link), null];
+            $label = PortalCache::get(ClientFactory::fromParams($params), $link);
+
+            return [self::storeDomain($links, $link, $label), $label, null];
         } catch (PrivateLabelGoneException) {
             return [(new PortalDeletion($links))->record($link, (int) ($params['userid'] ?? 0)), null, null];
         } catch (PortalUnavailableException $exception) {
@@ -421,6 +424,26 @@ final class ServerModule
         } catch (ApiException | \InvalidArgumentException $exception) {
             return [$link, null, ErrorText::describe($exception)];
         }
+    }
+
+    /**
+     * The page is shown whether or not this can be saved: the next one tries again.
+     */
+    private static function storeDomain(ServiceRepository $links, ServiceLink $link, PrivateLabel $label): ServiceLink
+    {
+        $now = $link->with(['domainSetup' => DomainState::toArray($label->domainSetup)]);
+        try {
+            $links->saveChanges($link, $now);
+        } catch (\Throwable $exception) {
+            logModuleCall(
+                Version::MODULE,
+                'SaveDomainSetup',
+                'service #' . $link->serviceId,
+                $exception::class . ': ' . $exception->getMessage(),
+            );
+        }
+
+        return $now;
     }
 
     private static function forgetPortal(int $serviceId): void

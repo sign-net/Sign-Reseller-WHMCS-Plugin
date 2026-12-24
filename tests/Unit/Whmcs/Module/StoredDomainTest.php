@@ -1,0 +1,115 @@
+<?php
+
+declare(strict_types=1);
+
+namespace SignNet\Tests\Unit\Whmcs\Module;
+
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use SignNet\Tests\Support\ModuleTestCase;
+use SignNet\Tests\Support\SignNetResponses as R;
+use SignNet\Tests\Support\WhmcsFake;
+use SignNet\Whmcs\Admin\Dashboard\AttentionList;
+use SignNet\Whmcs\Db\Schema;
+use SignNet\Whmcs\Db\ServiceLink;
+use SignNet\Whmcs\Db\ServiceRepository;
+use WHMCS\Database\Capsule;
+
+/**
+ * What a service's link keeps of its portal's domain setup, whoever reads the portal.
+ */
+final class StoredDomainTest extends ModuleTestCase
+{
+    private const NOT_ATTACHED = ['attached' => false, 'verified' => false, 'records' => [], 'note' => 'Not yet.'];
+    private const ATTACHED = ['attached' => true, 'verified' => false, 'records' => [], 'note' => null];
+
+    private ServiceRepository $links;
+
+    public static function setUpBeforeClass(): void
+    {
+        require_once __DIR__ . '/../../../../modules/servers/signnet/signnet.php';
+    }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->links = new ServiceRepository();
+        $this->insertService(self::SERVICE_ID, 'Active');
+        $this->linkPortal();
+        $this->links->save($this->link()->with(['domainSetup' => self::NOT_ATTACHED, 'lastError' => 'Kept.']));
+        $this->queueToken();
+    }
+
+    /**
+     * @return iterable<string, array{callable-string}>
+     */
+    public static function pages(): iterable
+    {
+        yield 'the service page' => ['signnet_AdminServicesTabFields'];
+        yield 'the client area' => ['signnet_ClientArea'];
+    }
+
+    /**
+     * @param callable-string $page
+     */
+    #[Test]
+    #[DataProvider('pages')]
+    public function theDashboardStopsSayingAnAddressIsNotAttachedOnceAPageReadsThatItIs(string $page): void
+    {
+        self::assertCount(1, (new AttentionList())->build([], []), 'The address is not attached yet.');
+        $this->transport->queueData(R::label(['domainSetup' => self::ATTACHED]));
+
+        $page($this->params());
+
+        self::assertSame(self::ATTACHED, $this->link()->domainSetup);
+        self::assertSame([], (new AttentionList())->build([], []));
+        self::assertSame('Kept.', $this->link()->lastError, 'Only the domain is saved.');
+    }
+
+    #[Test]
+    public function aPageThatReadsNothingNewSavesNothing(): void
+    {
+        $this->transport->queueData(R::label(['domainSetup' => self::NOT_ATTACHED]));
+        $saves = 0;
+        self::onEverySave(static function () use (&$saves): void {
+            $saves++;
+        });
+
+        signnet_AdminServicesTabFields($this->params());
+
+        self::assertSame(0, $saves);
+    }
+
+    #[Test]
+    public function aPageIsShownThoughWhatItReadCannotBeSaved(): void
+    {
+        $this->transport->queueData(R::label(['domainSetup' => self::ATTACHED]));
+        self::onEverySave(static fn () => throw new \RuntimeException('The table is locked.'));
+
+        $domain = signnet_AdminServicesTabFields($this->params())['Domain'];
+
+        self::assertStringContainsString('DNS pending', $domain);
+        self::assertSame(self::NOT_ATTACHED, $this->link()->domainSetup);
+        self::assertStringContainsString('RuntimeException: The table is locked.', WhmcsFake::moduleLogText());
+    }
+
+    /**
+     * Runs $work before each statement that changes a link.
+     */
+    private static function onEverySave(\Closure $work): void
+    {
+        Capsule::connection()->beforeExecuting(static function (string $query) use ($work): void {
+            if (str_starts_with($query, 'update') && str_contains($query, Schema::SERVICES)) {
+                $work();
+            }
+        });
+    }
+
+    private function link(): ServiceLink
+    {
+        $link = $this->links->find(self::SERVICE_ID);
+        self::assertNotNull($link);
+
+        return $link;
+    }
+}
