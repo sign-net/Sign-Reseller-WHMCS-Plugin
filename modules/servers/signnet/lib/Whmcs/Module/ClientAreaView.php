@@ -71,13 +71,22 @@ final class ClientAreaView
             'addons' => self::addons($label),
             'allocated' => self::allocated($label),
             'usage' => null,
-            'upgradeUrl' => 'upgrade.php?type=package&id=' . $serviceId,
+            'pages' => [],
+            'upgradeUrl' => self::upgradeUrl($serviceId),
             'loadFailed' => $loadFailed,
             'checkAgainUrl' => sprintf(
                 'clientarea.php?action=productdetails&id=%d&modop=custom&a=checkDomain',
                 $serviceId,
             ),
         ] + self::dns($state, $label, $domain);
+    }
+
+    /**
+     * WHMCS's page for changing the service's product.
+     */
+    public static function upgradeUrl(int $serviceId): string
+    {
+        return 'upgrade.php?type=package&id=' . $serviceId;
     }
 
     /**

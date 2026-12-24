@@ -50,6 +50,13 @@
             and remove people, on its Organisation page.</p>
     {/if}
 
+    {if $signnet.pages}
+        <h4>Manage your portal here</h4>
+        <p>
+            {if !empty($signnet.pages.people)}<a class="btn btn-default" href="{$signnet.pages.people|escape}">People</a>{/if}
+        </p>
+    {/if}
+
     {if $signnet.canCheckAgain}
         {if $signnet.isDnsUnconfirmed}
             <h4>Your portal's DNS records</h4>

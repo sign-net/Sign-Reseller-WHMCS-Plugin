@@ -153,6 +153,7 @@ final class OrderDetailsTest extends TestCase
             'configoption2' => 'auto',
             'configoption3' => 'never',
             'configoption4' => 'charged',
+            'configoption5' => 'within_seats',
         ]);
 
         self::assertSame('pkg-1', $settings->packageId);
@@ -160,21 +161,27 @@ final class OrderDetailsTest extends TestCase
         self::assertSame(ProductSettings::TERMINATE_NEVER, $settings->termination);
         self::assertTrue($settings->showsUsage());
         self::assertTrue($settings->chargesExtraUse());
+        self::assertTrue($settings->letsCustomersManagePeople());
+        self::assertTrue($settings->keepsPeopleWithinSeats());
 
         $labels = ProductSettings::fromParams([
             'configoption2' => 'Confirm automatically',
             'configoption3' => 'Always',
             'configoption4' => 'Shown to customers',
+            'configoption5' => 'Customers can add any number of people',
         ]);
         self::assertTrue($labels->confirmsOverAllowance());
         self::assertSame(ProductSettings::TERMINATE_ALWAYS, $labels->termination);
         self::assertSame(ProductSettings::USAGE_SHOWN, $labels->usage);
+        self::assertSame(ProductSettings::PEOPLE_ANY_NUMBER, $labels->people);
+        self::assertFalse($labels->keepsPeopleWithinSeats());
 
         self::assertSame([
             'configoption1' => 'pkg-1',
             'configoption2' => 'auto',
             'configoption3' => 'never',
             'configoption4' => 'charged',
+            'configoption5' => 'within_seats',
         ], $settings->toConfigOptions());
 
         $defaults = ProductSettings::fromParams([]);
@@ -182,6 +189,7 @@ final class OrderDetailsTest extends TestCase
         self::assertFalse($defaults->confirmsOverAllowance());
         self::assertSame(ProductSettings::TERMINATE_ON_CANCELLATION_REQUEST, $defaults->termination);
         self::assertFalse($defaults->showsUsage());
+        self::assertFalse($defaults->letsCustomersManagePeople());
     }
 
     #[Test]
@@ -201,6 +209,6 @@ final class OrderDetailsTest extends TestCase
                 self::assertSame($key, $read($label), $name);
             }
         }
-        self::assertSame(4, $position);
+        self::assertSame(5, $position);
     }
 }

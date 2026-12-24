@@ -12,6 +12,8 @@ use SignNet\ResellerApi\ResellerClient;
 use SignNet\Whmcs\Admin\SignNetServers;
 use SignNet\Whmcs\Catalogue\WhmcsCatalogue;
 use SignNet\Whmcs\ClientFactory;
+use SignNet\Whmcs\Customer\CustomerArea;
+use SignNet\Whmcs\Customer\CustomerRequest;
 use SignNet\Whmcs\Db\OrphanedLinkException;
 use SignNet\Whmcs\Db\Schema;
 use SignNet\Whmcs\Db\ServiceLink;
@@ -123,6 +125,15 @@ final class ServerModule
                 'SimpleMode' => true,
                 'Description' => 'Whether customers see how much of their package their portal has used. To charge for '
                     . 'use past the package, choose the last, then turn on and price the metrics on this page.',
+            ],
+            'People on the portal' => [
+                'Type' => 'dropdown',
+                'Options' => ProductSettings::PEOPLE_CHOICES,
+                'Default' => ProductSettings::PEOPLE_HIDDEN,
+                'SimpleMode' => true,
+                'Description' => 'Whether customers can see, add and remove the people on their portal from WHMCS\'s '
+                    . 'client area. You are billed for every person past your allowance, so charge for extra seats '
+                    . 'before you let them add any number.',
             ],
         ];
     }
@@ -332,7 +343,8 @@ final class ServerModule
     }
 
     /**
-     * The customer reads only that their portal cannot be shown; the activity log says why.
+     * The service's Overview, or the page the customer asked for to manage their portal. They read only that it
+     * cannot be shown; the activity log says why.
      *
      * @param array<string, mixed> $params
      *
@@ -347,16 +359,17 @@ final class ServerModule
         try {
             Schema::ensure();
             [$link, $label, $error] = self::portal($params, Patience::Page);
+            $status = WhmcsServices::status($serviceId);
+            $area = CustomerArea::of($params, $link, $label, $status);
+            $page = $area?->page(CustomerRequest::current());
+            if ($page !== null) {
+                return $page;
+            }
             $usage = ProductSettings::fromParams($params)->showsUsage() ? self::usage($label) : null;
             $variables = [
                 'usage' => $usage === null ? null : ClientUsage::variables($usage),
-            ] + ClientAreaView::variables(
-                $serviceId,
-                $link,
-                $label,
-                $error !== null,
-                WhmcsServices::status($serviceId),
-            );
+                'pages' => $area?->links() ?? [],
+            ] + ClientAreaView::variables($serviceId, $link, $label, $error !== null, $status);
         } catch (\Throwable $exception) {
             $error = ErrorText::describe($exception);
             $variables = ClientAreaView::variables($serviceId, null, null, true, null);

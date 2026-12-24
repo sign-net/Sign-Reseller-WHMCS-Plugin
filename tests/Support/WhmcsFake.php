@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace SignNet\Tests\Support;
 
+use WHMCS\User\Client;
+use WHMCS\User\User;
+
 /**
  * What the plugin told WHMCS during a test, and how WHMCS's internal API answers.
  */
@@ -38,6 +41,15 @@ final class WhmcsFake
 
     public static bool $tokenValid = true;
 
+    /** Who is signed in to the client area. */
+    public static ?User $user = null;
+
+    /** The client they act for. */
+    public static ?Client $client = null;
+
+    /** Whether they are an administrator who signed in as the client. */
+    public static bool $isMasqueradingAdmin = false;
+
     public static function reset(): void
     {
         self::$moduleCalls = [];
@@ -46,6 +58,9 @@ final class WhmcsFake
         self::$apiHandlers = [];
         self::$hooks = [];
         self::$tokenValid = true;
+        self::$user = null;
+        self::$client = null;
+        self::$isMasqueradingAdmin = false;
     }
 
     /**

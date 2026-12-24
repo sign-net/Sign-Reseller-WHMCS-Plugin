@@ -60,6 +60,7 @@ final class ServerModuleTest extends ModuleTestCase
                 'Orders over the allowance',
                 'Automated termination',
                 'Usage',
+                'People on the portal',
             ],
             array_keys(signnet_ConfigOptions()),
         );
