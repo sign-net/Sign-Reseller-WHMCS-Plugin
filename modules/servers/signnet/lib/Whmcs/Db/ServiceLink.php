@@ -33,7 +33,7 @@ final class ServiceLink
     public const PACKAGE_HELD = 'held';
     public const PACKAGE_FAILED = 'failed';
 
-    /** The order of a link whose service was already deleted when the plugin first recorded orders. */
+    /** The order of a link whose service the plugin knows to be deleted: no other service has it. */
     public const ORDER_OF_DELETED_SERVICE = -1;
 
     /**

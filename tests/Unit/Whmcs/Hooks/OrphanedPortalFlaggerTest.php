@@ -9,6 +9,7 @@ use ReflectionProperty;
 use SignNet\Tests\Support\DatabaseTestCase;
 use SignNet\Tests\Support\VersionOneTables;
 use SignNet\Tests\Support\WhmcsFake;
+use SignNet\Whmcs\Db\OrphanedLinkException;
 use SignNet\Whmcs\Db\Schema;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
@@ -31,6 +32,36 @@ final class OrphanedPortalFlaggerTest extends DatabaseTestCase
         self::assertNotNull($link);
         self::assertSame($warning, $link->lastError);
         self::assertSame('tenant-1', $link->tenantId);
+    }
+
+    #[Test]
+    public function aNewerServiceWithTheDeletedServicesIdNeverTakesItsPortalOver(): void
+    {
+        $this->insertServiceWithoutAnOrder();
+        $this->saveLink(ServiceLink::STATE_ACTIVE);
+
+        $this->replaceServiceByANewerOne();
+
+        $this->expectException(OrphanedLinkException::class);
+        (new ServiceRepository())->forService(101);
+    }
+
+    #[Test]
+    public function aNewerServiceWithTheDeletedServicesIdNeverLooksForThePortalOfItsUnansweredCall(): void
+    {
+        $this->insertServiceWithoutAnOrder();
+        (new ServiceRepository())->save(new ServiceLink(
+            serviceId: 101,
+            serverId: 1,
+            hostname: 'sign.acme.test',
+            attemptState: ServiceLink::ATTEMPT_UNKNOWN,
+            attemptAt: 1_900_000_000,
+        ));
+
+        $this->replaceServiceByANewerOne();
+
+        self::assertNull((new ServiceRepository())->forService(101));
+        self::assertSame([], WhmcsFake::$activity);
     }
 
     #[Test]
@@ -58,6 +89,18 @@ final class OrphanedPortalFlaggerTest extends DatabaseTestCase
 
         self::assertSame([], WhmcsFake::$activity);
         self::assertNull((new ServiceRepository())->find(101)?->lastError);
+    }
+
+    private function insertServiceWithoutAnOrder(): void
+    {
+        Capsule::table('tblhosting')->insert(['id' => 101, 'orderid' => 0, 'domainstatus' => 'Active']);
+    }
+
+    private function replaceServiceByANewerOne(): void
+    {
+        Capsule::table('tblhosting')->delete(101);
+        (new OrphanedPortalFlagger())->flag(['serviceid' => 101, 'userid' => 7]);
+        $this->insertServiceWithoutAnOrder();
     }
 
     private function saveLink(string $state): void
