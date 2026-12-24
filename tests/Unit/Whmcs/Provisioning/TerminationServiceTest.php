@@ -6,6 +6,7 @@ namespace SignNet\Tests\Unit\Whmcs\Provisioning;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use SignNet\ResellerApi\ResellerClient;
 use SignNet\Tests\Support\ModuleTestCase;
 use SignNet\Tests\Support\SignNetResponses as R;
 use SignNet\Tests\Support\WhmcsFake;
@@ -348,7 +349,10 @@ final class TerminationServiceTest extends ModuleTestCase
 
     private function service(): TerminationService
     {
-        return new TerminationService(ClientFactory::fromParams($this->params()), $this->links);
+        return new TerminationService(
+            fn (): ResellerClient => ClientFactory::fromParams($this->params()),
+            $this->links,
+        );
     }
 
     private function link(): ServiceLink

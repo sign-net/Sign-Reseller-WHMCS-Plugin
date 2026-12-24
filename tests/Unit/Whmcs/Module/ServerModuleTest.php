@@ -801,6 +801,24 @@ final class ServerModuleTest extends ModuleTestCase
     }
 
     /**
+     * @param array<string, mixed> $server
+     */
+    #[Test]
+    #[DataProvider('unusableServers')]
+    public function onlyAServiceWithAPortalNeedsAUsableServerToEnd(array $server): void
+    {
+        $this->insertService(self::SERVICE_ID, 'Active');
+        $this->linkPortal();
+        $params = $this->params($server + ['configoption3' => 'always']);
+
+        $withPortal = signnet_TerminateAccount($params);
+        signnet_unlinkPortal($params);
+
+        self::assertNotSame('success', $withPortal, 'The portal is still there.');
+        self::assertSame('success', signnet_TerminateAccount($params));
+    }
+
+    /**
      * @return iterable<string, array{array<string, mixed>}>
      */
     public static function unusableServers(): iterable

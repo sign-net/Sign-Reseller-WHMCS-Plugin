@@ -22,14 +22,16 @@ use SignNet\Whmcs\Support\ErrorText;
 final class TerminationService
 {
     private readonly PortalDeletion $deletion;
-    private readonly UnansweredCall $unanswered;
 
+    /**
+     * @param \Closure(): ResellerClient $client Makes the API client. It is asked for only once there is a call to
+     *     make, so a service without a portal can end after its server record has stopped working.
+     */
     public function __construct(
-        private readonly ResellerClient $client,
+        private readonly \Closure $client,
         private readonly ServiceRepository $links,
     ) {
         $this->deletion = new PortalDeletion($links);
-        $this->unanswered = new UnansweredCall($client, $links);
     }
 
     /**
@@ -65,8 +67,9 @@ final class TerminationService
             return $refusal;
         }
         $clientId = (int) ($params['userid'] ?? 0);
+        $client = ($this->client)();
         try {
-            $this->client->deprovisionPrivateLabel((string) $link->tenantId);
+            $client->deprovisionPrivateLabel((string) $link->tenantId);
         } catch (PrivateLabelGoneException) {
             $this->deletion->record($link, $clientId);
 
@@ -91,8 +94,9 @@ final class TerminationService
     private function settleUnanswered(ServiceLink $link, array $params): string
     {
         $clientId = (int) ($params['userid'] ?? 0);
+        $unanswered = new UnansweredCall(($this->client)(), $this->links);
         try {
-            [$found, $portal] = $this->unanswered->find($link);
+            [$found, $portal] = $unanswered->find($link);
         } catch (ApiException $exception) {
             return sprintf(
                 'An earlier provisioning call for this service was never answered, so a portal may exist, and looking '
@@ -101,7 +105,7 @@ final class TerminationService
             );
         }
         if ($portal !== null && $found === UnansweredCall::MADE) {
-            return $this->delete($this->unanswered->adopt($link, $portal, $clientId), $params);
+            return $this->delete($unanswered->adopt($link, $portal, $clientId), $params);
         }
         $doubt = self::doubt($found, $link);
         if ($doubt !== null) {

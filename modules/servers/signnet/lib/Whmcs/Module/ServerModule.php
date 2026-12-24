@@ -206,7 +206,7 @@ final class ServerModule
             $params,
             'TerminateAccount',
             static fn (): string => (new TerminationService(
-                ClientFactory::fromParams($params),
+                static fn (): ResellerClient => ClientFactory::fromParams($params),
                 new ServiceRepository(),
             ))->terminate($params),
         );
