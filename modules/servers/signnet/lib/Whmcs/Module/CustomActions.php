@@ -138,15 +138,13 @@ final class CustomActions
         $link = WhmcsSuspension::observe($link, PortalSuspension::of($portal))->with([
             'tenantId' => $label->tenantId,
             'hostname' => $label->primaryHost,
+            'domainSetup' => DomainState::toArray($portal->domainSetup),
             'attemptState' => ServiceLink::ATTEMPT_NONE,
             'attemptAt' => null,
             'lastError' => null,
         ]);
         WhmcsServices::showPortal($link);
-        if ($isHeldByAnother) {
-            $this->links->save($holder->unlinked());
-        }
-        $this->links->save($link);
+        $this->links->takeOver($link, $isHeldByAnother ? $holder : null);
         logActivity(sprintf(
             'Sign.net: service #%d linked to the existing portal %s, %s.',
             $serviceId,

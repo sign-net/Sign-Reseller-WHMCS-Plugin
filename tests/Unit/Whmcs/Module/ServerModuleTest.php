@@ -13,8 +13,10 @@ use SignNet\Tests\Unit\ResellerApi\ApiFixtures;
 use SignNet\Whmcs\Admin\Dashboard\AttentionItem;
 use SignNet\Whmcs\Admin\Dashboard\AttentionList;
 use SignNet\Whmcs\Db\Cache;
+use SignNet\Whmcs\Db\Schema;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
+use SignNet\Whmcs\Provisioning\HostnameClaims;
 use SignNet\Whmcs\Provisioning\PortalDeletion;
 use WHMCS\Database\Capsule;
 
@@ -788,6 +790,68 @@ final class ServerModuleTest extends ModuleTestCase
             [null, ServiceLink::STATE_UNLINKED, null],
             [$deleted?->tenantId, $deleted?->state, $deleted?->lastError],
         );
+    }
+
+    /**
+     * @param array<string, mixed> $link What service 202 recorded of the portal.
+     */
+    #[Test]
+    #[DataProvider('formerHolders')]
+    public function anAddressGoesWithItsPortalToTheServiceThatLinksIt(
+        array $link,
+        ?string $status,
+        bool $isConnected,
+    ): void {
+        $this->insertService(self::SERVICE_ID, 'Active');
+        if ($status !== null) {
+            $this->insertService(202, $status);
+        }
+        $this->links->save((new ServiceLink(202, $this->serverId, hostname: 'sign.acme.test'))->with($link));
+        $domainSetup = ['verified' => $isConnected] + ApiFixtures::domainSetup();
+        $this->queueToken();
+        $this->transport->queueData(R::labels([R::TENANT_ID => 'sign.acme.test']));
+        $this->transport->queueData(R::label(['primaryHost' => 'sign.acme.test', 'domainSetup' => $domainSetup]));
+        self::assertSame('success', signnet_linkPortal($this->params(['username' => R::TENANT_ID])));
+        $linked = $this->links->find(self::SERVICE_ID);
+        self::assertNotNull($linked);
+        $claims = new HostnameClaims($this->links);
+        self::assertTrue($claims->isTaken('sign.acme.test'));
+
+        $this->links->saveDeletion($linked);
+
+        self::assertSame($isConnected, $claims->isTaken('sign.acme.test'), 'Sign.net keeps only a connected one.');
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, string|null, bool}>
+     */
+    public static function formerHolders(): iterable
+    {
+        yield 'a deleted service that still had it' => [
+            ['tenantId' => R::TENANT_ID, 'state' => ServiceLink::STATE_ACTIVE], null, false,
+        ];
+        yield 'a service it was unlinked from' => [['state' => ServiceLink::STATE_UNLINKED], 'Active', false];
+        yield 'one whose domain was connected' => [['state' => ServiceLink::STATE_UNLINKED], 'Active', true];
+    }
+
+    #[Test]
+    public function aPortalStaysWithItsDeletedServiceWhenItsNewLinkCannotBeSaved(): void
+    {
+        $this->insertService(self::SERVICE_ID, 'Active');
+        $this->links->save(
+            new ServiceLink(202, $this->serverId, R::TENANT_ID, 'sign.acme.test', state: ServiceLink::STATE_ACTIVE),
+        );
+        $this->queueToken();
+        $this->transport->queueData(R::labels([R::TENANT_ID => 'sign.acme.test']));
+        $this->transport->queueData(R::label(['primaryHost' => 'sign.acme.test']));
+        Capsule::connection()->unprepared(sprintf(
+            "CREATE TRIGGER refuse BEFORE INSERT ON %s BEGIN SELECT RAISE(ABORT, 'refused'); END",
+            Schema::SERVICES,
+        ));
+
+        self::assertNotSame('success', signnet_linkPortal($this->params(['username' => R::TENANT_ID])));
+
+        self::assertSame(202, $this->links->findByTenant(R::TENANT_ID)?->serviceId);
     }
 
     #[Test]

@@ -93,6 +93,26 @@ final class ServiceRepository
     }
 
     /**
+     * Saves the link of a service that takes over a portal made before. No other link speaks for that portal from
+     * then on: a deleted service's that still names it is unlinked, and one it was unlinked from gives up its
+     * address, which would otherwise count as taken even after the portal is deleted.
+     */
+    public function takeOver(ServiceLink $link, ?ServiceLink $deletedServices): void
+    {
+        Capsule::connection()->transaction(function () use ($link, $deletedServices): void {
+            if ($deletedServices !== null) {
+                $this->save($deletedServices->unlinked());
+            }
+            Capsule::table(Schema::SERVICES)
+                ->where('hostname', $link->hostname)
+                ->where('state', ServiceLink::STATE_UNLINKED)
+                ->where('service_id', '!=', $link->serviceId)
+                ->update(['hostname' => '']);
+            $this->save($link);
+        });
+    }
+
+    /**
      * Records that the link's portal was deleted. Only a link that still names that portal is changed: a page
      * may have read the link before Create gave the service a new portal, and must not undo that.
      *
