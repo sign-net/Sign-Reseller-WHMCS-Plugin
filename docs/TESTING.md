@@ -701,9 +701,11 @@ Click “Apply plan”.
 1. On the addon's Packages page, click “Archive” on QA1-START.
 2. Change the p01 service's product to QA Starter and save. Run “Change Package”.
 3. Click “Refresh from Sign.net”.
-4. Click “Activate” on QA1-START, then change the service's product back to QA Pro and save.
+4. Click “Activate” on QA1-START, then change the service's product back to QA Pro, save, and click “Apply plan”.
 
 - [ ] Step 2 answers “The package QA1-START is archived in Sign.net.”
+- [ ] After step 2, the Dashboard lists “Package or add-ons not applied”, with the same message and “Run Apply plan
+  on the service.” After step 4 it no longer does.
 - [ ] The activity log has no new “Sign.net: Package QA1-PRO is swapped…” line.
 - [ ] After step 3, “Package” still reads “QA Pro (QA1-PRO)”, with “Add-ons: QA1-SEATS × 1”.
 

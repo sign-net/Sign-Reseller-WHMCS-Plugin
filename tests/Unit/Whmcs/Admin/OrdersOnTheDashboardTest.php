@@ -15,7 +15,7 @@ use SignNet\Whmcs\Db\ServiceRepository;
 use WHMCS\Database\Capsule;
 
 /**
- * What the dashboard says of an order after WHMCS ran the module's commands for it.
+ * What the dashboard says of an order, or of a change to one, after WHMCS ran the module's commands for it.
  */
 final class OrdersOnTheDashboardTest extends ModuleTestCase
 {
@@ -134,6 +134,40 @@ final class OrdersOnTheDashboardTest extends ModuleTestCase
         signnet_CreateAccount($this->params(['configoption1' => '']));
 
         self::assertTrue((new ServiceRepository())->find(self::SERVICE_ID)?->isLive());
+    }
+
+    #[Test]
+    public function aChangeOfPackageThatFailsIsListedUntilThePlanIsApplied(): void
+    {
+        $this->insertService(self::SERVICE_ID, 'Active');
+        $this->linkPortal();
+        $this->queueToken();
+        $this->transport->queueData(R::assignment('pkg-1'));
+        $this->transport->queueData(R::quota());
+        $this->transport->queueData(R::package('pkg-2', active: false));
+
+        $failed = signnet_ChangePackage($this->params(['configoption1' => 'pkg-2']));
+
+        self::assertSame('The package PKG-2 is archived in Sign.net.', $failed);
+        $items = (new AttentionList())->build([], []);
+        self::assertSame(['Package or add-ons not applied'], $this->problems());
+        self::assertSame([$failed, 'Run Apply plan on the service.'], $items[0]->details);
+
+        $this->transport->queueData(R::assignment('pkg-1'));
+        self::assertSame('success', signnet_applyPlan($this->params()));
+        self::assertSame([], $this->problems());
+    }
+
+    #[Test]
+    public function aChangeToAProductWithoutAPackageIsListed(): void
+    {
+        $this->insertService(self::SERVICE_ID, 'Active');
+        $this->linkPortal();
+
+        $failed = signnet_ChangePackage($this->params(['configoption1' => '']));
+
+        self::assertSame('Choose a Sign.net package in the product\'s Module Settings.', $failed);
+        self::assertSame(['Package or add-ons not applied'], $this->problems());
     }
 
     private function holdTheOrder(): void

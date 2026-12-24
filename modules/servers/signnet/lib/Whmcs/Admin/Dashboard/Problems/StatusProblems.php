@@ -6,11 +6,12 @@ namespace SignNet\Whmcs\Admin\Dashboard\Problems;
 
 use SignNet\ResellerApi\Model\PrivateLabelSummary;
 use SignNet\Whmcs\Admin\Dashboard\AttentionItem;
+use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Provisioning\TerminationGuard;
 
 /**
  * Live portals that do not follow their WHMCS service: Sign.net and WHMCS disagree about them, they hold a
- * suspension WHMCS does not lift, or Terminate left them alone.
+ * suspension WHMCS does not lift, or the last action on them was refused or failed.
  */
 final class StatusProblems
 {
@@ -26,7 +27,7 @@ final class StatusProblems
         return array_values(array_filter([
             $case->isMissing() ? self::missing($case) : self::mismatch($case, $case->portal()),
             self::suspendedOutside($case),
-            self::terminationRefused($case),
+            self::lastActionFailed($case),
         ]));
     }
 
@@ -81,18 +82,28 @@ final class StatusProblems
     }
 
     /**
-     * A portal Terminate left alone because its product's setting does not let it be deleted. The status comparison
-     * says it instead of a service WHMCS has ended, and of a portal Sign.net no longer lists.
+     * A termination the product's setting does not allow, or another action that failed. Another item says what
+     * matters of a portal Sign.net no longer lists, of one Sign.net lists for a service WHMCS has ended, and of a
+     * plan that was held or not applied.
      */
-    private static function terminationRefused(ServiceCase $case): ?AttentionItem
+    private static function lastActionFailed(ServiceCase $case): ?AttentionItem
     {
-        if (!TerminationGuard::isRefusal($case->link->lastError) || $case->isMissing() || $case->hasEnded()) {
+        $error = $case->link->lastError;
+        if ($error === null || $case->isMissing() || ($case->hasEnded() && $case->portal() !== null)) {
             return null;
         }
+        if (TerminationGuard::isRefusal($error)) {
+            return $case->item('Termination refused, portal still live', [
+                $error,
+                ...($case->isSuspended() ? [] : ['Its users can still sign in. Suspending the service stops that.']),
+            ]);
+        }
+        $isAboutThePlan = in_array(
+            $case->link->packageState,
+            [ServiceLink::PACKAGE_HELD, ServiceLink::PACKAGE_FAILED],
+            true,
+        );
 
-        return $case->item('Termination refused, portal still live', [
-            (string) $case->link->lastError,
-            ...($case->isSuspended() ? [] : ['Its users can still sign in. Suspending the service stops that.']),
-        ]);
+        return $isAboutThePlan ? null : $case->item('Last action failed', [$error]);
     }
 }

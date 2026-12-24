@@ -42,6 +42,8 @@ final class ProvisionService
     /** Starts the message of an order held over the allowance, so it stands out in the module queue. */
     public const HELD_PREFIX = '[signnet:held] ';
 
+    private const NO_PACKAGE = 'Choose a Sign.net package in the product\'s Module Settings.';
+
     private const APPROVAL_LASTS_SECONDS = 300;
 
     private readonly AddonCatalogue $addons;
@@ -74,7 +76,7 @@ final class ProvisionService
             $link = $link->isLive() ? $link : $link->forNewPortal();
             $product = ProductSettings::fromParams($params);
             if ($product->packageId === null) {
-                return $this->fail($link, 'Choose a Sign.net package in the product\'s Module Settings.');
+                return $this->fail($link, self::NO_PACKAGE);
             }
             try {
                 $order = OrderDetails::fromParams($params);
@@ -100,16 +102,16 @@ final class ProvisionService
     public function applyPlan(array $params): string
     {
         return $this->locked($params, function () use ($params): string {
-            $product = ProductSettings::fromParams($params);
-            if ($product->packageId === null) {
-                return 'Choose a Sign.net package in the product\'s Module Settings.';
-            }
             $link = $this->links->forService((int) $params['serviceid']);
             if ($link === null || !$link->isLinked()) {
                 return 'This service has no Sign.net portal yet.';
             }
             if (!$link->isLive()) {
                 return PortalDeletion::MESSAGE;
+            }
+            $product = ProductSettings::fromParams($params);
+            if ($product->packageId === null) {
+                return $this->fail($link->with(['packageState' => ServiceLink::PACKAGE_FAILED]), self::NO_PACKAGE);
             }
 
             return $this->finish($link, $this->plan($product, $params), $product, $params);

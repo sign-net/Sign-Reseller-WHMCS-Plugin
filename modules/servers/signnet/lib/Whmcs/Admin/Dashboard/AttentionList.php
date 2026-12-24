@@ -10,6 +10,7 @@ use SignNet\Whmcs\Admin\Dashboard\Problems\AddressProblems;
 use SignNet\Whmcs\Admin\Dashboard\Problems\DeletedPortalProblems;
 use SignNet\Whmcs\Admin\Dashboard\Problems\OrderProblems;
 use SignNet\Whmcs\Admin\Dashboard\Problems\OrphanProblems;
+use SignNet\Whmcs\Admin\Dashboard\Problems\PlanProblems;
 use SignNet\Whmcs\Admin\Dashboard\Problems\ServiceCase;
 use SignNet\Whmcs\Admin\Dashboard\Problems\StatusProblems;
 use SignNet\Whmcs\Db\Rows;
@@ -60,6 +61,7 @@ final class AttentionList
             ServiceLink::STATE_TERMINATED => DeletedPortalProblems::of($case),
             default => [
                 ...OrderProblems::of($case),
+                ...PlanProblems::of($case),
                 ...AddressProblems::of($case),
                 ...StatusProblems::of($case),
             ],

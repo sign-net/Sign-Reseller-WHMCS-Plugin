@@ -218,6 +218,7 @@ Otherwise change the service's portal address first.
 
 - **A change of plan**: if Sign.net refuses part of it, the plugin puts back what the portal had, where it
   can, and the message says how the portal was left. Once what it names is settled, click **Apply plan**.
+  The dashboard lists the portal until the plan is applied.
 - **Module log**: with module debug logging on (**System Logs → Module Log**), every call to
   Sign.net is logged, with the key and tokens masked. A failure's message ends with “(request <id>)”,
   and the same id marks that call in the module log.

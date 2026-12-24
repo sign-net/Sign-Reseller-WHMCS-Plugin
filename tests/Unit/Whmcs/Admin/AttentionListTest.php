@@ -68,6 +68,53 @@ final class AttentionListTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function itListsPortalsWhosePlanWasNotApplied(): void
+    {
+        $refusal = 'Not deleted: deleting a portal is permanent, and this product …';
+        $failed = ['packageState' => ServiceLink::PACKAGE_FAILED, 'lastError' => 'The package PRO is archived.'];
+        $this->service(134, 'Active', self::live('t-134', $failed));
+        $this->service(135, 'Pending', self::live('t-135', $failed));
+        $this->service(136, 'Suspended', self::live('t-136', ['lastError' => $refusal] + $failed));
+
+        $items = (new AttentionList())->build([], []);
+
+        self::assertSame([
+            '#134 Package or add-ons not applied',
+            '#135 Package or add-ons not applied',
+            '#136 Package or add-ons not applied',
+            '#136 Termination refused, portal still live',
+        ], self::summaries($items));
+        self::assertSame(['The package PRO is archived.', 'Run Apply plan on the service.'], $items[0]->details);
+        self::assertSame(['The package PRO is archived.', 'Run Create again on the service.'], $items[1]->details);
+        self::assertSame(['Run Apply plan on the service.'], $items[2]->details, 'The refusal is not its reason.');
+    }
+
+    #[Test]
+    public function itListsAnyOtherActionThatFailed(): void
+    {
+        $this->service(137, 'Active', self::live('t-137', ['lastError' => 'The portal address was not changed.']));
+
+        $items = (new AttentionList())->build([], []);
+
+        self::assertSame(['#137 Last action failed'], self::summaries($items));
+        self::assertSame(['The portal address was not changed.'], $items[0]->details);
+    }
+
+    #[Test]
+    public function aChangeHeldOverTheAllowanceIsListedOnce(): void
+    {
+        $this->service(138, 'Active', self::live('t-138', [
+            'packageState' => ServiceLink::PACKAGE_HELD,
+            'heldWarnings' => ['seats: 10 needed, 4 left (6 over)'],
+            'lastError' => 'Held: this goes past your Sign.net allowance.',
+        ]));
+
+        $items = (new AttentionList())->build([], []);
+
+        self::assertSame(['#138 Order held: it would go over your Sign.net allowance'], self::summaries($items));
+    }
+
+    #[Test]
     public function itListsPortalsWhoseAddressIsNotAttachedYet(): void
     {
         $this->service(107, 'Active', self::live('t-107', ['domainSetup' => ['attached' => false, 'records' => []]]));
@@ -213,11 +260,16 @@ final class AttentionListTest extends DatabaseTestCase
         $this->service(133, 'Active', self::live('t-133', $refused));
 
         $items = (new AttentionList())->build(self::listed(self::label('t-132', TenantStatus::ACTIVE)), []);
+        $unread = (new AttentionList())->build([], []);
 
         self::assertSame([
             '#132 Terminated in WHMCS, live in Sign.net',
             '#133 Portal missing from Sign.net',
         ], self::summaries($items));
+        self::assertSame([
+            '#132 Termination refused, portal still live',
+            '#133 Termination refused, portal still live',
+        ], self::summaries($unread), 'Without Sign.net\'s list, the refusal is all that is known.');
     }
 
     #[Test]
