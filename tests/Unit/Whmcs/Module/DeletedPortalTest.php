@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SignNet\Tests\Unit\Whmcs\Module;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use SignNet\Tests\Support\ModuleTestCase;
 use SignNet\Tests\Support\SignNetResponses as R;
@@ -128,19 +129,23 @@ final class DeletedPortalTest extends ModuleTestCase
     }
 
     #[Test]
-    public function thePortalOfAnUnansweredCallIsStillFoundWhenTheServiceNamesADeletedOne(): void
+    public function createAfterOneThatVersionOneSawFailMakesANewPortal(): void
     {
-        // As version 1 left a service whose second Create went unanswered: it still names the deleted portal.
-        $this->saveDeletedPortal([
-            'state' => ServiceLink::STATE_PENDING,
-            'attemptState' => ServiceLink::ATTEMPT_UNKNOWN,
-            'attemptAt' => time() - 60,
-        ]);
+        $this->saveLinkOfVersionOne(ServiceLink::ATTEMPT_FAILED);
         $this->queueToken();
-        $this->transport->queueError(404, 'account_gone');
+        $this->transport->queueData(R::quota());
+        $this->transport->queueData(R::package());
+        $this->transport->queueData(R::provisioned(R::assigned()));
 
-        self::assertSame(PortalDeletion::MESSAGE, signnet_CreateAccount($this->params()));
+        self::assertSame('success', signnet_CreateAccount($this->params()));
+        self::assertSame([R::TENANT_ID, true], [$this->link()->tenantId, $this->link()->isLive()]);
+    }
 
+    #[Test]
+    public function createAfterOneThatVersionOneGotNoAnswerToLooksForItsPortalFirst(): void
+    {
+        $this->saveLinkOfVersionOne(ServiceLink::ATTEMPT_UNKNOWN);
+        $this->queueToken();
         $this->transport->queueData(R::labels([R::TENANT_ID => 'sign.acme.test']));
         $this->transport->queueData(R::labelCreatedAt(time()));
         $this->transport->queueData(R::assignment());
@@ -148,6 +153,39 @@ final class DeletedPortalTest extends ModuleTestCase
         self::assertSame('success', signnet_CreateAccount($this->params()));
         self::assertSame(R::TENANT_ID, $this->link()->tenantId);
         self::assertSame([], $this->requestsTo(R::PROVISION_CALL), 'A second portal would have been one too many.');
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function statesVersionOneLeftAnUnansweredCallIn(): iterable
+    {
+        yield 'by Create' => [ServiceLink::STATE_PENDING];
+        yield 'by Create, and Terminate after it' => [ServiceLink::STATE_TERMINATED];
+    }
+
+    #[Test]
+    #[DataProvider('statesVersionOneLeftAnUnansweredCallIn')]
+    public function terminateSaysAPortalMayExistWhenVersionOneGotNoAnswer(string $state): void
+    {
+        $this->saveLinkOfVersionOne(ServiceLink::ATTEMPT_UNKNOWN, $state);
+
+        $answer = signnet_TerminateAccount($this->params());
+        $page = signnet_AdminServicesTabFields($this->params());
+
+        self::assertStringContainsString('so a portal may exist. Run Create first', $answer);
+        self::assertSame('Not provisioned yet. Portal address: sign.acme.test', $page['Sign.net portal']);
+        self::assertStringContainsString('Run Create to find and link it.', $page['Needs attention']);
+        self::assertSame([], $this->calls(), 'The portal deleted before is not asked about.');
+    }
+
+    #[Test]
+    public function aLivePortalIsKeptWhateverBecameOfACallForOne(): void
+    {
+        $this->linkPortal();
+        $this->links->save($this->link()->with(['attemptState' => ServiceLink::ATTEMPT_UNKNOWN]));
+
+        self::assertSame([R::TENANT_ID, true], [$this->link()->tenantId, $this->link()->isLive()]);
     }
 
     #[Test]
@@ -179,6 +217,19 @@ final class DeletedPortalTest extends ModuleTestCase
             [$this->link()->tenantId, $this->link()->state],
         );
         self::assertSame([], WhmcsFake::activityMessages());
+    }
+
+    /**
+     * Service 101's link as version 1.1.0 left it when Create, run after Terminate, got no new portal: it still
+     * names the deleted one.
+     */
+    private function saveLinkOfVersionOne(string $attemptState, string $state = ServiceLink::STATE_PENDING): void
+    {
+        $this->saveDeletedPortal([
+            'state' => $state,
+            'attemptState' => $attemptState,
+            'attemptAt' => time() - 60,
+        ]);
     }
 
     /**

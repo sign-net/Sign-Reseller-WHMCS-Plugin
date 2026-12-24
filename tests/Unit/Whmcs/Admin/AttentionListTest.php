@@ -50,6 +50,16 @@ final class AttentionListTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function itListsAnUnansweredCallThatVersionOneLeftOnATerminatedService(): void
+    {
+        $this->service(127, 'Terminated', ['attemptState' => ServiceLink::ATTEMPT_UNKNOWN] + self::deleted('t-127'));
+
+        $items = (new AttentionList())->build([self::SERVER_ID => []], []);
+
+        self::assertSame(['#127 Provisioning in doubt'], self::summaries($items));
+    }
+
+    #[Test]
     public function itListsPortalsWhoseAddressIsNotAttachedYet(): void
     {
         $this->service(107, 'Active', self::live('t-107', ['domainSetup' => ['attached' => false, 'records' => []]]));

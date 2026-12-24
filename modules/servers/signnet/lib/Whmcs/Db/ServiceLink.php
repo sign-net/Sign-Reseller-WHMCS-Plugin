@@ -205,7 +205,7 @@ final class ServiceLink
      */
     public static function fromRow(array $row): self
     {
-        return new self(
+        $link = new self(
             serviceId: (int) $row['service_id'],
             serverId: (int) $row['server_id'],
             tenantId: self::nullableString($row['tenant_id']),
@@ -229,6 +229,22 @@ final class ServiceLink
             whmcsSuspendedAt: self::nullableInt($row['whmcs_suspended_at'] ?? null),
             heldExcess: self::intMap($row['held_excess'] ?? null),
         );
+
+        return $link->isLinked() && $link->awaitsNewPortal() ? $link->forNewPortal() : $link;
+    }
+
+    /**
+     * Whether a call for a new portal failed or went unanswered since the portal the link names was deleted.
+     * Version 1.1.0 kept that portal's id on such a link, and marked it terminated again when Terminate ran
+     * after an unanswered call.
+     */
+    private function awaitsNewPortal(): bool
+    {
+        return match ($this->state) {
+            self::STATE_PENDING => $this->attemptState !== self::ATTEMPT_NONE,
+            self::STATE_TERMINATED => $this->attemptState === self::ATTEMPT_UNKNOWN,
+            default => false,
+        };
     }
 
     private static function nullableString(mixed $value): ?string
