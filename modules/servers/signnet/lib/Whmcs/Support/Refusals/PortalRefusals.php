@@ -31,9 +31,6 @@ final class PortalRefusals
             . 'run Create again.',
         ErrorCode::SUSPENDED_BY_PLATFORM => 'Sign.net suspended this portal, and only Sign.net can lift it.',
         ErrorCode::INVALID_TARGET => self::NOT_YOURS,
-        ErrorCode::DOMAIN_NOT_FOUND => self::NOT_YOURS,
-        // Said of a portal named by its address: a refused key never reaches these texts.
-        ErrorCode::UNAUTHORIZED => self::NOT_YOURS,
         ErrorCode::NOT_A_PRIVATE_LABEL => 'Sign.net deletes only portals, and that is not one. Check which portal '
             . 'the service is linked to.',
     ];

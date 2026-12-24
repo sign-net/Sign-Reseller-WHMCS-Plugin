@@ -21,7 +21,6 @@ use SignNet\Whmcs\Support\Refusals\BrandingRefusals;
 use SignNet\Whmcs\Support\Refusals\PackageRefusals;
 use SignNet\Whmcs\Support\Refusals\PeopleRefusals;
 use SignNet\Whmcs\Support\Refusals\PortalRefusals;
-use SignNet\Whmcs\Support\Refusals\UsageRefusals;
 
 /**
  * What to tell a WHMCS administrator when a call to Sign.net, or something in WHMCS, fails. The API
@@ -30,7 +29,7 @@ use SignNet\Whmcs\Support\Refusals\UsageRefusals;
 final class ErrorText
 {
     private const REFUSALS = PortalRefusals::TEXTS + PackageRefusals::TEXTS + PeopleRefusals::TEXTS
-        + BrandingRefusals::TEXTS + UsageRefusals::TEXTS;
+        + BrandingRefusals::TEXTS;
     private const MAX_SENTENCE_LENGTH = 300;
 
     public static function describe(\Throwable $error): string

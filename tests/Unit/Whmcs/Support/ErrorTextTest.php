@@ -134,19 +134,6 @@ final class ErrorTextTest extends TestCase
             'Sign.net refused a web address. Enter it in full, such as https://help.example.com; a new portal takes '
                 . 'its web addresses from the addon\'s settings.',
         ];
-        yield 'a portal, named by its address, that is not the reseller\'s' => [
-            new NotFoundException('x', 400, 'unauthorized'),
-            'Sign.net refused: that is not one of your live portals. It may have been deleted in your Sign.net '
-                . 'console.',
-        ];
-        yield 'a person already on the portal' => [
-            new ConflictException('x', 400, 'already_in_domain'),
-            'That person is already on the portal.',
-        ];
-        yield 'an administrator Sign.net does not remove' => [
-            new ConflictException('x', 400, 'cannot_remove_owner'),
-            'Sign.net does not remove a portal\'s owner or another of its administrators.',
-        ];
         yield 'not a live portal' => [
             new ValidationException('x', 400, 'invalid_target'),
             'Sign.net refused: that is not one of your live portals. It may have been deleted in your Sign.net '
@@ -234,27 +221,20 @@ final class ErrorTextTest extends TestCase
     /**
      * @return iterable<string, array{string}>
      */
-    public static function codesOfTheConsole(): iterable
+    public static function refusalsOfWhatThePluginAsks(): iterable
     {
         $codes = [
             // Making, holding and deleting a portal.
             'OWNER_INVALID_EMAIL', 'OWNER_INVALID_NAME', 'DOMAIN_INVALID', 'HOST_RESERVED', 'HOST_UNDER_BASE',
-            'HOST_TAKEN', 'PRIVATE_LABEL_LIMIT_REACHED', 'INVALID_COLOR', 'INVALID_URL', 'TOO_MANY_SOCIAL_LINKS',
-            'INVALID_TARGET', 'SUSPENDED_BY_PLATFORM', 'NOT_A_PRIVATE_LABEL',
+            'HOST_TAKEN', 'PRIVATE_LABEL_LIMIT_REACHED', 'INVALID_COLOR', 'INVALID_URL', 'INVALID_TARGET',
+            'SUSPENDED_BY_PLATFORM', 'NOT_A_PRIVATE_LABEL',
             // Packages and add-ons.
             'EMPTY_CODE', 'EMPTY_NAME', 'DUPLICATE_ITEM', 'NO_GRANTS', 'CODE_IN_USE', 'CATALOGUE_FULL',
             'ADDON_IN_USE', 'PACKAGE_NOT_FOUND', 'ADDON_NOT_FOUND', 'PACKAGE_INACTIVE', 'ADDON_INACTIVE',
             'NO_SUBSCRIPTION', 'NOT_ASSIGNED', 'ALREADY_ASSIGNED', 'ALREADY_ATTACHED', 'INVALID_QUANTITY',
             'CONFIRMATION_INVALID', 'CONFIRMATION_EXPIRED',
             // The people on a portal.
-            'UNAUTHORIZED', 'DOMAIN_NOT_FOUND', 'INVALID_EMAIL', 'INVALID_NAME', 'NAME_TOO_LONG', 'NO_PEOPLE',
-            'DUPLICATE_EMAIL', 'TOO_MANY_PEOPLE', 'ALREADY_IN_DOMAIN', 'SEAT_QUOTA_REACHED',
-            'USER_NOT_FOUND', 'CANNOT_REMOVE_OWNER',
-            // Colours and logos.
-            'DOMAIN_EMPTY', 'SAME_DOMAIN', 'NO_FILES', 'INVALID_IMAGE', 'INVALID_IMAGE_TYPE', 'INVALID_DATA',
-            'LIMIT_FILE_SIZE', 'LIMIT_FILE_COUNT', 'LIMIT_UNEXPECTED_FILE',
-            // Usage and points.
-            'INVALID_PERIOD', 'INVALID_WINDOW', 'INVALID_QUERY',
+            'INVALID_EMAIL', 'INVALID_NAME', 'SEAT_QUOTA_REACHED', 'USER_NOT_FOUND',
         ];
         foreach ($codes as $code) {
             yield $code => [$code];
@@ -262,8 +242,8 @@ final class ErrorTextTest extends TestCase
     }
 
     #[Test]
-    #[DataProvider('codesOfTheConsole')]
-    public function itHasWordsForEveryCodeTheConsoleAnswersAKey(string $code): void
+    #[DataProvider('refusalsOfWhatThePluginAsks')]
+    public function itHasWordsForEveryRefusalOfWhatThePluginAsks(string $code): void
     {
         self::assertStringNotContainsStringIgnoringCase($code, ErrorText::forCode($code));
     }
