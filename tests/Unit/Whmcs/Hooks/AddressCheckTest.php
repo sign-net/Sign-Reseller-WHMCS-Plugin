@@ -97,6 +97,8 @@ final class AddressCheckTest extends ModuleTestCase
 
         self::assertEqualsCanonicalizing([...self::FIRST_CALLS, self::read(2), self::read(1)], $this->calls());
         self::assertTrue(self::isReady(1) || self::isReady(2));
+        $states = Capsule::table(Schema::SERVICES)->pluck('state')->all();
+        self::assertCount(1, array_keys($states, ServiceLink::STATE_TERMINATED, true), 'The deletion is recorded.');
     }
 
     #[Test]

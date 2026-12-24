@@ -15,6 +15,7 @@ use SignNet\Whmcs\Module\PortalCache;
 use SignNet\Whmcs\Module\PortalUnavailableException;
 use SignNet\Whmcs\Patience;
 use SignNet\Whmcs\Provisioning\DomainState;
+use SignNet\Whmcs\Provisioning\PortalDeletion;
 
 /**
  * Asks Sign.net about the portals still waiting for their DNS, whenever WHMCS's cron runs (AfterCronJob). Sign.net
@@ -47,8 +48,10 @@ final class AddressCheck
             $asked++;
             try {
                 self::check($links, $link);
-            } catch (PrivateLabelGoneException | \InvalidArgumentException) {
-                // Deleted in Sign.net, which the dashboard tells, or its server was removed from WHMCS.
+            } catch (PrivateLabelGoneException) {
+                (new PortalDeletion($links))->record($link, 0);
+            } catch (\InvalidArgumentException) {
+                // Its server was removed from WHMCS.
                 continue;
             } catch (ApiException | PortalUnavailableException) {
                 // The module log has the failed call. Sign.net may well refuse the others too, so they wait.
