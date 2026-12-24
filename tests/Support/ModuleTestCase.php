@@ -141,6 +141,25 @@ abstract class ModuleTestCase extends DatabaseTestCase
     }
 
     /**
+     * Runs $work just before the database runs the $nth statement that binds $value, as a request
+     * arriving at that moment would.
+     *
+     * @param \Closure(): void $work
+     */
+    protected function justBeforeStatement(int $nth, string $value, \Closure $work): void
+    {
+        $seen = 0;
+        Capsule::connection()->beforeExecuting(
+            /** @param array<mixed> $bindings */
+            static function (string $query, array $bindings) use ($nth, $value, $work, &$seen): void {
+                if (in_array($value, $bindings, true) && ++$seen === $nth) {
+                    $work();
+                }
+            },
+        );
+    }
+
+    /**
      * @return list<string> "METHOD /path" of every request Sign.net received, token calls included.
      */
     protected function calls(): array

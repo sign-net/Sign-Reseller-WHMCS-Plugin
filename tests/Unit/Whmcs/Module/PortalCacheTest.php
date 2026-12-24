@@ -19,6 +19,7 @@ use WHMCS\Database\Capsule;
 final class PortalCacheTest extends ModuleTestCase
 {
     private const READ = 'GET ' . R::LABEL;
+    private const CACHE_KEY = 'portal:' . R::TENANT_ID;
 
     public static function setUpBeforeClass(): void
     {
@@ -30,6 +31,52 @@ final class PortalCacheTest extends ModuleTestCase
         parent::setUp();
         $this->insertService(self::SERVICE_ID, 'Active');
         $this->linkPortal();
+    }
+
+    /**
+     * @return iterable<string, array{int}>
+     */
+    public static function momentsAnotherViewOpens(): iterable
+    {
+        yield 'before the first replaces what is remembered' => [2];
+        yield 'before the first stores what it read' => [3];
+    }
+
+    #[Test]
+    #[DataProvider('momentsAnotherViewOpens')]
+    public function twoViewsAtOnceBothShowThePortal(int $statement): void
+    {
+        $this->queueToken();
+        $this->transport->queueData(R::label());
+        $this->transport->queueData(R::label());
+        $second = [];
+        $this->justBeforeStatement($statement, self::CACHE_KEY, function () use (&$second): void {
+            $second = signnet_AdminServicesTabFields($this->params());
+        });
+
+        $first = $this->clientArea();
+
+        self::assertSame('Ann Lee &lt;owner@acme.test&gt;', $second['Owner'] ?? null);
+        self::assertFalse($first['loadFailed']);
+        self::assertSame([...self::FIRST_CALLS, self::READ, self::READ], $this->calls());
+        self::assertFalse($this->clientArea()['loadFailed'], 'One of the two answers is remembered.');
+        self::assertSame([...self::FIRST_CALLS, self::READ, self::READ], $this->calls());
+    }
+
+    #[Test]
+    public function aPortalThatCannotBeRememberedIsShownAllTheSame(): void
+    {
+        Schema::ensure();
+        Capsule::schema()->drop(Schema::CACHE);
+        $this->queueToken();
+        $this->transport->queueData(R::label());
+        $this->transport->queueData(R::label());
+
+        self::assertFalse($this->clientArea()['loadFailed']);
+        self::assertSame(
+            'Ann Lee &lt;owner@acme.test&gt;',
+            signnet_AdminServicesTabFields($this->params())['Owner'] ?? null,
+        );
     }
 
     #[Test]

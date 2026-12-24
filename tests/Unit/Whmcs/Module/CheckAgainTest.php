@@ -55,7 +55,9 @@ final class CheckAgainTest extends ModuleTestCase
     {
         $this->queueToken();
         $this->transport->queueData(R::label());
-        $this->sendASecondRequestBefore($statement);
+        $this->justBeforeStatement($statement, self::LIMIT_KEY, function (): void {
+            $this->secondAnswer = signnet_checkDomain($this->params());
+        });
 
         $first = signnet_checkDomain($this->params());
 
@@ -181,22 +183,5 @@ final class CheckAgainTest extends ModuleTestCase
         $link = $links->find(self::SERVICE_ID);
         self::assertNotNull($link);
         $links->save($link->with($changes));
-    }
-
-    /**
-     * Runs a second "Check again" for the service just before the database runs the $statement-th
-     * statement about its once-a-minute limit, as a request arriving at that moment would.
-     */
-    private function sendASecondRequestBefore(int $statement): void
-    {
-        $seen = 0;
-        Capsule::connection()->beforeExecuting(
-            /** @param array<mixed> $bindings */
-            function (string $query, array $bindings) use ($statement, &$seen): void {
-                if (in_array(self::LIMIT_KEY, $bindings, true) && ++$seen === $statement) {
-                    $this->secondAnswer = signnet_checkDomain($this->params());
-                }
-            },
-        );
     }
 }
