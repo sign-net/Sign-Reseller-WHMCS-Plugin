@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\Test;
 use SignNet\ResellerApi\Exception\TransportException;
 use SignNet\Tests\Support\ModuleTestCase;
 use SignNet\Tests\Support\SignNetResponses as R;
+use SignNet\Tests\Support\WhmcsSchema;
 use SignNet\Whmcs\Db\Schema;
 use WHMCS\Database\Capsule;
 
@@ -19,7 +20,8 @@ use WHMCS\Database\Capsule;
 final class PortalCacheTest extends ModuleTestCase
 {
     private const READ = 'GET ' . R::LABEL;
-    private const CACHE_KEY = 'portal:' . R::TENANT_ID;
+    /** The key of another reseller account, on another server record. */
+    private const OTHER_KEY = 'snk_test_0123456789abcdef0123456789abcdef_0th3r0th3r0th3r';
 
     public static function setUpBeforeClass(): void
     {
@@ -50,7 +52,7 @@ final class PortalCacheTest extends ModuleTestCase
         $this->transport->queueData(R::label());
         $this->transport->queueData(R::label());
         $second = [];
-        $this->justBeforeStatement($statement, self::CACHE_KEY, function () use (&$second): void {
+        $this->justBeforeStatement($statement, $this->portalCacheKey(), function () use (&$second): void {
             $second = signnet_AdminServicesTabFields($this->params());
         });
 
@@ -118,6 +120,30 @@ final class PortalCacheTest extends ModuleTestCase
         $this->openThePagesAgainAndAgain();
 
         self::assertFalse($this->clientArea()['loadFailed'], 'The key was put right.');
+    }
+
+    #[Test]
+    public function aServiceMovedToAnotherServerShowsWhatThatServersKeyIsTold(): void
+    {
+        $this->queueToken();
+        $this->transport->queueData(R::label());
+        $this->clientArea();
+        $moved = $this->params([
+            'serverid' => WhmcsSchema::insertServer(self::OTHER_KEY, self::API_HOST),
+            'serverpassword' => self::OTHER_KEY,
+        ]);
+        $this->queueToken();
+        $this->transport->queueError(403, 'forbidden');
+        $this->transport->queueData(R::dashboard());
+
+        self::assertStringContainsString(
+            'not in the reseller account',
+            signnet_AdminServicesTabFields($moved)['Portal status'],
+        );
+
+        $calls = $this->calls();
+        self::assertFalse($this->clientArea()['loadFailed'], 'Moved back, it shows what its own server was told.');
+        self::assertSame($calls, $this->calls());
     }
 
     /**

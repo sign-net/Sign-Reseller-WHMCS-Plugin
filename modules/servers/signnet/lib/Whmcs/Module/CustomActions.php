@@ -30,9 +30,13 @@ final class CustomActions
 
     private const DNS_CHECK_INTERVAL_SECONDS = 60;
 
+    /**
+     * @param PortalCache $portals What was read of the server's portals.
+     */
     public function __construct(
         private readonly ResellerClient $client,
         private readonly ServiceRepository $links,
+        private readonly PortalCache $portals,
     ) {
     }
 
@@ -48,7 +52,7 @@ final class CustomActions
     public function refresh(array $params): string
     {
         $link = $this->linked($params);
-        $label = PortalCache::get($this->client, $link, true);
+        $label = $this->portals->get($this->client, (string) $link->tenantId, true);
         $this->links->save(WhmcsSuspension::observe($link, PortalSuspension::of($label))->with([
             'domainSetup' => DomainState::toArray($label->domainSetup),
         ]));
@@ -70,7 +74,7 @@ final class CustomActions
         $link = $this->linked($params);
         $setup = $this->client->attachDomain((string) $link->tenantId);
         $this->links->save($link->with(['domainSetup' => DomainState::toArray($setup)]));
-        PortalCache::forget((string) $link->tenantId);
+        $this->portals->forget((string) $link->tenantId);
         if (!$setup->attached) {
             return sprintf(
                 'Sign.net could not attach %s yet%s',
@@ -94,7 +98,7 @@ final class CustomActions
     public function resendOwnerInvite(array $params): string
     {
         $link = $this->linked($params);
-        $owner = PortalCache::get($this->client, $link)->owner;
+        $owner = $this->portals->get($this->client, (string) $link->tenantId)->owner;
         if ($owner === null) {
             return 'The portal has no owner account to invite.';
         }
@@ -177,7 +181,7 @@ final class CustomActions
             'suspendAttemptAt' => null,
             'whmcsSuspendedAt' => null,
         ]));
-        PortalCache::forget((string) $link->tenantId);
+        $this->portals->forget((string) $link->tenantId);
         logActivity(sprintf(
             'Sign.net: service #%d unlinked from the portal %s (tenant %s); the portal itself was not changed.',
             $link->serviceId,
@@ -205,10 +209,10 @@ final class CustomActions
             return self::CHECK_LATER;
         }
         $link = $this->linked($params);
-        $setup = PortalCache::get($this->client, $link, true)->domainSetup;
+        $setup = $this->portals->get($this->client, (string) $link->tenantId, true)->domainSetup;
         if (!$setup->attached) {
             $setup = $this->client->attachDomain((string) $link->tenantId);
-            PortalCache::forget((string) $link->tenantId);
+            $this->portals->forget((string) $link->tenantId);
         }
         $this->links->save($link->with(['domainSetup' => DomainState::toArray($setup)]));
 

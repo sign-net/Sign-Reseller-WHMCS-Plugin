@@ -335,12 +335,12 @@ final class ServerModuleTest extends ModuleTestCase
     {
         $this->insertService(self::SERVICE_ID, 'Active');
         $this->linkPortal();
-        Cache::put('portal:' . R::TENANT_ID, R::label(), 60);
+        Cache::put($this->portalCacheKey(), R::label(), 60);
         $this->queueToken();
         $this->transport->queueData(R::label());
 
         self::assertSame('success', signnet_SuspendAccount($this->params()));
-        self::assertNull(Cache::get('portal:' . R::TENANT_ID));
+        self::assertNull(Cache::get($this->portalCacheKey()));
     }
 
     #[Test]
@@ -522,11 +522,11 @@ final class ServerModuleTest extends ModuleTestCase
     }
 
     #[Test]
-    public function theClientAreaReadsAgainAPortalCachedByVersionOne(): void
+    public function theClientAreaReadsAgainAPortalCachedInAnEarlierFormat(): void
     {
         $this->insertService(self::SERVICE_ID, 'Active');
         $this->linkPortal();
-        Cache::put('portal:' . R::TENANT_ID, ['tenant_id' => R::TENANT_ID, 'status' => 'active'], 60);
+        Cache::put($this->portalCacheKey(), ['tenant_id' => R::TENANT_ID, 'status' => 'active'], 60);
         $this->queueToken();
         $this->transport->queueData(R::label(self::ACTIVE));
 

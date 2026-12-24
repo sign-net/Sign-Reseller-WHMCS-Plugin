@@ -17,12 +17,12 @@ use SignNet\ResellerApi\Model\DnsRecord;
 use SignNet\ResellerApi\Model\PrivateLabel;
 use SignNet\ResellerApi\ResellerClient;
 use SignNet\Whmcs\Db\Cache;
-use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Support\ErrorText;
 
 /**
- * A portal as Sign.net reports it, read at most once a minute: the service page and the client
- * area are opened far more often than a portal changes.
+ * A server's portals as Sign.net reports them, each read at most once a minute: the service page and
+ * the client area are opened far more often than a portal changes. What one server's API key was
+ * told about a portal is never shown for another's, which may be told something else.
  *
  * Some failed reads are remembered too, so a page opened again and again does not spend the rate
  * limits every order shares: Sign.net rate limiting, failing, out of reach, or saying the portal is
@@ -36,20 +36,34 @@ final class PortalCache
     private const UNAVAILABLE_TTL_SECONDS = 60;
     private const RATE_LIMITED_MAX_TTL_SECONDS = 3_600;
 
+    public function __construct(private readonly int $serverId)
+    {
+    }
+
     /**
+     * @param array<string, mixed> $params WHMCS module parameters.
+     */
+    public static function ofServer(array $params): self
+    {
+        return new self((int) ($params['serverid'] ?? 0));
+    }
+
+    /**
+     * @param ResellerClient $client With the server's API key.
+     *
      * @throws PrivateLabelGoneException When the portal was deleted.
      * @throws PortalUnavailableException When a recent read failed, until it is tried again.
      * @throws ApiException
      */
-    public static function get(ResellerClient $client, ServiceLink $link, bool $fresh = false): PrivateLabel
+    public function get(ResellerClient $client, string $tenantId, bool $fresh = false): PrivateLabel
     {
-        $key = self::key((string) $link->tenantId);
+        $key = $this->key($tenantId);
         $cached = $fresh ? null : self::remembered(Cache::get($key));
         if ($cached !== null) {
             return $cached;
         }
         try {
-            $label = $client->getPrivateLabel((string) $link->tenantId);
+            $label = $client->getPrivateLabel($tenantId);
         } catch (ApiException $exception) {
             if (self::isRemembered($exception)) {
                 Cache::put($key, ['unavailable' => ErrorText::describe($exception)], self::unavailableTtl($exception));
@@ -59,6 +73,11 @@ final class PortalCache
         Cache::put($key, self::toArray($label), self::TTL_SECONDS);
 
         return $label;
+    }
+
+    public function forget(string $tenantId): void
+    {
+        Cache::forget($this->key($tenantId));
     }
 
     /**
@@ -100,14 +119,9 @@ final class PortalCache
         return min(max(self::UNAVAILABLE_TTL_SECONDS, $retryAfter), self::RATE_LIMITED_MAX_TTL_SECONDS);
     }
 
-    public static function forget(string $tenantId): void
+    private function key(string $tenantId): string
     {
-        Cache::forget(self::key($tenantId));
-    }
-
-    private static function key(string $tenantId): string
-    {
-        return 'portal:' . $tenantId;
+        return 'portal:' . $this->serverId . ':' . $tenantId;
     }
 
     /**

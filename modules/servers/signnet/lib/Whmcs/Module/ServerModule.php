@@ -228,7 +228,7 @@ final class ServerModule
     public static function customAction(array $params, string $action): string
     {
         return self::run($params, $action, static function () use ($params, $action): string {
-            $actions = new CustomActions(ClientFactory::fromParams($params), new ServiceRepository());
+            $actions = self::customActions($params);
 
             return match ($action) {
                 'applyPlan' => self::provisioning($params)->applyPlan($params),
@@ -314,10 +314,11 @@ final class ServerModule
      */
     public static function checkDomain(array $params): string
     {
-        $result = self::run($params, 'checkDomain', static fn (): string => (new CustomActions(
-            ClientFactory::fromParams($params),
-            new ServiceRepository(),
-        ))->checkDomain($params));
+        $result = self::run(
+            $params,
+            'checkDomain',
+            static fn (): string => self::customActions($params)->checkDomain($params),
+        );
         if (in_array($result, [ProvisionService::SUCCESS, CustomActions::CHECK_LATER], true)) {
             return $result;
         }
@@ -379,7 +380,7 @@ final class ServerModule
             );
         }
         if ($result === ProvisionService::SUCCESS) {
-            self::forgetPortal((int) ($params['serviceid'] ?? 0));
+            self::forgetPortal($params);
         }
 
         return $result;
@@ -422,7 +423,9 @@ final class ServerModule
             return [$link, null, null];
         }
         try {
-            return [$link, PortalCache::get(ClientFactory::fromParams($params), $link), null];
+            $client = ClientFactory::fromParams($params);
+
+            return [$link, PortalCache::ofServer($params)->get($client, (string) $link->tenantId), null];
         } catch (PrivateLabelGoneException) {
             return [(new PortalDeletion($links))->record($link, (int) ($params['userid'] ?? 0)), null, null];
         } catch (PortalUnavailableException $exception) {
@@ -432,12 +435,27 @@ final class ServerModule
         }
     }
 
-    private static function forgetPortal(int $serviceId): void
+    /**
+     * @param array<string, mixed> $params
+     */
+    private static function forgetPortal(array $params): void
     {
-        $link = (new ServiceRepository())->find($serviceId);
+        $link = (new ServiceRepository())->find((int) ($params['serviceid'] ?? 0));
         if ($link !== null && $link->tenantId !== null) {
-            PortalCache::forget($link->tenantId);
+            PortalCache::ofServer($params)->forget($link->tenantId);
         }
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     */
+    private static function customActions(array $params): CustomActions
+    {
+        return new CustomActions(
+            ClientFactory::fromParams($params),
+            new ServiceRepository(),
+            PortalCache::ofServer($params),
+        );
     }
 
     /**

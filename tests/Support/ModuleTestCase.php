@@ -141,6 +141,14 @@ abstract class ModuleTestCase extends DatabaseTestCase
     }
 
     /**
+     * What the plugin remembers of the portal linkPortal() links is stored under this.
+     */
+    protected function portalCacheKey(): string
+    {
+        return 'portal:' . $this->serverId . ':' . SignNetResponses::TENANT_ID;
+    }
+
+    /**
      * Runs $work just before the database runs the $nth statement that binds $value, as a request
      * arriving at that moment would.
      *
