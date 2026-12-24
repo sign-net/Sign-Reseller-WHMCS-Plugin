@@ -8,8 +8,8 @@ use WHMCS\Database\Capsule;
 
 /**
  * A lock shared by every PHP process WHMCS runs — web requests, the cron and
- * the module queue — using MySQL's GET_LOCK. On any other database (the SQLite
- * the tests use) it runs the work unlocked.
+ * the module queue — using MySQL's and MariaDB's GET_LOCK. On the SQLite the
+ * tests use, which has none, it runs the work unlocked.
  */
 final class NamedLock
 {
@@ -24,7 +24,7 @@ final class NamedLock
     public static function run(string $name, int $waitSeconds, callable $work): mixed
     {
         $connection = Capsule::connection();
-        if ($connection->getDriverName() !== 'mysql') {
+        if ($connection->getDriverName() === 'sqlite') {
             return $work();
         }
         $key = self::key($connection->getDatabaseName(), $name);

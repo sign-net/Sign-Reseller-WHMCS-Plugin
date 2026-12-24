@@ -30,6 +30,14 @@ final class NamedLockTest extends TestCase
     }
 
     #[Test]
+    public function aConnectionThatCallsItselfMariaDbTakesTheLockToo(): void
+    {
+        FakeMysqlConnection::open('whmcs', $this->heldLocks, 'mariadb');
+
+        self::assertSame(1, NamedLock::run(self::LOCK, 5, [$this->heldLocks, 'count']));
+    }
+
+    #[Test]
     public function anotherWhmcsOnTheSameDatabaseServerIsNotHeldUp(): void
     {
         self::assertSame(['ran'], $this->whileOneRequestHoldsTheLock('whmcs_live', 'whmcs_staging'));

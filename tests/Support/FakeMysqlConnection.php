@@ -19,9 +19,9 @@ final class FakeMysqlConnection extends MySqlConnection
     /**
      * @param \ArrayObject<string, self> $heldLocks The server's: a lock's name => the connection holding it.
      */
-    public function __construct(string $database, private readonly \ArrayObject $heldLocks)
+    private function __construct(string $database, private readonly \ArrayObject $heldLocks, string $driver)
     {
-        parent::__construct(static fn (): mixed => null, $database, '', ['driver' => 'mysql']);
+        parent::__construct(static fn (): mixed => null, $database, '', ['driver' => $driver]);
     }
 
     /**
@@ -29,9 +29,9 @@ final class FakeMysqlConnection extends MySqlConnection
      *
      * @param \ArrayObject<string, self> $heldLocks
      */
-    public static function open(string $database, \ArrayObject $heldLocks): self
+    public static function open(string $database, \ArrayObject $heldLocks, string $driver = 'mysql'): self
     {
-        $connection = new self($database, $heldLocks);
+        $connection = new self($database, $heldLocks, $driver);
         $capsule = new Capsule();
         $capsule->addConnection(['driver' => 'mysql']);
         $capsule->getDatabaseManager()->extend('default', static fn (): self => $connection);
