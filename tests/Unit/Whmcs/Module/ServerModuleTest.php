@@ -270,6 +270,36 @@ final class ServerModuleTest extends ModuleTestCase
     }
 
     #[Test]
+    #[DataProvider('commandsThatLookForThePortal')]
+    public function theAdminTabSaysHowToFindThePortalOfAnUnansweredCall(string $whmcsStatus, string $attention): void
+    {
+        $this->insertService(self::SERVICE_ID, $whmcsStatus);
+        $this->links->save(new ServiceLink(
+            self::SERVICE_ID,
+            $this->serverId,
+            hostname: 'sign.acme.test',
+            attemptState: ServiceLink::ATTEMPT_UNKNOWN,
+            attemptAt: time(),
+            lastError: 'Running Create again is safe.',
+        ));
+
+        $fields = signnet_AdminServicesTabFields($this->params());
+
+        self::assertSame($attention, strip_tags(str_replace('<br>', ' ', $fields['Needs attention'])));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function commandsThatLookForThePortal(): iterable
+    {
+        yield 'an order going ahead' => ['Pending', 'A provisioning call was never answered, so a portal may exist. '
+            . 'Run Create to find and link it. Running Create again is safe.'];
+        yield 'an ended one' => ['Cancelled', 'A provisioning call was never answered, so a portal may exist. Run '
+            . 'Terminate to look for it: Create would make one if there is none.'];
+    }
+
+    #[Test]
     public function aDeletedPortalIsShownWithoutAskingSignNet(): void
     {
         $this->insertService(self::SERVICE_ID, 'Terminated');

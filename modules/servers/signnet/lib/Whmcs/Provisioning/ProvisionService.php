@@ -18,7 +18,6 @@ use SignNet\ResellerApi\Model\ProvisionRequest;
 use SignNet\ResellerApi\Model\Warning;
 use SignNet\ResellerApi\ResellerClient;
 use SignNet\ResellerApi\Support\Sleeper;
-use SignNet\Whmcs\Db\NamedLock;
 use SignNet\Whmcs\Db\OrphanedLinkException;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
@@ -42,8 +41,6 @@ final class ProvisionService
 
     /** Starts the message of an order held over the allowance, so it stands out in the module queue. */
     public const HELD_PREFIX = '[signnet:held] ';
-
-    private const LOCK_WAIT_SECONDS = 5;
 
     private const APPROVAL_LASTS_SECONDS = 300;
 
@@ -150,8 +147,7 @@ final class ProvisionService
             }
         };
 
-        return NamedLock::run('provision:' . (int) $params['serviceid'], self::LOCK_WAIT_SECONDS, $run)
-            ?? 'Another provisioning run for this service is still going. Try again in a minute.';
+        return ServiceLock::run((int) $params['serviceid'], $run);
     }
 
     /**
@@ -230,7 +226,7 @@ final class ProvisionService
             ));
         }
         if ($portal !== null && $found === UnansweredCall::MADE) {
-            return $this->fail($this->adopt($link, $portal, $params), sprintf(
+            return $this->fail($this->unanswered->adopt($link, $portal, (int) ($params['userid'] ?? 0)), sprintf(
                 'The portal address was not changed to %1$s. The earlier provisioning call, whose answer never '
                 . 'arrived, made a portal on %2$s, and this service now manages it; the plugin cannot move a '
                 . 'portal to another address. Set the service\'s portal address back to %2$s, then run Create '
@@ -479,35 +475,9 @@ final class ProvisionService
         ProductSettings $product,
         array $params,
     ): string {
-        return $this->finish($this->adopt($link, $portal, $params), $this->plan($product, $params), $product, $params);
-    }
+        $adopted = $this->unanswered->adopt($link, $portal, (int) ($params['userid'] ?? 0));
 
-    /**
-     * Links the service to the portal that fits its unanswered provisioning call.
-     *
-     * @param array<string, mixed> $params
-     */
-    private function adopt(ServiceLink $link, PrivateLabel $portal, array $params): ServiceLink
-    {
-        $adopted = $this->links->save(WhmcsSuspension::observe($link, PortalSuspension::of($portal))->with([
-            'tenantId' => $portal->tenantId,
-            'attemptState' => ServiceLink::ATTEMPT_NONE,
-            'attemptAt' => null,
-            'domainSetup' => DomainState::toArray($portal->domainSetup),
-        ]));
-        WhmcsServices::showPortal($adopted);
-        logActivity(sprintf(
-            'Sign.net: service #%d linked to the portal %s. Its provisioning call went unanswered, and this portal '
-            . 'fits that call: it has the address the call asked for, was created after the call was sent (allowing '
-            . 'ten minutes for clock differences), and %s.',
-            $adopted->serviceId,
-            $adopted->hostname,
-            $portal->owner === null
-                ? 'has no owner yet'
-                : sprintf('is owned by %s, the email address the call gave', $portal->owner->email),
-        ), (int) ($params['userid'] ?? 0));
-
-        return $adopted;
+        return $this->finish($adopted, $this->plan($product, $params), $product, $params);
     }
 
     /**

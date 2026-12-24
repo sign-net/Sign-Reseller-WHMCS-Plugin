@@ -19,16 +19,16 @@ use SignNet\Whmcs\Db\ServiceRepository;
 use SignNet\Whmcs\Support\ErrorText;
 
 /**
- * Suspends, unsuspends and deletes a service's portal.
+ * Suspends and unsuspends a service's portal.
  *
  * A suspension keeps the portal's people, documents and package, so the reseller is still billed
  * for it; deleting it is what ends that. On its own, WHMCS lifts only the suspension it made, which
  * it checks with Sign.net first: one made in the Sign.net console waits for an administrator, and
  * one made by Sign.net for Sign.net.
  *
- * A portal deleted in Sign.net already has nothing left to suspend or delete, so WHMCS may go on to
- * mark its service so. Unsuspending such a service, which the client may just have paid for, is
- * refused, so that an administrator learns it has no portal.
+ * A portal deleted in Sign.net already has nothing left to suspend, so WHMCS may go on to mark its
+ * service so. Unsuspending such a service, which the client may just have paid for, is refused, so
+ * that an administrator learns it has no portal.
  */
 final class LifecycleService
 {
@@ -249,44 +249,6 @@ final class LifecycleService
         $this->deletion->record($link, (int) ($params['userid'] ?? 0));
 
         return PortalDeletion::MESSAGE;
-    }
-
-    /**
-     * @param array<string, mixed> $params WHMCS module parameters.
-     *
-     * @throws OrphanedLinkException
-     */
-    public function terminate(array $params): string
-    {
-        $link = $this->links->forService((int) $params['serviceid']);
-        if ($link === null || !$link->isLive()) {
-            return self::withoutPortal($link);
-        }
-        $refusal = TerminationGuard::refusal($link, ProductSettings::fromParams($params));
-        if ($refusal !== null) {
-            $this->links->save($link->with(['lastError' => $refusal]));
-
-            return $refusal;
-        }
-        $clientId = (int) ($params['userid'] ?? 0);
-        try {
-            $this->client->deprovisionPrivateLabel((string) $link->tenantId);
-        } catch (PrivateLabelGoneException) {
-            $this->deletion->record($link, $clientId);
-
-            return ProvisionService::SUCCESS;
-        } catch (ApiException $exception) {
-            return ErrorText::describe($exception);
-        }
-        $this->links->saveDeletion($link);
-        logActivity(sprintf(
-            'Sign.net: portal %s (tenant %s) deleted for service #%d.',
-            $link->hostname,
-            (string) $link->tenantId,
-            $link->serviceId,
-        ), $clientId);
-
-        return ProvisionService::SUCCESS;
     }
 
     private function platformSuspension(string $tenantId): string

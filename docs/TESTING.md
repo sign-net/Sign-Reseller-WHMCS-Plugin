@@ -929,6 +929,37 @@ changes the order the plugin recorded for a service, which looks the same to it.
 - [ ] In step 6, both succeed. The service's Sign.net fields show p12 again, and the Dashboard no longer lists it.
 - [ ] Step 7 deletes p12.
 
+**G10 · normal · Terminating an order whose Create was never answered**
+
+An answer is lost when the connection to Sign.net breaks while it makes a portal. That cannot be arranged by hand,
+so this case changes what the plugin recorded for a service, which looks the same to it.
+
+1. Order and pay QA Starter on `p13.qa1.example.com`, and note the service's id.
+2. In WHMCS's database, run:
+
+   ```sql
+   UPDATE mod_signnet_services SET tenant_id = NULL, state = 'pending', attempt_state = 'unknown',
+     attempt_at = created_at WHERE service_id = <id>;
+   ```
+
+3. On the service, run “Terminate”, then click “Allow deletion” and run “Terminate” again.
+4. In WHMCS's database, run:
+
+   ```sql
+   UPDATE mod_signnet_services SET tenant_id = NULL, state = 'pending', attempt_state = 'unknown',
+     attempt_at = 1, updated_at = 1 WHERE service_id = <id>;
+   ```
+
+5. On the service, run “Terminate”.
+
+- [ ] In step 3:
+  - the first Terminate finds the portal and is refused with G1's message, “Not deleted: …”; the service's
+    Sign.net fields show p13 again, and the activity log has “Sign.net: service #<id> linked to the portal
+    p13.qa1.example.com. Its provisioning call went unanswered, and this portal fits that call: …”;
+  - the second deletes p13.
+- [ ] Step 5 succeeds, the console lists no new portal, and the activity log has “Sign.net: the unanswered
+  provisioning call of service #<id> made no portal, so there was none to delete.”
+
 ### H. The allowance
 
 **H1 · critical · An order over the allowance is held**

@@ -22,6 +22,7 @@ use SignNet\Whmcs\Provisioning\PlanException;
 use SignNet\Whmcs\Provisioning\PortalDeletion;
 use SignNet\Whmcs\Provisioning\ProductSettings;
 use SignNet\Whmcs\Provisioning\ProvisionService;
+use SignNet\Whmcs\Provisioning\TerminationService;
 use SignNet\Whmcs\Support\ErrorText;
 use SignNet\Whmcs\Support\Html;
 use SignNet\Whmcs\Support\RequestOrigin;
@@ -204,7 +205,10 @@ final class ServerModule
         return self::run(
             $params,
             'TerminateAccount',
-            static fn (): string => self::lifecycle($params)->terminate($params),
+            static fn (): string => (new TerminationService(
+                ClientFactory::fromParams($params),
+                new ServiceRepository(),
+            ))->terminate($params),
         );
     }
 

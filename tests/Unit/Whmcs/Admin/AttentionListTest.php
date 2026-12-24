@@ -50,6 +50,24 @@ final class AttentionListTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function anEndedServiceInDoubtIsSentToTerminateRatherThanCreate(): void
+    {
+        $this->service(108, 'Cancelled', [
+            'attemptState' => ServiceLink::ATTEMPT_UNKNOWN,
+            'lastError' => 'Sign.net did not confirm that the portal was created. Running Create again is safe.',
+        ]);
+
+        $items = (new AttentionList())->build([], []);
+
+        self::assertSame(['#108 Provisioning in doubt'], self::summaries($items));
+        self::assertSame(
+            ['Sign.net\'s answer never arrived, so a portal may exist. Run Terminate on the service: it looks for '
+                . 'that portal. Create would make one if there is none.'],
+            $items[0]->details,
+        );
+    }
+
+    #[Test]
     public function itListsPortalsWhoseAddressIsNotAttachedYet(): void
     {
         $this->service(107, 'Active', self::live('t-107', ['domainSetup' => ['attached' => false, 'records' => []]]));

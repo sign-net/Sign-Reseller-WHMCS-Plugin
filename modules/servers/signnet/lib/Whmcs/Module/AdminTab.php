@@ -169,7 +169,7 @@ final class AdminTab
      */
     private static function attention(?ServiceLink $link, ?PrivateLabel $label, ?string $whmcsStatus): array
     {
-        $items = $link === null ? [] : self::recorded($link);
+        $items = $link === null ? [] : self::recorded($link, $whmcsStatus);
         $mismatch = match (true) {
             $whmcsStatus === null => null,
             $label !== null => self::mismatch($label, $whmcsStatus),
@@ -194,10 +194,15 @@ final class AdminTab
      *
      * @return list<string>
      */
-    private static function recorded(ServiceLink $link): array
+    private static function recorded(ServiceLink $link, ?string $whmcsStatus): array
     {
+        $isInDoubt = $link->attemptState === ServiceLink::ATTEMPT_UNKNOWN;
+        if ($isInDoubt && in_array($whmcsStatus, WhmcsServices::ENDED_STATUSES, true)) {
+            return ['A provisioning call was never answered, so a portal may exist. Run Terminate to look for it: '
+                . 'Create would make one if there is none.'];
+        }
         $items = [];
-        if ($link->attemptState === ServiceLink::ATTEMPT_UNKNOWN) {
+        if ($isInDoubt) {
             $items[] = 'A provisioning call was never answered, so a portal may exist. Run Create to find and link it.';
         }
         $secondsAllowed = TerminationGuard::secondsAllowed($link);

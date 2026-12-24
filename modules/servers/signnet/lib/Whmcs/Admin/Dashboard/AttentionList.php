@@ -160,11 +160,19 @@ final class AttentionList
 
         return match ($link->attemptState) {
             ServiceLink::ATTEMPT_FAILED => self::item($link, $service, 'Provisioning failed', $lastError),
-            ServiceLink::ATTEMPT_UNKNOWN => self::item($link, $service, 'Provisioning in doubt', [
-                ...$lastError,
-                'Sign.net\'s answer never arrived. Run Create again on the service: it adopts the portal if '
-                    . 'Sign.net made it.',
-            ]),
+            ServiceLink::ATTEMPT_UNKNOWN => self::item(
+                $link,
+                $service,
+                'Provisioning in doubt',
+                in_array($service['status'], WhmcsServices::ENDED_STATUSES, true) ? [
+                    'Sign.net\'s answer never arrived, so a portal may exist. Run Terminate on the service: it looks '
+                        . 'for that portal. Create would make one if there is none.',
+                ] : [
+                    ...$lastError,
+                    'Sign.net\'s answer never arrived. Run Create again on the service: it adopts the portal if '
+                        . 'Sign.net made it.',
+                ],
+            ),
             default => null,
         };
     }
