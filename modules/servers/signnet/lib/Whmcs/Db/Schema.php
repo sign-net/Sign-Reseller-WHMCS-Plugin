@@ -58,6 +58,7 @@ final class Schema
                 $table->unsignedInteger('suspend_attempt_at')->nullable();
                 $table->unsignedBigInteger('whmcs_suspended_at')->nullable();
                 $table->text('held_excess')->nullable();
+                $table->unsignedInteger('deletion_allowed_at')->nullable();
                 $table->index(['server_id', 'hostname']);
             });
         }
@@ -79,6 +80,10 @@ final class Schema
         // How far past the allowance a held plan goes, which is what an approval covers.
         self::addColumn(self::SERVICES, 'held_excess', static function (Blueprint $table): void {
             $table->text('held_excess')->nullable();
+        });
+        // When an administrator last allowed Terminate to delete the portal.
+        self::addColumn(self::SERVICES, 'deletion_allowed_at', static function (Blueprint $table): void {
+            $table->unsignedInteger('deletion_allowed_at')->nullable();
         });
 
         if (!$schema->hasTable(self::TOKENS)) {

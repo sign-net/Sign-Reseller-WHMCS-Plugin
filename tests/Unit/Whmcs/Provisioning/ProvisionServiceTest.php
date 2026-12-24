@@ -1032,6 +1032,7 @@ final class ProvisionServiceTest extends ModuleTestCase
     #[Test]
     public function itRefusesAHostnameAnotherServiceUses(): void
     {
+        $this->insertService(202, 'Active');
         $this->links->save(new ServiceLink(202, $this->serverId, R::TENANT_ID, 'sign.acme.test'));
 
         $result = $this->service()->create($this->params());
@@ -1054,6 +1055,22 @@ final class ProvisionServiceTest extends ModuleTestCase
 
         self::assertSame('success', $this->service()->create($this->params()));
         self::assertSame(R::TENANT_ID, $this->link()->tenantId, 'Its domain was never connected, so it is free.');
+    }
+
+    #[Test]
+    public function itAsksSignNetForAHostnameWhoseServiceWhmcsHasDeleted(): void
+    {
+        $this->links->save(new ServiceLink(
+            202,
+            $this->serverId,
+            'tenant-old',
+            'sign.acme.test',
+            state: ServiceLink::STATE_ACTIVE,
+        ));
+        $this->queueSuccessfulCreate();
+
+        self::assertSame('success', $this->service()->create($this->params()));
+        self::assertSame(R::TENANT_ID, $this->link()->tenantId, 'The portal it left behind was deleted since.');
     }
 
     #[Test]

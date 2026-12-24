@@ -11,11 +11,14 @@ final class AttentionView
 {
     /**
      * @param list<AttentionItem> $items
+     * @param bool $isComplete Whether every server's portals were compared with Sign.net.
      */
-    public static function render(array $items): string
+    public static function render(array $items, bool $isComplete): string
     {
         if ($items === []) {
-            return AdminHtml::alert('success', 'Nothing needs your attention.');
+            return $isComplete
+                ? AdminHtml::alert('success', 'Nothing needs your attention.')
+                : AdminHtml::alert('info', 'Only what WHMCS knows was checked, and none of it needs your attention.');
         }
 
         return Html::table(

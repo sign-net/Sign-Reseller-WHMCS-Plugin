@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace SignNet\Whmcs\Hooks;
 
 use SignNet\Whmcs\Db\Schema;
+use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
 
 /**
- * Warns when a WHMCS service is deleted (ServiceDelete) while its portal is still live, since
- * nothing would bill or terminate it any more. The link is kept, and the dashboard lists it.
+ * Warns when a WHMCS service is deleted (ServiceDelete) while its portal is live, or may be because Sign.net never
+ * answered the call that was to make it: nothing would bill or terminate it any more. The link is kept, and the
+ * dashboard lists it.
  */
 final class OrphanedPortalFlagger
 {
@@ -18,25 +20,35 @@ final class OrphanedPortalFlagger
      */
     public function flag(array $vars): void
     {
-        // A service can be deleted before any module call or addon page has upgraded the tables,
-        // and the save below writes every column.
+        // A service can be deleted before any module call or addon page has made the tables.
         Schema::ensure();
-        $services = new ServiceRepository();
         $serviceId = $vars['serviceid'] ?? null;
-        $link = is_numeric($serviceId) ? $services->find((int) $serviceId) : null;
-        if ($link === null || !$link->isLive()) {
-            return;
+        $link = is_numeric($serviceId) ? (new ServiceRepository())->find((int) $serviceId) : null;
+        $warning = $link === null ? null : self::warning($link);
+        if ($warning !== null) {
+            $clientId = $vars['userid'] ?? null;
+            logActivity('Sign.net: ' . $warning, is_numeric($clientId) ? (int) $clientId : 0);
         }
-        $warning = sprintf(
-            'WHMCS service #%d was deleted, but its Sign.net portal %s (tenant %s) is still %s. Terminate it in '
-            . 'Sign.net, or link it to another service.',
-            $link->serviceId,
-            $link->hostname,
-            (string) $link->tenantId,
-            $link->state,
-        );
-        $clientId = $vars['userid'] ?? null;
-        logActivity('Sign.net: ' . $warning, is_numeric($clientId) ? (int) $clientId : 0);
-        $services->save($link->with(['lastError' => $warning]));
+    }
+
+    private static function warning(ServiceLink $link): ?string
+    {
+        return match (true) {
+            $link->isLive() => sprintf(
+                'WHMCS service #%d was deleted, but its Sign.net portal %s (tenant %s) is still %s. Terminate it in '
+                . 'Sign.net, or link it to another service.',
+                $link->serviceId,
+                $link->hostname,
+                (string) $link->tenantId,
+                $link->state,
+            ),
+            $link->attemptState === ServiceLink::ATTEMPT_UNKNOWN => sprintf(
+                'WHMCS service #%d was deleted, but Sign.net never answered the call that was to make its portal %s, '
+                . 'so that portal may exist. Open Addons > Sign.net Reseller: the dashboard lists it if it does.',
+                $link->serviceId,
+                $link->hostname,
+            ),
+            default => null,
+        };
     }
 }

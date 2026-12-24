@@ -2,7 +2,7 @@
 
 /**
  * Sign.net Reseller addon hooks: checkout validation of portal addresses, the welcome email's merge
- * fields, and a warning when a service with a live portal is deleted.
+ * fields, and a warning when a service is deleted whose portal is live, or may exist.
  *
  * WHMCS loads this file on every page while the addon is active; each hook hands over to a class in
  * SignNet\Whmcs\Hooks, and HookGuard keeps a plugin failure from breaking the page.

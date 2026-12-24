@@ -24,6 +24,9 @@ the plugin supports ([J](#j-whmcs-813)).
   key and renews it about hourly, so A2 to A4, which try three keys, use three of the five. If a message says
   “Sign.net is rate limiting these requests; try again in <n> seconds.” or “Token minting for this Sign.net API
   key is paused until …” where the case does not expect it, wait that long. A3 expects the second.
+- **Deleting a portal takes two steps.** The test products delete a portal only after a cancellation request. So
+  where a case says to terminate a service, click “Allow deletion” on it first, then run “Terminate” within an
+  hour. G1, G6 and G7 test what happens without it.
 - **The service page's Sign.net fields can be up to a minute old.** While Sign.net is rate limiting, failing or
   out of reach, they wait a minute before asking again, or longer when Sign.net asks. After changing something
   outside WHMCS, click “Refresh from Sign.net”.
@@ -59,7 +62,7 @@ Use these values, so the messages you see match this guide.
 |---|---|
 | Your own packages | `QA1-START` “QA Starter”: Monthly, base price 19.00, Documents 100, Seats 5, Templates 3.<br>`QA1-PRO` “QA Pro”: Monthly, base price 49.00, Documents 500, Seats 20, Templates 10, Notarisations 20. |
 | Add-ons | `QA1-SEATS` “5 extra seats”: Monthly, 5.00 per unit, grants Seats 5.<br>`QA1-TAGS`, named `<i>QA</i> & "tags" &amp;`: Monthly, 1.00 per unit, grants Seats 1 (B10).<br>`QA1.DOT` “QA dot”: Monthly, 1.00 per unit, grants Seats 1 (B11). |
-| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p14.qa1.example.com`, as each case says. Only p01 needs DNS. |
+| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p17.qa1.example.com`, as each case says. Only p01 needs DNS; from its fourth day the Dashboard lists an active portal without it (C13). |
 
 ### On Sign.net staging
 
@@ -363,6 +366,16 @@ On QA1-SEATS, click “Configurable option”, set “Maximum quantity” to 0, 
   page says “Maximum quantity must be a whole number, 1 or more.”
 - [ ] In WHMCS, the option `addon_QA1-SEATS|5 extra seats` still has maximum 10.
 
+**B13 · normal · The Dashboard without Sign.net**
+
+1. Replace the server's key with `hello` and save. Open Addons → Sign.net Reseller → Dashboard.
+2. Put the full key back, save, and open the Dashboard again.
+
+- [ ] In step 1, “Needs attention” starts with “Portals on the server <its name> were not compared with Sign.net:”
+  and A3's message about a malformed key. Below it, it says “Only what WHMCS knows was checked, and none of it
+  needs your attention.”
+- [ ] In step 2, it says “Nothing needs your attention.” again.
+
 ### C. The first order
 
 **C1 · high · Checkout checks the portal address**
@@ -486,6 +499,33 @@ As the test client, order QA Starter again with Portal address `p01.qa1-dns.exam
 
 - [ ] Checkout refuses it: “p01.qa1-dns.example.com is already in use. Choose another portal address.”
 
+**C12 · normal · An order refused before Sign.net is asked**
+
+1. In the admin area, create a QA Starter order (Orders → Add New Order) with its “Portal address” left blank,
+   and leave it unpaid.
+2. On its service, check that Domain is blank, and run “Create”.
+3. Open Addons → Sign.net Reseller → Dashboard.
+4. On the service, set Status to “Cancelled” and save. Open the Dashboard again.
+
+- [ ] Step 2 answers “Enter the portal address, for example sign.example.com.” The service's “Needs attention”
+  repeats it, and the module log has no new call.
+- [ ] In step 3 the Dashboard lists “Provisioning failed” against the service, with the same message. In step 4 it
+  no longer does.
+
+**C13 · normal · An address the client never connects**
+
+Needs an active portal made more than three days ago whose DNS record was never added, such as p02 after G4. Skip
+it if your run is shorter.
+
+1. Open Addons → Sign.net Reseller → Dashboard.
+2. Add the DNS record its service page shows. When it resolves, open the service, then the Dashboard again.
+
+- [ ] In step 1, “Needs attention” lists “Portal address never connected” against the service, with “Sign.net has no
+  record that <the address> ever pointed to the portal, so its people may be unable to open it. Open the service:
+  Sign.net then checks the address again, and the page shows any DNS record the client still has to add.”
+- [ ] After step 2 the Dashboard no longer lists it.
+- [ ] A portal less than three days old is not listed, nor is p01, which has its DNS.
+
 ### D. Suspension
 
 All on the p01 service, with the owner signed in to the portal from C9.
@@ -561,9 +601,9 @@ the way it does when a client pays an overdue invoice.
 4. Make sure System Settings → Automation Settings has “Enable Unsuspension” ticked. On the p01 service, set Next
    Due Date to today and save, then generate the client's due invoices from the client's summary page, so the
    service has an unpaid invoice. Add credit of at least that invoice's total to the client, then sign in to the
-   client area as the client, open the invoice and apply the credit. Pay it as the client: a payment you add in
-   the admin area counts as your own action, and lifts the suspension.
-5. In the admin area, run Module Commands → “Unsuspend”.
+   client area as the client, open the invoice and apply the credit.
+5. In Utilities → Module Queue, click “Retry” on that service's Unsuspend.
+6. On the service's page, run Module Commands → “Unsuspend”.
 
 - [ ] Step 2 succeeds, and the activity log has “Sign.net: portal p01.qa1-dns.example.com was already suspended
   outside WHMCS, and stays so for service #<id>. WHMCS does not lift that suspension on its own.”
@@ -573,10 +613,11 @@ the way it does when a client pays an overdue invoice.
 - [ ] After step 4:
   - the invoice is paid, but the service is still Suspended;
   - WHMCS's module queue lists the failed Unsuspend, answered “Not unsuspended: the portal was suspended outside
-    WHMCS, so WHMCS does not lift that suspension on its own. Lift it in the Sign.net console, or unsuspend the
-    service from the WHMCS admin area.”;
+    WHMCS, so WHMCS does not lift that suspension on its own. Lift it in the Sign.net console, or run Unsuspend on
+    the service's page in WHMCS.”;
   - the console still shows p01 “Suspended by you”, with the reason QA console test.
-- [ ] Step 5 succeeds:
+- [ ] Step 5 is refused with the same message, and p01 stays suspended.
+- [ ] Step 6 succeeds:
   - “Portal status” reads “Active”, and the console no longer shows p01 suspended;
   - the Dashboard no longer lists the service;
   - the activity log has “Sign.net: portal p01.qa1-dns.example.com unsuspended for service #<id>, lifting a
@@ -591,13 +632,13 @@ WHMCS lifts on its own only the suspension it made, so not one the console makes
    “Suspend” in its Suspension box, give the reason `QA console test`, and click “Suspend” in the dialog.
 3. Pay an overdue invoice as the client, as D6 step 4 does.
 4. Open the addon's Dashboard.
-5. In the admin area, run Module Commands → “Unsuspend”.
+5. On the service's page, run Module Commands → “Unsuspend”.
 
 - [ ] After step 3:
   - the invoice is paid, but the service is still Suspended;
   - WHMCS's module queue lists the failed Unsuspend, answered “Not unsuspended: the portal was suspended outside
-    WHMCS, so WHMCS does not lift that suspension on its own. Lift it in the Sign.net console, or unsuspend the
-    service from the WHMCS admin area.”;
+    WHMCS, so WHMCS does not lift that suspension on its own. Lift it in the Sign.net console, or run Unsuspend on
+    the service's page in WHMCS.”;
   - the console still shows p01 “Suspended by you”, with the reason QA console test.
 - [ ] In step 4, the Dashboard lists “Suspended outside WHMCS”.
 - [ ] Step 5 succeeds, and “Portal status” reads “Active”.
@@ -688,9 +729,11 @@ Click “Apply plan”.
 1. On the addon's Packages page, click “Archive” on QA1-START.
 2. Change the p01 service's product to QA Starter and save. Run “Change Package”.
 3. Click “Refresh from Sign.net”.
-4. Click “Activate” on QA1-START, then change the service's product back to QA Pro and save.
+4. Click “Activate” on QA1-START, then change the service's product back to QA Pro, save, and click “Apply plan”.
 
 - [ ] Step 2 answers “The package QA1-START is archived in Sign.net.”
+- [ ] After step 2, the Dashboard lists “Package or add-ons not applied”, with the same message and “Run Apply plan
+  on the service.” After step 4 it no longer does.
 - [ ] The activity log has no new “Sign.net: Package QA1-PRO is swapped…” line.
 - [ ] After step 3, “Package” still reads “QA Pro (QA1-PRO)”, with “Add-ons: QA1-SEATS × 1”.
 
@@ -704,6 +747,28 @@ Click “Apply plan”.
 - [ ] After step 2, it is back at E3's figures.
 
 Sign.net still counts QA Pro's quantities in this billing period's bill, as INSTALL.md's “Plan changes” says.
+
+**E8 · high · A package changed in the console**
+
+p01 holds QA Pro, as its product sells.
+
+1. On the console's Accounts list, click p01 to open it, then “Remove package”, and confirm.
+2. Open Addons → Sign.net Reseller → Dashboard. On the service, click “Refresh from Sign.net”.
+3. Click “Apply plan”. Open the Dashboard again.
+4. In the console, click “Remove package” on p01 again, then “Assign package”, and give it QA Starter. Open the
+   Dashboard again.
+5. On the service, click “Apply plan”. Open the Dashboard again.
+
+- [ ] In step 2, “Needs attention” lists “Portal holds no package” against the service, with “Its people cannot
+  make templates until it has one, and what else they use comes straight from your allowance. Run Apply plan on
+  the service.” The service's “Package” reads “None” in red, then “The portal holds no package.” and the same
+  sentence about what its people can do.
+- [ ] After step 3, “Package” reads “QA Pro (QA1-PRO)”, with “Add-ons: QA1-SEATS × 1”, and the Dashboard no longer
+  lists the service.
+- [ ] In step 4, the Dashboard lists “Portal holds another package than its product sells”, with “Sign.net lists it
+  with QA Starter (QA1-START). Run Apply plan on the service to give it the package its product sells, or change
+  the service's product.”
+- [ ] After step 5, the Dashboard no longer lists the service.
 
 ### F. Existing portals
 
@@ -767,14 +832,45 @@ On the p01 service, click “Retry domain attach”.
 - [ ] It succeeds and changes nothing, because p01 is already attached. It is the fix for a “Domain” that
   reads “Not attached”.
 
+**F6 · normal · Unlinking needs no working server**
+
+You type the API key in again in step 5, so have it at hand.
+
+1. Edit the server, clear its Password, and save.
+2. On the F2 service, click “Unlink (keeps the portal)”.
+3. Run “Terminate” on it. Then set its status back to Active, and save.
+4. Run “Create” on it. Open Addons → Sign.net Reseller → Dashboard.
+5. Enter the API key in the server's Password again, and save.
+6. On the F2 service, click “Link existing portal”. Open the Dashboard again.
+
+- [ ] Step 2 succeeds, and “Sign.net portal” reads “Unlinked: this service no longer manages a portal. Portal
+  address: p02.qa1.example.com”.
+- [ ] Step 3 succeeds too: with no portal left to delete, WHMCS marks the service Terminated.
+- [ ] Step 4 is refused with “The Sign.net server has no API key: enter the snk_ key in its Password field.”, and the
+  Dashboard lists “Provisioning failed” against the service, with the same message.
+- [ ] Step 6 links the portal again, and the Dashboard no longer lists the service.
+
 ### G. Deleting portals
 
 **G1 · critical · Terminate**
 
-On the p01 service, run Module Commands → “Terminate” and confirm.
+1. On the p01 service, run Module Commands → “Terminate” and confirm.
+2. Open Addons → Sign.net Reseller → Dashboard.
+3. On the service, click “Allow deletion”.
+4. Run “Terminate” again.
 
-- [ ] “Portal status” reads “Deleted”, with “The portal was deleted. If its domain was ever connected, its address
-  can never be used again.”
+- [ ] Step 1 is refused with “Not deleted: deleting a portal is permanent, and this product does it only after the
+  client asks to cancel. This service has no cancellation request. To delete the portal anyway, click "Allow
+  deletion", then run Terminate within an hour.” The service's “Needs attention” repeats it, and the console
+  still lists p01.
+- [ ] After step 2, “Needs attention” lists “Termination refused, portal still live”, with the same message and
+  “Its users can still sign in. Suspending the service stops that.”
+- [ ] Step 3 succeeds, and deletes nothing: the console still lists p01. The service's “Needs attention” and the
+  Dashboard read “Deletion is allowed for another <n> min. Run Terminate to delete the portal.” in place of the
+  refusal, and the activity log has “Sign.net: deletion of the portal p01.qa1-dns.example.com (tenant <id>) was
+  allowed for service #<id>. A Terminate run within an hour deletes it.”
+- [ ] Step 4 succeeds. “Portal status” reads “Deleted”, with “The portal was deleted. If its domain was ever
+  connected, its address can never be used again.”
 - [ ] The client area shows “Deleted” and “This portal has been deleted.”
 - [ ] The console no longer lists p01.
 - [ ] The Dashboard's “Allocated now” has dropped by what p01 held: QA Pro's quantities, plus the 5 seats of
@@ -830,12 +926,21 @@ p01's domain was connected in C8.
 **G5 · normal · Deleting a WHMCS service whose portal is live**
 
 1. Order and pay QA Starter on `p03.qa1.example.com`.
-2. Delete that service in WHMCS.
+2. Delete that service in WHMCS. Open Addons → Sign.net Reseller → Dashboard.
+3. On a service of the test client without a portal (add an unpaid QA Starter order if you need one), set Username
+   to the tenant id the Dashboard gives, save, and click “Link existing portal”. Open the Dashboard again.
+4. Delete that service too, then click “Deprovision” on p03 on the console's Accounts list, and confirm.
+5. In the admin area (Orders → Add New Order), order QA Starter on `p03.qa1.example.com` again, then run “Create”
+   on its service.
 
 - [ ] The activity log has “Sign.net: WHMCS service #<id> was deleted, but its Sign.net portal p03.qa1.example.com
   (tenant <id>) is still active. Terminate it in Sign.net, or link it to another service.”
-- [ ] The Dashboard lists “WHMCS service deleted, portal still live”, against “#<id> (deleted)”.
-- [ ] Deprovisioning p03 on the console's Accounts list (click “Deprovision” and confirm) clears the entry.
+- [ ] The Dashboard lists “WHMCS service deleted, portal still live”, against “#<id> (deleted)”, with “Terminate the
+  portal (tenant <id>) in Sign.net, or link it to another service.”
+- [ ] Step 3 succeeds, the service's Sign.net fields show p03, and the Dashboard no longer lists the deleted service.
+- [ ] After step 4 the Dashboard lists neither service.
+- [ ] Step 5 makes a new portal: p03's domain was never connected, so its address was free. If Sign.net says the
+  address is already in use, it could not read the domain when p03 was deleted.
 
 **G6 · normal · The cron deletes after a cancellation request**
 
@@ -845,18 +950,21 @@ p01's domain was connected in C8.
 
 - [ ] The service is cancelled, and the console no longer lists p04.
 
-**G7 · normal · A product that never deletes automatically**
+**G7 · high · A product that never deletes on its own**
 
 1. Set QA Starter's “Automated termination” to “Never”.
 2. Order and pay it on `p05.qa1.example.com`, request cancellation with Immediate, and run the cron.
-3. Run “Terminate” from the admin area.
-4. Set the setting back to “Only after a cancellation request”.
+3. In Utilities → Module Queue, click “Retry” on that service's Terminate.
+4. On the service, click “Allow deletion”, then run “Terminate”.
+5. Set the setting back to “Only after a cancellation request”.
 
 - [ ] After step 2:
   - p05 still exists;
-  - the module's answer to the cron's Terminate, in WHMCS's module queue, is “Not deleted: this product never
-    deletes a Sign.net portal automatically. An administrator can terminate it from the service page.”
-- [ ] Step 3 deletes it.
+  - the module's answer to the cron's Terminate, in WHMCS's module queue, is “Not deleted: deleting a portal is
+    permanent, and this product never does it on its own. To delete the portal, click "Allow deletion", then
+    run Terminate within an hour.”
+- [ ] Step 3 is refused with the same message, and p05 still exists.
+- [ ] Step 4 deletes it.
 
 **G8 · normal · A live portal whose WHMCS service has ended**
 
@@ -864,13 +972,13 @@ p01's domain was connected in C8.
 2. On its service page, set Status to “Fraud” and save. Changing the status by hand runs no module command, so
    the portal is left as it is.
 3. Open Addons → Sign.net Reseller → Dashboard.
-4. On the service, run Module Commands → “Terminate” and confirm.
+4. On the service, click “Allow deletion”, then run Module Commands → “Terminate” and confirm.
 
 - [ ] After step 2, the service's “Needs attention” says “WHMCS shows this service Fraud, but the portal still
   exists.”
 - [ ] After step 3, “Needs attention” lists “Fraud in WHMCS, live in Sign.net”, with “The portal was not deleted,
-  so you are still billed for its package, and its users can sign in unless it is suspended. Run Terminate on
-  the service to delete it.”
+  so you are still billed for its package, and its users can sign in unless it is suspended. To delete it, click
+  "Allow deletion" on the service, then run Terminate within an hour.”
 - [ ] Step 4 deletes the portal, and the Dashboard no longer lists the service.
 
 **G9 · normal · A service with a deleted service's id**
@@ -911,6 +1019,54 @@ changes the order the plugin recorded for a service, which looks the same to it.
 - [ ] In step 6, both succeed. The service's Sign.net fields show p12 again, and the Dashboard no longer lists it.
 - [ ] Step 7 deletes p12.
 
+**G10 · normal · Terminating an order whose Create was never answered**
+
+An answer is lost when the connection to Sign.net breaks while it makes a portal. That cannot be arranged by hand,
+so this case changes what the plugin recorded for a service, which looks the same to it.
+
+1. Order and pay QA Starter on `p16.qa1.example.com`, and note the service's id.
+2. In WHMCS's database, run:
+
+   ```sql
+   UPDATE mod_signnet_services SET tenant_id = NULL, state = 'pending', attempt_state = 'unknown',
+     attempt_at = created_at WHERE service_id = <id>;
+   ```
+
+3. On the service, run “Terminate”, then click “Allow deletion” and run “Terminate” again.
+4. In WHMCS's database, run:
+
+   ```sql
+   UPDATE mod_signnet_services SET tenant_id = NULL, state = 'pending', attempt_state = 'unknown',
+     attempt_at = 1, updated_at = 1 WHERE service_id = <id>;
+   ```
+
+5. On the service, run “Terminate”.
+
+- [ ] In step 3:
+  - the first Terminate finds the portal and is refused with G1's message, “Not deleted: …”; the service's
+    Sign.net fields show p16 again, and the activity log has “Sign.net: service #<id> linked to the portal
+    p16.qa1.example.com. Its provisioning call went unanswered, and this portal fits that call: …”;
+  - the second deletes p16.
+- [ ] Step 5 succeeds, the console lists no new portal, and the activity log has “Sign.net: the unanswered
+  provisioning call of service #<id> made no portal, so there was none to delete.”
+
+**G11 · normal · Deleting an order whose Create was never answered**
+
+1. Order and pay QA Starter on `p17.qa1.example.com`, and note the service's id.
+2. Run the statement of G10's step 4 for this service.
+3. Delete the service in WHMCS, then open Addons → Sign.net Reseller → Dashboard.
+4. On the console's Accounts list, click “Deprovision” on p17, and confirm. Open the Dashboard again.
+5. As the test client, order QA Starter on `p17.qa1.example.com` again. Terminate it when it is made.
+
+- [ ] After step 3, the activity log has “Sign.net: WHMCS service #<id> was deleted, but Sign.net never answered the
+  call that was to make its portal p17.qa1.example.com, so that portal may exist. Open Addons > Sign.net Reseller:
+  the dashboard lists it if it does.”
+- [ ] In step 3, the Dashboard lists “WHMCS service deleted, portal may exist” against “#<id> (deleted)”, with
+  “Sign.net never answered the call that was to make its portal. It has a portal on that address which no service
+  manages (tenant <id>): terminate it in Sign.net, or link it to another service.”
+- [ ] In step 4, the Dashboard no longer lists it.
+- [ ] In step 5, checkout accepts the address, and the new portal is made.
+
 ### H. The allowance
 
 **H1 · critical · An order over the allowance is held**
@@ -938,7 +1094,7 @@ On the held service, click “Approve over-allowance & retry”.
 
 **H3 · high · Deleting frees the allowance**
 
-Run “Terminate” on the p06 service.
+On the p06 service, click “Allow deletion”, then run “Terminate”.
 
 - [ ] Documents' “Remaining” returns to R, and the over-allocation flag is gone.
 
@@ -1008,6 +1164,19 @@ Run “Terminate” on the p06 service.
   made.
 - [ ] Step 4 succeeds, and the service is Active.
 
+**H9 · normal · A held order that fails, and is then cancelled**
+
+1. As the test client, order QA Huge on `p15.qa1.example.com` and pay. It is held, as in H1.
+2. On its service page, empty “Portal address”, check that Domain is blank, and save. Run “Create”, and open
+   Addons → Sign.net Reseller → Dashboard.
+3. On the service page, set Status to “Cancelled” and save. Open the Dashboard again.
+
+- [ ] After step 1, the service page's “Needs attention” and the Dashboard both say that the order is held.
+- [ ] Step 2 answers “Enter the portal address, for example sign.example.com.” “Needs attention” says so too, and
+  so does the Dashboard, under “Provisioning failed”. It no longer lists the order as held.
+- [ ] After step 3, the service page has no “Needs attention” any more, and the Dashboard no longer lists the
+  service.
+
 ### I. Logs and safety
 
 **I1 · high · No secrets in the module log**
@@ -1066,8 +1235,10 @@ fails, the assumption is probably what broke.
 | Cart custom fields are keyed by field id | C1: the typed address is the one checked |
 | `check_token('WHMCS.admin.default')` refuses a stale token | I2 |
 | The columns of `tblcustomfields`, `tblemailtemplates`, `tblproductconfig*` and `tblpricing` | A1 (the template), B6 and B7 (fields and pricing), B9 (the option group) |
+| `tblhosting.packageid` names the service's product, which keeps its Sign.net package in `tblproducts.configoption1` | E8 step 4: the Dashboard sees that p01 holds another package than its product sells |
 | `-1.00` marks a billing cycle a product does not offer | B6: only Monthly is offered |
-| A module call is an administrator's when WHMCS defines `ADMINAREA` outside the command line, so the cron and a client's payment are not | G7 (the cron's Terminate is refused), D6 (the Unsuspend after the client's payment is refused, an administrator's is not) |
+| The service page runs its module commands through `clientsservices.php` in the admin area, where WHMCS defines `ADMINAREA`, and the module queue, the cron and a payment run them from elsewhere | D6: only step 6, on the service's page, lifts the suspension |
+| WHMCS's module queue lists a Terminate the module refused, and its “Retry” runs the module's Terminate again | G7 step 3: it is refused again |
 | WHMCS keeps the reason it suspended a service for in `tblhosting.suspendreason`, as it passed it to the module | D9 step 3: the Dashboard does not list the service |
 | Moving a service to another client keeps its `tblhosting.orderid` | G9 step 2: the refresh succeeds |
 
@@ -1100,7 +1271,7 @@ Report each failure with the
 
 ## Cleaning up
 
-- Terminate every test portal still live.
+- Terminate every test portal still live: click “Allow deletion” on its service, then run “Terminate”.
 - Archive the QA packages and add-ons. They count towards the 100 whether or not they are archived.
 - Delete WHMCS test services only after their portals are gone (G5 shows why).
 - Keep the test reseller for the next run, with the next run number.

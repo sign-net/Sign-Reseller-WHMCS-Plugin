@@ -79,6 +79,6 @@ final class DashboardPage implements Page
         }
         $items = (new AttentionList())->build($labels, $this->settings->invalidSettings());
 
-        return $failures . AttentionView::render($items);
+        return $failures . AttentionView::render($items, $failures === '');
     }
 }

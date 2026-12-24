@@ -7,9 +7,11 @@ namespace SignNet\Tests\Unit\Whmcs\Provisioning;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use SignNet\Tests\Support\DatabaseTestCase;
+use SignNet\Whmcs\Db\Schema;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
 use SignNet\Whmcs\Provisioning\HostnameClaims;
+use SignNet\Whmcs\Provisioning\UnansweredCall;
 use WHMCS\Database\Capsule;
 
 final class HostnameClaimsTest extends DatabaseTestCase
@@ -29,7 +31,7 @@ final class HostnameClaimsTest extends DatabaseTestCase
             ['tenantId' => 't-55', 'state' => ServiceLink::STATE_ACTIVE], 'Active', true, true,
         ];
         yield 'a live portal whose service was deleted' => [
-            ['tenantId' => 't-55', 'state' => ServiceLink::STATE_SUSPENDED], null, true, true,
+            ['tenantId' => 't-55', 'state' => ServiceLink::STATE_SUSPENDED], null, false, true,
         ];
         yield 'an order waiting for its portal' => [[], 'Pending', true, true];
         yield 'an order that was cancelled' => [[], 'Cancelled', false, false];
@@ -39,6 +41,9 @@ final class HostnameClaimsTest extends DatabaseTestCase
         ];
         yield 'a call that may have made a portal' => [
             ['attemptState' => ServiceLink::ATTEMPT_UNKNOWN, 'attemptAt' => 1_900_000_000], 'Cancelled', true, true,
+        ];
+        yield 'a deleted service\'s call that may still be running' => [
+            ['attemptState' => ServiceLink::ATTEMPT_UNKNOWN, 'attemptAt' => time()], null, true, true,
         ];
         yield 'a deleted portal whose domain was never connected' => [$deleted, 'Terminated', false, false];
         yield 'a deleted portal whose domain was connected' => [
@@ -74,6 +79,18 @@ final class HostnameClaimsTest extends DatabaseTestCase
         self::assertNull($claims->holder(self::HOST, 1, self::SERVICE_ID), 'A service may use its own address.');
         self::assertNull($claims->holder(self::HOST, 2, 101), 'Another server is another Sign.net.');
         self::assertTrue($claims->isTaken(self::HOST), 'A cart does not know its order\'s server yet.');
+    }
+
+    #[Test]
+    public function aDeletedServicesUnansweredCallFreesItsAddressOnceItCannotStillBeRunning(): void
+    {
+        $sentAt = time() - UnansweredCall::RUNNING_SECONDS;
+        $this->save(['attemptState' => ServiceLink::ATTEMPT_UNKNOWN, 'attemptAt' => $sentAt], null);
+        Capsule::table(Schema::SERVICES)->update(['updated_at' => $sentAt]);
+        $claims = new HostnameClaims(new ServiceRepository());
+
+        self::assertNull($claims->holder(self::HOST, 1, 101));
+        self::assertFalse($claims->isTaken(self::HOST), 'Sign.net refuses the address if the call made a portal.');
     }
 
     /**

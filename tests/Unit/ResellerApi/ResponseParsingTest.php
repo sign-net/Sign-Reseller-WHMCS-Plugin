@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SignNet\Tests\Unit\ResellerApi;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use SignNet\ResellerApi\Exception\ForbiddenException;
 use SignNet\ResellerApi\Exception\ServerException;
@@ -175,6 +176,62 @@ final class ResponseParsingTest extends ClientTestCase
         self::assertSame('one.acme.test', $active->primaryHost);
         self::assertFalse($active->isSuspended());
         self::assertTrue($suspended->isSuspended());
+        self::assertSame(
+            [null, null, null, null],
+            [$active->package, $active->hasPackage, $active->createdAt, $active->isHostVerified],
+            'The answer says nothing of these.',
+        );
+    }
+
+    #[Test]
+    public function itReadsWhetherAListedPrivateLabelsHostWasEverVerified(): void
+    {
+        $row = ['status' => 'Active', 'createdAt' => ApiFixtures::CREATED_AT];
+        $this->transport->queueData(['privateLabels' => [
+            $row + ['tenantId' => 't-1', 'primaryHost' => 'one.acme.test', 'hostVerifiedAt' => ApiFixtures::CREATED_AT],
+            $row + ['tenantId' => 't-2', 'primaryHost' => 'two.acme.test', 'hostVerifiedAt' => null],
+        ]]);
+
+        [$verified, $never] = $this->client->listPrivateLabels();
+
+        self::assertSame([true, false], [$verified->isHostVerified, $never->isHostVerified]);
+        self::assertSame(ApiFixtures::CREATED_AT, $never->createdAt);
+    }
+
+    /**
+     * @param array<string, mixed> $row What the list says of the package.
+     */
+    #[Test]
+    #[DataProvider('listedPackages')]
+    public function itReadsWhichPackageAPrivateLabelIsListedWith(array $row, ?string $code, ?bool $hasPackage): void
+    {
+        $this->transport->queueData(['privateLabels' => [
+            $row + ['tenantId' => 't-1', 'primaryHost' => 'one.acme.test', 'status' => 'Active'],
+        ]]);
+
+        [$label] = $this->client->listPrivateLabels();
+
+        self::assertSame([$code, $hasPackage], [$label->package?->code, $label->hasPackage]);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, string|null, bool|null}>
+     */
+    public static function listedPackages(): iterable
+    {
+        $package = ['packageId' => 'pkg-1', 'code' => 'STARTER', 'name' => 'Starter'];
+        yield 'the reseller\'s own' => [
+            ['assignedPackage' => $package, 'assignedByAnotherReseller' => false],
+            'STARTER',
+            true,
+        ];
+        yield 'another reseller\'s' => [
+            ['assignedPackage' => null, 'assignedByAnotherReseller' => true],
+            null,
+            true,
+        ];
+        yield 'none' => [['assignedPackage' => null, 'assignedByAnotherReseller' => false], null, false];
+        yield 'not said' => [[], null, null];
     }
 
     #[Test]

@@ -92,7 +92,7 @@ Label*, and add two text custom fields: `Portal address` (required, shown on the
 |---|---|
 | **Sign.net package** | Your active packages, read live from Sign.net. |
 | **Orders over the allowance** | *Hold for approval* (default): an order that would take you past your Sign.net allowance waits, and nothing is created until you approve it. *Confirm automatically*: it goes ahead, you are billed for the excess, and the activity log says how far past the allowance it went. |
-| **Automated termination** | *Only after a cancellation request* (default): the cron deletes a portal only when the client asked to cancel. *Always*: the cron deletes on any termination, overdue ones included. *Never*: only an administrator can delete. An administrator's own **Terminate** always deletes. |
+| **Automated termination** | When **Terminate** may delete a portal, whoever runs it: the cron, WHMCS's module queue or you. *Only after a cancellation request* (default): when the client asked to cancel. *Always*: on any termination, overdue ones included. *Never*: not on its own. **Allow deletion** on the service page lets one Terminate through that the setting refuses (see [Terminating](#terminating)). |
 
 ## 5. Sell add-ons (optional)
 
@@ -154,8 +154,9 @@ asks, up to an hour. **Refresh from Sign.net** reads them now.
 | **Approve over-allowance & retry** | An order or a change of plan is held over your allowance and you want it to go ahead. The approval covers only the run it starts, and only the figures it was held with: if that run fails, or would go further past your allowance by then, approve again. |
 | **Retry domain attach** | The domain shows *Not attached*. |
 | **Resend owner invite** | The owner's set-password link expired. Sign.net sends at most one every five minutes. |
-| **Link existing portal** | The portal already exists in Sign.net, for example one you made in the reseller console. Put its tenant id in the service's *Username* field, or its address in *Domain*, save, then click. The activity log names the portal's owner, so you can check it is the client's: linking does not change the owner. |
-| **Unlink (keeps the portal)** | This service should stop managing its portal. The portal itself is left as it is. |
+| **Allow deletion** | You want to delete a portal its product protects. It deletes nothing itself: run **Terminate** within an hour (see [Terminating](#terminating)). |
+| **Link existing portal** | The portal already exists in Sign.net, for example one you made in the reseller console, or one whose WHMCS service was deleted. Put its tenant id in the service's *Username* field, or its address in *Domain*, save, then click. The activity log names the portal's owner, so you can check it is the client's: linking does not change the owner. |
+| **Unlink (keeps the portal)** | This service should stop managing its portal. The portal itself is left as it is. Sign.net is not asked, so this works after you revoke the API key or delete the server too, and so does **Terminate** once the service has no portal. |
 
 ### Held orders
 
@@ -204,9 +205,29 @@ is left as it is. A suspension made in your Sign.net console, whether before WHM
 service or since, in place of WHMCS's own, is left in place, and the unsuspension fails with a
 message saying so; so is one Sign.net made, with a message saying that only Sign.net can lift it.
 The dashboard lists a suspended service whose portal holds such a suspension as *Suspended outside
-WHMCS*. To lift one made in your console, lift it there, or click **Unsuspend** on the service page:
-an administrator's Unsuspend lifts it, and so does the unsuspension WHMCS runs after a payment you
-record yourself in the admin area. Only Sign.net can lift one it made.
+WHMCS*. To lift one made in your console, lift it there, or run **Unsuspend** on the service page. Only
+that page's Unsuspend counts as your decision: the one WHMCS runs after a payment, even one you record
+yourself, and one retried from WHMCS's module queue leave the suspension in place. Only Sign.net can
+lift one it made.
+
+### Terminating
+
+Deleting a portal is permanent: Sign.net never brings one back. So **Terminate** follows the product's
+*Automated termination* setting, whoever runs it. WHMCS's module queue reruns failed terminations, and WHMCS
+does not tell the plugin that apart from a Terminate you chose to run.
+
+A Terminate the setting does not allow changes nothing, and answers with a message that starts “Not
+deleted:”. The service page and the dashboard repeat it, and WHMCS's module queue lists the failed Terminate.
+Retrying it there, **Retry All** included, is refused again. The portal's people can still sign in until you
+suspend the service.
+
+- **To delete the portal**, click **Allow deletion** on the service page, then run **Terminate** within an
+  hour. During that hour any Terminate of that service deletes the portal, the cron's too. The service page and
+  the dashboard say how much of it is left.
+- **To keep it**, click **Mark Resolved** in the module queue, then **Apply plan** on the service page, which
+  takes the refusal off the dashboard. So does unsuspending the service. If an invoice for it is still unpaid,
+  WHMCS's cron may run Terminate again the next day; **Override Auto-Suspend** on the service page holds that off
+  until the date you enter.
 
 ### A portal deleted outside WHMCS
 
@@ -222,6 +243,14 @@ Otherwise change the service's portal address first.
 
 - **A change of plan**: if Sign.net refuses part of it, the plugin puts back what the portal had, where it
   can, and the message says how the portal was left. Once what it names is settled, click **Apply plan**.
+  The dashboard lists the portal until the plan is applied.
+- **A package changed in your Sign.net console**: the dashboard lists each *Active* or *Suspended* service
+  whose portal holds no package there, or another than its product sells. **Apply plan** gives the portal what
+  the service sells. It compares packages only: the service page shows a portal's add-ons.
+- **“Portal address never connected”** on the dashboard: more than three days after the portal was made,
+  Sign.net still has no record of its address pointing to it. Open the service, which makes Sign.net check
+  the address again. If the page lists DNS records, the client still has to add them, and nobody can open
+  the portal until then. If its domain reads *Live*, the address works, and the dashboard stops listing it.
 - **Module log**: with module debug logging on (**System Logs → Module Log**), every call to
   Sign.net is logged, with the key and tokens masked. A failure's message ends with “(request <id>)”,
   and the same id marks that call in the module log.
@@ -240,6 +269,12 @@ Otherwise change the service's portal address first.
   the call made there rather than make a second, and it keeps the new address waiting while the call
   may still be running (ten minutes after it was sent), or while a portal created on the old address
   since the call might be the call's. The message then says how to go on.
+- **Terminating after a lost answer** looks for the portal first too. If Sign.net made none, Terminate
+  succeeds and nothing is left behind. If it made one, the service is linked to it, and Terminate goes on
+  as for any other portal: the product's *Automated termination* setting decides. While the call may still
+  be running, Terminate says when to run it again. Do not run **Create** for an order you are ending: with
+  no portal there, it would make one. If you delete the WHMCS service instead, the dashboard lists its
+  address for as long as Sign.net may have a portal on it that no service manages.
 - **"…was made for a WHMCS service since deleted…"**: WHMCS gave this service the id of a deleted
   service whose portal is still live. MySQL 5.7 and MariaDB before 10.2.4 can reuse the newest id
   after a restart, and an import can too. The plugin knows each service by the WHMCS order it came

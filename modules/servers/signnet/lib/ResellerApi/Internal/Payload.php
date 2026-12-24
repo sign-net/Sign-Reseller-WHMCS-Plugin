@@ -28,6 +28,12 @@ final class Payload
         return new self($data, '');
     }
 
+    /** Whether the answer has the field at all, even as null. */
+    public function has(string $key): bool
+    {
+        return array_key_exists($key, $this->data);
+    }
+
     public function string(string $key): string
     {
         $value = $this->data[$key] ?? null;
@@ -76,6 +82,11 @@ final class Payload
         }
 
         return $value;
+    }
+
+    public function boolOrNull(string $key): ?bool
+    {
+        return ($this->data[$key] ?? null) === null ? null : $this->bool($key);
     }
 
     public function object(string $key): self

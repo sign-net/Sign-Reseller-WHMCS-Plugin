@@ -22,7 +22,7 @@ use SignNet\Whmcs\Provisioning\PlanException;
 use SignNet\Whmcs\Provisioning\PortalDeletion;
 use SignNet\Whmcs\Provisioning\ProductSettings;
 use SignNet\Whmcs\Provisioning\ProvisionService;
-use SignNet\Whmcs\Provisioning\TerminationGuard;
+use SignNet\Whmcs\Provisioning\TerminationService;
 use SignNet\Whmcs\Support\ErrorText;
 use SignNet\Whmcs\Support\Html;
 use SignNet\Whmcs\Support\RequestOrigin;
@@ -87,9 +87,9 @@ final class ServerModule
                 ],
                 'Default' => ProductSettings::TERMINATE_ON_CANCELLATION_REQUEST,
                 'SimpleMode' => true,
-                'Description' => 'When the cron may delete a portal. Deleting cannot be undone, and an address whose '
-                    . 'domain was connected can never be used again; an administrator can always terminate from the '
-                    . 'service page.',
+                'Description' => 'When Terminate may delete a portal, whoever runs it. Deleting cannot be undone, '
+                    . 'and an address whose domain was connected can never be used again. "Allow deletion" on the '
+                    . 'service page lets one Terminate through that this setting refuses.',
             ],
         ];
     }
@@ -155,11 +155,17 @@ final class ServerModule
      */
     public static function createAccount(array $params): string
     {
-        return self::run(
-            $params,
-            'CreateAccount',
-            static fn (): string => self::provisioning($params)->create($params),
-        );
+        return self::run($params, 'CreateAccount', static function () use ($params): string {
+            try {
+                $provisioning = self::provisioning($params);
+            } catch (\InvalidArgumentException $exception) {
+                self::recordUnsentOrder($params, $exception->getMessage());
+
+                throw $exception;
+            }
+
+            return $provisioning->create($params);
+        });
     }
 
     /**
@@ -190,7 +196,10 @@ final class ServerModule
         return self::run(
             $params,
             'UnsuspendAccount',
-            static fn (): string => self::lifecycle($params)->unsuspend($params, RequestOrigin::isAdministrator()),
+            static fn (): string => self::lifecycle($params)->unsuspend(
+                $params,
+                RequestOrigin::ofThisRequest()->isServicePage(),
+            ),
         );
     }
 
@@ -202,7 +211,10 @@ final class ServerModule
         return self::run(
             $params,
             'TerminateAccount',
-            static fn (): string => self::lifecycle($params)->terminate($params, TerminationGuard::forThisRequest()),
+            static fn (): string => (new TerminationService(
+                static fn (): ResellerClient => ClientFactory::fromParams($params),
+                new ServiceRepository(),
+            ))->terminate($params),
         );
     }
 
@@ -217,6 +229,7 @@ final class ServerModule
             'Approve over-allowance & retry' => 'approveOverAllowance',
             'Retry domain attach' => 'retryDomainAttach',
             'Resend owner invite' => 'resendOwnerInvite',
+            'Allow deletion' => 'allowDeletion',
             'Link existing portal' => 'linkPortal',
             'Unlink (keeps the portal)' => 'unlinkPortal',
         ];
@@ -227,19 +240,16 @@ final class ServerModule
      */
     public static function customAction(array $params, string $action): string
     {
-        return self::run($params, $action, static function () use ($params, $action): string {
-            $actions = new CustomActions(ClientFactory::fromParams($params), new ServiceRepository());
-
-            return match ($action) {
-                'applyPlan' => self::provisioning($params)->applyPlan($params),
-                'approveOverAllowance' => self::approveOverAllowance($params),
-                'refresh' => $actions->refresh($params),
-                'retryDomainAttach' => $actions->retryDomainAttach($params),
-                'resendOwnerInvite' => $actions->resendOwnerInvite($params),
-                'linkPortal' => $actions->linkPortal($params),
-                'unlinkPortal' => $actions->unlinkPortal($params),
-                default => throw new \InvalidArgumentException('Unknown Sign.net action ' . $action . '.'),
-            };
+        return self::run($params, $action, static fn (): string => match ($action) {
+            'applyPlan' => self::provisioning($params)->applyPlan($params),
+            'approveOverAllowance' => self::approveOverAllowance($params),
+            'refresh' => self::portalActions($params)->refresh($params),
+            'retryDomainAttach' => self::portalActions($params)->retryDomainAttach($params),
+            'resendOwnerInvite' => self::portalActions($params)->resendOwnerInvite($params),
+            'allowDeletion' => (new LinkActions(new ServiceRepository()))->allowDeletion($params),
+            'linkPortal' => self::portalActions($params)->linkPortal($params),
+            'unlinkPortal' => (new LinkActions(new ServiceRepository()))->unlinkPortal($params),
+            default => throw new \InvalidArgumentException('Unknown Sign.net action ' . $action . '.'),
         });
     }
 
@@ -305,10 +315,11 @@ final class ServerModule
      */
     public static function checkDomain(array $params): string
     {
-        $result = self::run($params, 'checkDomain', static fn (): string => (new CustomActions(
-            ClientFactory::fromParams($params),
-            new ServiceRepository(),
-        ))->checkDomain($params));
+        $result = self::run(
+            $params,
+            'checkDomain',
+            static fn (): string => self::portalActions($params)->checkDomain($params),
+        );
         if (in_array($result, [ProvisionService::SUCCESS, CustomActions::CHECK_LATER], true)) {
             return $result;
         }
@@ -377,6 +388,23 @@ final class ServerModule
     }
 
     /**
+     * Keeps why an order never reached Sign.net when its server's record cannot be used, so the dashboard lists it.
+     *
+     * @param array<string, mixed> $params
+     *
+     * @throws OrphanedLinkException
+     */
+    private static function recordUnsentOrder(array $params, string $reason): void
+    {
+        $links = new ServiceRepository();
+        $serviceId = (int) $params['serviceid'];
+        $link = $links->forService($serviceId) ?? new ServiceLink($serviceId, (int) ($params['serverid'] ?? 0));
+        if (!$link->isLive()) {
+            $links->save($link->forNewPortal()->with(['approvedAt' => null, 'lastError' => $reason]));
+        }
+    }
+
+    /**
      * Records that the portal a command was about is deleted, and says what can be done. Linking may find it of a
      * portal the service does not manage yet, which leaves the service as it was.
      *
@@ -442,6 +470,14 @@ final class ServerModule
             Settings::load(),
             ClientFactory::sleeper(),
         );
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     */
+    private static function portalActions(array $params): CustomActions
+    {
+        return new CustomActions(ClientFactory::fromParams($params), new ServiceRepository());
     }
 
     /**

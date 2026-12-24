@@ -27,7 +27,7 @@ final class ProductForms
     private const TERMINATION = [
         ProductSettings::TERMINATE_ON_CANCELLATION_REQUEST => 'Only after the client asks to cancel',
         ProductSettings::TERMINATE_ALWAYS => 'Always',
-        ProductSettings::TERMINATE_NEVER => 'Never: an administrator terminates by hand',
+        ProductSettings::TERMINATE_NEVER => 'Never, unless an administrator allows it',
     ];
 
     public static function render(AdminRequest $request, Package $package): string
@@ -88,8 +88,9 @@ final class ProductForms
             . AdminHtml::field(
                 'Automated termination',
                 AdminHtml::select('termination', self::TERMINATION, $request->post('termination')),
-                'Terminating deletes the portal for good, and an address whose domain was connected can never be '
-                    . 'used again.',
+                'When Terminate may delete a portal, whoever runs it. Deleting cannot be undone, and an address whose '
+                    . 'domain was connected can never be used again. "Allow deletion" on the service page lets one '
+                    . 'Terminate through that this setting refuses.',
             );
     }
 

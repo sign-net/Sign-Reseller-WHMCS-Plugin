@@ -80,6 +80,7 @@ final class ReusedServiceIdTest extends ModuleTestCase
             'approveOverAllowance' => signnet_approveOverAllowance($params),
             'retryDomainAttach' => signnet_retryDomainAttach($params),
             'resendOwnerInvite' => signnet_resendOwnerInvite($params),
+            'allowDeletion' => signnet_allowDeletion($params),
             'linkPortal' => signnet_linkPortal($params),
         ];
         $checkAgain = signnet_checkDomain($params);

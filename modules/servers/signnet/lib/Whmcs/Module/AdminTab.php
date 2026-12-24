@@ -12,6 +12,7 @@ use SignNet\ResellerApi\Model\TenantStatus;
 use SignNet\Whmcs\Admin\CatalogueLabels;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\WhmcsServices;
+use SignNet\Whmcs\Provisioning\TerminationGuard;
 use SignNet\Whmcs\Support\Html;
 
 /**
@@ -115,8 +116,8 @@ final class AdminTab
     {
         $assignment = $label->package;
         if ($assignment === null) {
-            return '<span class="label label-danger">None</span> The portal holds no package, so it spends '
-                . 'straight from your allowance.';
+            return '<span class="label label-danger">None</span> The portal holds no package. Its people cannot '
+                . 'make templates until it has one, and what else they use comes straight from your allowance.';
         }
         $parts = [Html::escape(sprintf('%s (%s)', $assignment->name, $assignment->code))];
         if ($assignment->addons !== []) {
@@ -168,13 +169,7 @@ final class AdminTab
      */
     private static function attention(?ServiceLink $link, ?PrivateLabel $label, ?string $whmcsStatus): array
     {
-        $items = [];
-        if ($link !== null && $link->attemptState === ServiceLink::ATTEMPT_UNKNOWN) {
-            $items[] = 'A provisioning call was never answered, so a portal may exist. Run Create to find and link it.';
-        }
-        if ($link !== null && $link->lastError !== null) {
-            $items[] = $link->lastError;
-        }
+        $items = $link === null ? [] : self::recorded($link, $whmcsStatus);
         $mismatch = match (true) {
             $whmcsStatus === null => null,
             $label !== null => self::mismatch($label, $whmcsStatus),
@@ -192,6 +187,34 @@ final class AdminTab
             static fn (string $item): string => '<span class="text-danger">' . Html::escape($item) . '</span>',
             $items,
         ))];
+    }
+
+    /**
+     * What WHMCS's own record of the portal says needs attention.
+     *
+     * @return list<string>
+     */
+    private static function recorded(ServiceLink $link, ?string $whmcsStatus): array
+    {
+        $isInDoubt = $link->attemptState === ServiceLink::ATTEMPT_UNKNOWN;
+        if (!$link->isLive() && in_array($whmcsStatus, WhmcsServices::ENDED_STATUSES, true)) {
+            // Nobody waits for the order any more, so all that matters is a portal it may have made.
+            return $isInDoubt ? ['A provisioning call was never answered, so a portal may exist. Run Terminate to '
+                . 'look for it: Create would make one if there is none.'] : [];
+        }
+        $items = [];
+        if ($isInDoubt) {
+            $items[] = 'A provisioning call was never answered, so a portal may exist. Run Create to find and link it.';
+        }
+        $allowance = TerminationGuard::allowance($link);
+        if ($allowance !== null) {
+            $items[] = $allowance;
+        }
+        if ($link->lastError !== null && ($allowance === null || !TerminationGuard::isRefusal($link->lastError))) {
+            $items[] = $link->lastError;
+        }
+
+        return $items;
     }
 
     /**

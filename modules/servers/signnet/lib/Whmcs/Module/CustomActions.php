@@ -15,13 +15,12 @@ use SignNet\Whmcs\Db\WhmcsServices;
 use SignNet\Whmcs\Provisioning\DomainState;
 use SignNet\Whmcs\Provisioning\HostnameNormalizer;
 use SignNet\Whmcs\Provisioning\PlanException;
-use SignNet\Whmcs\Provisioning\PortalDeletion;
 use SignNet\Whmcs\Provisioning\PortalSuspension;
 use SignNet\Whmcs\Provisioning\ProvisionService;
 use SignNet\Whmcs\Provisioning\WhmcsSuspension;
 
 /**
- * The service page's Sign.net buttons, and the client area's "Check again".
+ * The service page's buttons that call Sign.net, and the client area's "Check again".
  */
 final class CustomActions
 {
@@ -110,7 +109,8 @@ final class CustomActions
     /**
      * Links the service to a portal that already exists: the one whose tenant id is in the
      * service's Username field, or else whose hostname is in its Domain field. The portal may have
-     * been made anywhere, for anyone, so the activity log names its owner.
+     * been made anywhere, for anyone, so the activity log names its owner. One a service WHMCS has
+     * deleted still manages moves here, because no page is left to unlink it from.
      *
      * @param array<string, mixed> $params
      *
@@ -130,59 +130,26 @@ final class CustomActions
             return 'No portal of yours matches the tenant id in Username or the hostname in Domain.';
         }
         $holder = $this->links->findByTenant($label->tenantId);
-        if ($holder !== null && $holder->serviceId !== $serviceId) {
+        $isHeldByAnother = $holder !== null && $holder->serviceId !== $serviceId;
+        if ($isHeldByAnother && WhmcsServices::status($holder->serviceId) !== null) {
             return sprintf('That portal is linked to service #%d.', $holder->serviceId);
         }
         $portal = $this->client->getPrivateLabel($label->tenantId);
         $link = WhmcsSuspension::observe($link, PortalSuspension::of($portal))->with([
             'tenantId' => $label->tenantId,
             'hostname' => $label->primaryHost,
+            'domainSetup' => DomainState::toArray($portal->domainSetup),
             'attemptState' => ServiceLink::ATTEMPT_NONE,
             'attemptAt' => null,
             'lastError' => null,
         ]);
         WhmcsServices::showPortal($link);
-        $this->links->save($link);
+        $this->links->takeOver($link, $isHeldByAnother ? $holder : null);
         logActivity(sprintf(
             'Sign.net: service #%d linked to the existing portal %s, %s.',
             $serviceId,
             $link->hostname,
             $portal->owner === null ? 'which has no owner account' : 'owned by ' . $portal->owner->email,
-        ), (int) ($params['userid'] ?? 0));
-
-        return ProvisionService::SUCCESS;
-    }
-
-    /**
-     * Stops the service managing its portal, leaving the portal itself as it is. It also unlinks the
-     * portal a deleted service left on the id WHMCS has given this one, so that this service can have
-     * its own.
-     *
-     * @param array<string, mixed> $params
-     *
-     * @throws PlanException
-     */
-    public function unlinkPortal(array $params): string
-    {
-        $link = self::managing($this->links->find((int) $params['serviceid']));
-        $this->links->save($link->with([
-            'tenantId' => null,
-            'state' => ServiceLink::STATE_UNLINKED,
-            'attemptState' => ServiceLink::ATTEMPT_NONE,
-            'packageState' => ServiceLink::PACKAGE_NONE,
-            'heldWarnings' => [],
-            'heldExcess' => null,
-            'approvedAt' => null,
-            'lastError' => null,
-            'suspendAttemptAt' => null,
-            'whmcsSuspendedAt' => null,
-        ]));
-        PortalCache::forget((string) $link->tenantId);
-        logActivity(sprintf(
-            'Sign.net: service #%d unlinked from the portal %s (tenant %s); the portal itself was not changed.',
-            $link->serviceId,
-            $link->hostname,
-            (string) $link->tenantId,
         ), (int) ($params['userid'] ?? 0));
 
         return ProvisionService::SUCCESS;
@@ -223,22 +190,7 @@ final class CustomActions
      */
     private function linked(array $params): ServiceLink
     {
-        return self::managing($this->links->forService((int) $params['serviceid']));
-    }
-
-    /**
-     * @throws PlanException When the link manages no portal.
-     */
-    private static function managing(?ServiceLink $link): ServiceLink
-    {
-        if ($link === null || !$link->isLinked()) {
-            throw new PlanException('This service has no Sign.net portal.');
-        }
-        if (!$link->isLive()) {
-            throw new PlanException(PortalDeletion::MESSAGE);
-        }
-
-        return $link;
+        return ManagedPortal::link($this->links->forService((int) $params['serviceid']));
     }
 
     /**
