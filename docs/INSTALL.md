@@ -138,6 +138,10 @@ products, and every other add-on only on recurring ones: on the wrong kind, the 
 again every month, for one month only, or not at all. An add-on's billing cycle cannot be changed, so
 choose it with that in mind.
 
+Do not sell extras as WHMCS's own product add-ons with this module in their *Module Settings*. WHMCS runs the
+module for such an add-on on the service it belongs to, so suspending or ending the add-on would suspend or
+delete the customer's whole portal. The plugin refuses every command run that way.
+
 The configurable option is named `addon_<CODE>|<Name>`. Keep the part before the `|`: it is how the
 module finds the add-on, which is also why only an add-on whose code is made of the letters A to Z,
 digits, hyphens and underscores can be sold this way. Once an add-on has been attached to any

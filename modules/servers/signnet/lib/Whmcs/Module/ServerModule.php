@@ -34,6 +34,7 @@ use SignNet\Whmcs\Support\RequestOrigin;
 use SignNet\Whmcs\Support\Settings;
 use SignNet\Whmcs\Version;
 use WHMCS\Database\Capsule;
+use WHMCS\Service\Addon;
 
 /**
  * What the signnet_* functions WHMCS calls do. Every entry point answers WHMCS in its own terms
@@ -43,6 +44,8 @@ final class ServerModule
 {
     private const REQUIRED_SCOPES = [Scope::READ, Scope::PROVISION, Scope::PACKAGES];
     private const CHECK_FAILED = 'We could not check your portal\'s address right now. Please try again later.';
+    private const NOT_FOR_PRODUCT_ADDONS = 'Sign.net extras are sold as configurable options, not as product add-ons. '
+        . 'Set this add-on\'s module to none. Nothing was changed on the portal.';
 
     /**
      * The service page's buttons that wait here for any other command on the service. Those that apply its plan
@@ -287,6 +290,9 @@ final class ServerModule
      */
     public static function adminTabFields(array $params): array
     {
+        if (self::isProductAddon($params)) {
+            return ['Sign.net portal' => Html::escape(self::NOT_FOR_PRODUCT_ADDONS)];
+        }
         try {
             Schema::ensure();
             [$link, $label, $error] = self::portal($params, Patience::OnePortal);
@@ -305,10 +311,13 @@ final class ServerModule
      *
      * @param array<string, mixed> $params
      *
-     * @return array<string, mixed>
+     * @return array<string, mixed> Empty when there is nothing to show.
      */
     public static function clientArea(array $params): array
     {
+        if (self::isProductAddon($params)) {
+            return [];
+        }
         $serviceId = (int) $params['serviceid'];
         try {
             Schema::ensure();
@@ -410,6 +419,9 @@ final class ServerModule
      */
     private static function run(array $params, string $action, \Closure $work): string
     {
+        if (self::isProductAddon($params)) {
+            return self::NOT_FOR_PRODUCT_ADDONS;
+        }
         try {
             Schema::ensure();
             $result = $work();
@@ -431,6 +443,17 @@ final class ServerModule
         }
 
         return $result;
+    }
+
+    /**
+     * Whether WHMCS runs the module for a product add-on. It then passes the id of the service the add-on belongs
+     * to, whose portal the add-on must not change, suspend or delete.
+     *
+     * @param array<string, mixed> $params
+     */
+    private static function isProductAddon(array $params): bool
+    {
+        return (int) ($params['addonId'] ?? 0) > 0 || ($params['model'] ?? null) instanceof Addon;
     }
 
     /**

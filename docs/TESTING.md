@@ -961,6 +961,19 @@ p01 holds QA Pro, as its product sells.
 - [ ] In step 1, the edit form says “1 portal(s) hold this package now.”
 - [ ] After step 2, “Package” still shows “Documents 500” under “Allocated:”.
 
+**E10 · high · A product add-on leaves the portal alone**
+
+1. In **System Settings → Product Addons**, create “QA add-on”. In its Module Settings, choose “Sign.net Private
+   Label” and the package QA Starter, and set “Automated termination” to “Always”. Let QA Pro offer it.
+2. On the p01 service, add “QA add-on” with the status Active.
+3. On the add-on's own page, run “Create”, “Suspend” and “Terminate”.
+4. Open the p01 service in the console, and as the test client.
+5. Delete “QA add-on”, first from the service, then in Product Addons.
+
+- [ ] Each command of step 3 answers “Sign.net extras are sold as configurable options, not as product add-ons. Set
+  this add-on's module to none. Nothing was changed on the portal.”
+- [ ] In step 4, p01 is live on QA Pro, and the client's page shows it as before.
+
 ### F. Existing portals
 
 **F1 · high · An address Sign.net already has**
@@ -1570,6 +1583,7 @@ fails, the assumption is probably what broke.
 | WHMCS keeps whether a product is retired in `tblproducts.retired`, 1 or 0 | B16: the warning goes when QA Pro is retired |
 | WHMCS keeps the reason it suspended a service for in `tblhosting.suspendreason`, as it passed it to the module | D9 step 3: the Dashboard does not list the service |
 | Moving a service to another client keeps its `tblhosting.orderid` | G9 step 2: the refresh succeeds |
+| WHMCS passes the add-on's id, as `addonId`, when it runs the module for a product add-on | E10 step 3: each command is refused |
 | A module command is given the service's Username and Domain as the database holds them, also once the plugin has changed them | F4: after step 1 empties Username, steps 2, 3 and 5 find each portal by its address in Domain |
 | WHMCS keeps a service's Registration Date in `tblhosting.regdate` | G12 step 4: the refresh is refused |
 | WHMCS keeps the day of a cancellation request in `tblcancelrequests.date` | G6: the cron deletes p04 the day it was ordered. G13 step 2: it leaves p19 alone |
