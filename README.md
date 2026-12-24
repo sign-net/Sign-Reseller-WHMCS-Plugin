@@ -59,7 +59,7 @@ What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 |---|---|
 | Order paid (auto-setup) or **Create** | Portal created on the "Portal address" custom field (or the domain), with its owner (the client), the product's package and the add-ons the customer chose. The owner gets Sign.net's set-password email. |
 | **Suspend** / **Unsuspend** | Portal suspended with WHMCS's reason (you and Sign.net see it; the portal's own people never do), or unsuspended. A suspension Sign.net made can only be lifted by Sign.net. One made in your Sign.net console stays until you lift it there or from WHMCS's admin area: WHMCS's automatic unsuspension after a client pays leaves it. |
-| **Change Package** (upgrade, downgrade, configurable options) | Package swapped and add-on quantities changed to match. |
+| **Change Package** (upgrade, downgrade, configurable options) | Package swapped and add-on quantities changed to match, at once. Sign.net bills you for the most the portal held in the billing period: see [Plan changes](docs/INSTALL.md#plan-changes). |
 | **Terminate** | Portal deleted: you ask for it, or the cron does when the product allows it. This cannot be undone, and a hostname whose domain was connected can never be used again. |
 
 Creating is safe to repeat: a retried Create finishes what an earlier attempt started, and never
@@ -76,6 +76,9 @@ These come from Sign.net's current API:
   order is paid.
 - Sign.net limits how many live portals a reseller account can have. An order past the limit fails, and
   says so; Sign.net can raise it for you.
+- Your Sign.net bill counts the most a portal held at any one time in the billing period, so a downgrade, a
+  smaller add-on quantity or a deleted portal lowers it only from the next period. Do not offer downgrades,
+  or credit for them, on these products: [Plan changes](docs/INSTALL.md#plan-changes) says how.
 - Swapping a portal's package is not atomic: for a moment it holds none, and the credit it carried
   is written off. The plugin first checks that the new package would fit your allowance, so a change
   that has to wait for your approval leaves the portal as it is. If Sign.net then refuses the new

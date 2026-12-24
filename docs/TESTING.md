@@ -691,6 +691,17 @@ Click “Apply plan”.
 - [ ] The activity log has no new “Sign.net: Package QA1-PRO is swapped…” line.
 - [ ] After step 3, “Package” still reads “QA Pro (QA1-PRO)”, with “Add-ons: QA1-SEATS × 1”.
 
+**E7 · normal · A smaller package frees the allowance at once**
+
+1. Change the p01 service's product to QA Starter and save. Run “Change Package”, then open the Dashboard.
+2. Change the product back to QA Pro and save. Run “Change Package” again.
+
+- [ ] After step 1, “Allocated now” counts QA Starter's quantities plus the add-on's 5 seats for p01 (Documents
+  100, Seats 10, Templates 3, Notarisations 0).
+- [ ] After step 2, it is back at E3's figures.
+
+Sign.net still counts QA Pro's quantities in this billing period's bill, as INSTALL.md's “Plan changes” says.
+
 ### F. Existing portals
 
 **F1 · high · An address Sign.net already has**
@@ -922,7 +933,7 @@ On the held service, click “Approve over-allowance & retry”.
 - [ ] WHMCS's welcome email “Your Sign.net portal is ready” arrives.
 - [ ] Documents on the Dashboard shows “Over-allocated by 100”.
 
-**H3 · high · Deleting gives the allowance back**
+**H3 · high · Deleting frees the allowance**
 
 Run “Terminate” on the p06 service.
 
@@ -1035,7 +1046,7 @@ secret).
      E3 (for G1's figures).
    - Run B10 too: it checks how WHMCS 8.13's order form shows an add-on's name.
    - C8 needs the DNS record for `p01.qa2-dns.example.com`.
-3. Finish with H3, so the reseller gets its allowance back.
+3. Finish with H3, so the reseller's allowance is free again.
 
 ## What this run proves
 

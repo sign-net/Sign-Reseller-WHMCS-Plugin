@@ -22,9 +22,9 @@ use SignNet\Whmcs\Support\ErrorText;
  * Suspends, unsuspends and deletes a service's portal.
  *
  * A suspension keeps the portal's people, documents and package, so the reseller is still billed
- * for it; deleting it is what ends that. On its own, WHMCS lifts only the suspension it made, which
- * it checks with Sign.net first: one made in the Sign.net console waits for an administrator, and
- * one made by Sign.net for Sign.net.
+ * for it; deleting it ends that, from the next billing period. On its own, WHMCS lifts only the
+ * suspension it made, which it checks with Sign.net first: one made in the Sign.net console waits
+ * for an administrator, and one made by Sign.net for Sign.net.
  *
  * A portal deleted in Sign.net already has nothing left to suspend or delete, so WHMCS may go on to
  * mark its service so. Unsuspending such a service, which the client may just have paid for, is

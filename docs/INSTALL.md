@@ -98,9 +98,9 @@ Label*, and add two text custom fields: `Portal address` (required, shown on the
 Open **Addons → Sign.net Reseller → Add-ons**. Create one with **New add-on** (for example 5 extra
 seats). Then click **Configurable option** on its row, set the most units one order can take (1 or
 more: WHMCS reads 0 as no limit), tick the products that offer it, and click **Create configurable
-option**. The customer chooses a quantity when ordering or upgrading, and the module attaches that
-many units to their portal. To stop selling an add-on, open its **Configurable option** again,
-untick every product, and click **Save**.
+option**. The customer chooses a quantity when ordering, or later if you allow it (see
+[Plan changes](#plan-changes)), and the module attaches that many units to their portal. To stop selling
+an add-on, open its **Configurable option** again, untick every product, and click **Save**.
 
 The configurable option is named `addon_<CODE>|<Name>`. Keep the part before the `|`: it is how the
 module finds the add-on, which is also why only an add-on whose code is made of the letters A to Z,
@@ -166,12 +166,35 @@ run **Create** again.
 An upgrade or a change of add-ons is held the same way, and the portal keeps the plan it has until you
 approve the change, or ask Sign.net to raise your allowance and click **Apply plan**.
 
+### Plan changes
+
+A new package or add-on quantity reaches the portal as soon as WHMCS runs **Change Package**: when a
+customer's upgrade order is paid, or when you run it yourself.
+
+Your Sign.net bill does not follow it down. For each item, a billing period counts the most the portal
+held at any one time in it, its package and add-ons together, or what the portal used if that is more.
+So a smaller package, fewer add-ons or a deleted portal frees your allowance straight away, but lowers
+your bill only from the next period. Moving between two packages counts the larger one, never both. The
+period is that of your own Sign.net plan, which the dashboard shows, not the customer's billing cycle.
+
+WHMCS works the other way: when a customer downgrades, it credits them for the unused time at the old
+price. To avoid paying Sign.net for a package you have already refunded:
+
+- On each product's **Upgrades** tab, choose only products with larger packages.
+- Leave **Configurable Options** on that tab unticked, unless customers may change their add-ons
+  themselves: it lets them lower a quantity as well as raise it.
+- Turn off **Credit on Downgrade** (**System Settings → General Settings → Credit**). It applies to every
+  product in your WHMCS, not only these.
+
+You can still move a customer to a smaller package yourself, on the service page.
+
 ### Suspensions
 
 Suspending signs everyone on the portal out and blocks sign-in. Their documents and the package are
-kept, so you are still billed for the portal; terminating is what ends that. WHMCS's suspension
-reason is passed to Sign.net, where you and Sign.net staff can see it; the portal's people never
-do. If Sign.net itself suspended a portal, Unsuspend explains that only Sign.net can lift it.
+kept, so you are still billed for the portal; terminating ends that, from your next Sign.net billing
+period. WHMCS's suspension reason is passed to Sign.net, where you and Sign.net staff can see it; the
+portal's people never do. If Sign.net itself suspended a portal, Unsuspend explains that only Sign.net
+can lift it.
 
 WHMCS lifts on its own only the suspension it made. Before WHMCS's automatic unsuspension, for
 example once the client pays an overdue invoice, the plugin reads the portal from Sign.net, and it
