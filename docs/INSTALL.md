@@ -145,7 +145,9 @@ add-ons, users, and the domain with any DNS records still missing. They also lis
 needs you, for example a held order, a failed call, or WHMCS saying *Active* while the portal is
 suspended. The fields refresh at most once a minute. While Sign.net is rate limiting, failing or out
 of reach, this page and the client area wait before asking again: a minute, or as long as Sign.net
-asks, up to an hour. **Refresh from Sign.net** reads them now.
+asks, up to an hour. **Refresh from Sign.net** reads them now. Neither page waits long for an answer:
+the client area gives up after ten seconds, and this page after 25. They then show what WHMCS knows of
+the portal.
 
 | Button | Use it when |
 |---|---|

@@ -40,7 +40,7 @@ final class PackagesPage implements Page
     private function listing(AdminRequest $request, string $notice = ''): string
     {
         try {
-            $packages = $this->server->client()->listPackages();
+            $packages = $this->server->pageClient()->listPackages();
         } catch (\Exception $error) {
             return $notice . AdminHtml::alert('danger', ErrorText::describe($error));
         }
@@ -76,7 +76,7 @@ final class PackagesPage implements Page
     private function editForm(AdminRequest $request, string $packageId): string
     {
         try {
-            $package = $this->server->client()->getPackage($packageId);
+            $package = $this->server->pageClient()->getPackage($packageId);
         } catch (\Exception $error) {
             return $this->listing($request, AdminHtml::alert('danger', ErrorText::describe($error)));
         }

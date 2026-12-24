@@ -79,6 +79,16 @@ final class DbTokenStoreTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function itWaitsForAnotherRequestAsLongAsItIsTold(): void
+    {
+        $server = FakeMysqlConnection::open('whmcs', new \ArrayObject());
+
+        (new DbTokenStore(5))->withLock(self::FINGERPRINT, static fn (): bool => true);
+
+        self::assertSame([5], $server->lockWaits);
+    }
+
+    #[Test]
     public function aCallThatWaitedInVainForAnotherRequestsTokenNeverLeft(): void
     {
         $store = new DbTokenStore();

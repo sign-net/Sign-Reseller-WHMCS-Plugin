@@ -13,6 +13,9 @@ use WHMCS\Database\Capsule;
  */
 final class FakeMysqlConnection extends MySqlConnection
 {
+    /** @var list<int> How many seconds each lock it asked for might be waited for. */
+    public array $lockWaits = [];
+
     /**
      * @param \ArrayObject<string, self> $heldLocks The server's: a lock's name => the connection holding it.
      */
@@ -26,15 +29,15 @@ final class FakeMysqlConnection extends MySqlConnection
      *
      * @param \ArrayObject<string, self> $heldLocks
      */
-    public static function open(string $database, \ArrayObject $heldLocks): void
+    public static function open(string $database, \ArrayObject $heldLocks): self
     {
+        $connection = new self($database, $heldLocks);
         $capsule = new Capsule();
         $capsule->addConnection(['driver' => 'mysql']);
-        $capsule->getDatabaseManager()->extend(
-            'default',
-            static fn (): self => new self($database, $heldLocks),
-        );
+        $capsule->getDatabaseManager()->extend('default', static fn (): self => $connection);
         $capsule->setAsGlobal();
+
+        return $connection;
     }
 
     /**
@@ -45,6 +48,7 @@ final class FakeMysqlConnection extends MySqlConnection
     public function selectOne($query, $bindings = [], $useReadPdo = true): object
     {
         $name = (string) $bindings[0];
+        $this->lockWaits[] = (int) $bindings[1];
         $this->heldLocks[$name] ??= $this;
 
         return (object) ['acquired' => $this->heldLocks[$name] === $this ? 1 : 0];

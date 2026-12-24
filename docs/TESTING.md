@@ -1030,18 +1030,22 @@ secret).
 **I4 · normal · When Sign.net cannot be reached**
 
 1. Order and pay QA Starter on `p15.qa1.example.com`, and note the service's id.
-2. In the server from A2, change the Hostname to `signnet.invalid`, and save.
+2. In the server from A2, change the Hostname to `192.0.2.1`, an address where nothing answers, and save.
 3. A minute later, open the service as the test client, and reload the page twice.
 4. Open the service in the admin area.
-5. Put the server's Hostname back and save. On the service, click “Refresh from Sign.net”, then terminate p15.
+5. Open the addon's Dashboard.
+6. Put the server's Hostname back and save. On the service, click “Refresh from Sign.net”, then terminate p15.
 
-- [ ] In step 3, the page says “We could not load your portal's details right now. Please try again later.” It
-  shows Status “Unavailable”, and p15's address as plain text.
+- [ ] In step 3, the page opens within ten seconds, and each reload at once. It says “We could not load your
+  portal's details right now. Please try again later.” It shows Status “Unavailable”, and p15's address as
+  plain text.
 - [ ] The activity log has one entry for step 3: “Sign.net: the client area could not show the portal of service
   #<id>: Could not reach Sign.net: …”.
 - [ ] In step 4, “Sign.net portal” still links to the address, and “Portal status” reads “Unavailable” with the
   same reason.
-- [ ] In step 5, both succeed.
+- [ ] In step 5, the page opens within ten seconds, and says “Could not reach Sign.net: …” in place of the
+  allowance.
+- [ ] In step 6, both succeed.
 
 ### J. WHMCS 9.0
 

@@ -81,6 +81,9 @@ committed, in the files or in any commit a change adds.
   lowers how many orders a minute WHMCS can take. Pages read a portal through `Module\PortalCache`,
   which remembers a failed read for a while too, so reloading a page while Sign.net cannot answer
   does not spend them.
+- **Pages wait briefly for Sign.net.** Whatever a page shows is read with a page's `Patience`, which
+  gives up within seconds and never asks twice for what was too slow. Only a command waits longer: one
+  given up too soon may have been carried out all the same.
 - **ConfigOptions are positional.** WHMCS stores them as `configoption1..N`: only ever append.
 - **The plugin's tables are never dropped.** `Db\Schema::install()` is idempotent and only adds.
 - **Read query rows through `Db\Rows`**; PHPStan rejects property access on the untyped objects the

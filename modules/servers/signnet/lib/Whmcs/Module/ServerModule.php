@@ -16,6 +16,7 @@ use SignNet\Whmcs\Db\Schema;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
 use SignNet\Whmcs\Db\WhmcsServices;
+use SignNet\Whmcs\Patience;
 use SignNet\Whmcs\Provisioning\InvalidOrderException;
 use SignNet\Whmcs\Provisioning\LifecycleService;
 use SignNet\Whmcs\Provisioning\PlanException;
@@ -238,7 +239,7 @@ final class ServerModule
     public static function customAction(array $params, string $action): string
     {
         return self::run($params, $action, static function () use ($params, $action): string {
-            $actions = self::customActions($params);
+            $actions = self::customActions($params, Patience::Command);
 
             return match ($action) {
                 'applyPlan' => self::changed($params, self::provisioning($params)->applyPlan($params)),
@@ -262,7 +263,7 @@ final class ServerModule
     {
         try {
             Schema::ensure();
-            [$link, $label, $error] = self::portal($params);
+            [$link, $label, $error] = self::portal($params, Patience::OnePortal);
 
             return AdminTab::fields($link, $label, $error, WhmcsServices::status((int) $params['serviceid']));
         } catch (\Throwable $exception) {
@@ -285,7 +286,7 @@ final class ServerModule
         $serviceId = (int) $params['serviceid'];
         try {
             Schema::ensure();
-            [$link, $label, $error] = self::portal($params);
+            [$link, $label, $error] = self::portal($params, Patience::Page);
             $variables = ClientAreaView::variables(
                 $serviceId,
                 $link,
@@ -327,7 +328,7 @@ final class ServerModule
         $result = self::run(
             $params,
             'checkDomain',
-            static fn (): string => self::customActions($params)->checkDomain($params),
+            static fn (): string => self::customActions($params, Patience::OnePortal)->checkDomain($params),
         );
         if (in_array($result, [ProvisionService::SUCCESS, CustomActions::CHECK_LATER], true)) {
             return $result;
@@ -440,7 +441,7 @@ final class ServerModule
      *
      * @throws OrphanedLinkException
      */
-    private static function portal(array $params): array
+    private static function portal(array $params, Patience $patience): array
     {
         $links = new ServiceRepository();
         $link = $links->forService((int) $params['serviceid']);
@@ -448,7 +449,7 @@ final class ServerModule
             return [$link, null, null];
         }
         try {
-            $client = ClientFactory::fromParams($params);
+            $client = ClientFactory::fromParams($params, $patience);
 
             return [$link, PortalCache::ofServer($params)->get($client, (string) $link->tenantId), null];
         } catch (PrivateLabelGoneException) {
@@ -463,10 +464,10 @@ final class ServerModule
     /**
      * @param array<string, mixed> $params
      */
-    private static function customActions(array $params): CustomActions
+    private static function customActions(array $params, Patience $patience): CustomActions
     {
         return new CustomActions(
-            ClientFactory::fromParams($params),
+            ClientFactory::fromParams($params, $patience),
             new ServiceRepository(),
             PortalCache::ofServer($params),
         );
@@ -502,7 +503,7 @@ final class ServerModule
     private static function catalogueClient(array $params): ResellerClient
     {
         if (trim((string) ($params['serverhostname'] ?? '')) !== '') {
-            return ClientFactory::fromParams($params);
+            return ClientFactory::fromParams($params, Patience::Page);
         }
         $serverId = Settings::load()->defaultServerId() ?? (int) (Rows::first(
             Capsule::table('tblservers')->where('type', Version::MODULE)->where('disabled', 0)->orderBy('id'),
@@ -514,6 +515,6 @@ final class ServerModule
             );
         }
 
-        return ClientFactory::fromServerId($serverId);
+        return ClientFactory::fromServerId($serverId, Patience::Page);
     }
 }

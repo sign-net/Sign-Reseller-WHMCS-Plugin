@@ -31,7 +31,7 @@ final class ConfigOptionActions
     public function render(AdminRequest $request, string $addonId): string
     {
         try {
-            $addon = $this->server->client()->getAddon($addonId);
+            $addon = $this->server->pageClient()->getAddon($addonId);
         } catch (\Exception $error) {
             return AdminHtml::alert('danger', ErrorText::describe($error))
                 . AdminHtml::link($request->url('addons'), 'Back to add-ons', 'btn btn-default');

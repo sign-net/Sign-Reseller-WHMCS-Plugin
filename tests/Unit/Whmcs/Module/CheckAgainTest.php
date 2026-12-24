@@ -87,8 +87,9 @@ final class CheckAgainTest extends ModuleTestCase
             'GET https://' . self::API_HOST . R::LABEL . ' got no response: cURL error 28: Operation timed out',
             true,
             'req-1',
+            timedOut: true,
         );
-        $this->transport->queue($lost, $lost, $lost);
+        $this->transport->queue($lost);
 
         $answer = signnet_checkDomain($this->params());
 

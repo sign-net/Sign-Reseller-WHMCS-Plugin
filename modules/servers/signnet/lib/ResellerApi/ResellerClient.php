@@ -75,7 +75,7 @@ final class ResellerClient
         $this->tokens = new TokenProvider($config, $transport, $tokenStore, $clock, $sleeper);
         $this->authorized = new AuthorizedSender(
             new RequestFactory($config),
-            new RequestSender($transport, new ErrorMapper($clock), $sleeper),
+            new RequestSender($transport, new ErrorMapper($clock), $sleeper, $config->retriesTimeouts),
             $this->tokens,
             $clock,
         );

@@ -40,7 +40,7 @@ final class AddonsPage implements Page
     private function listing(AdminRequest $request, string $notice = ''): string
     {
         try {
-            $addons = $this->server->client()->listAddons();
+            $addons = $this->server->pageClient()->listAddons();
         } catch (\Exception $error) {
             return $notice . AdminHtml::alert('danger', ErrorText::describe($error));
         }
@@ -76,7 +76,7 @@ final class AddonsPage implements Page
     private function editForm(AdminRequest $request, string $addonId): string
     {
         try {
-            $addon = $this->server->client()->getAddon($addonId);
+            $addon = $this->server->pageClient()->getAddon($addonId);
         } catch (\Exception $error) {
             return $this->listing($request, AdminHtml::alert('danger', ErrorText::describe($error)));
         }

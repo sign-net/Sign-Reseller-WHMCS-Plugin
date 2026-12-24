@@ -27,7 +27,7 @@ final class ProductActions
     public function render(AdminRequest $request, string $packageId): string
     {
         try {
-            $package = $this->server->client()->getPackage($packageId);
+            $package = $this->server->pageClient()->getPackage($packageId);
         } catch (\Exception $error) {
             return AdminHtml::alert('danger', ErrorText::describe($error))
                 . AdminHtml::link($request->url('packages'), 'Back to packages', 'btn btn-default');

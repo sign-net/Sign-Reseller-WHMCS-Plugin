@@ -20,6 +20,13 @@ use WHMCS\Database\Capsule;
  */
 final class DbTokenStore implements TokenStore
 {
+    /**
+     * @param int $lockTimeout Seconds to wait for another request that is changing the token.
+     */
+    public function __construct(private readonly int $lockTimeout = 15)
+    {
+    }
+
     public function get(string $fingerprint): ?AccessToken
     {
         $row = $this->row($fingerprint);
@@ -78,7 +85,11 @@ final class DbTokenStore implements TokenStore
 
     public function withLock(string $fingerprint, callable $callback): mixed
     {
-        $result = NamedLock::run('token:' . $fingerprint, 15, static fn (): array => [$callback()]);
+        $result = NamedLock::run(
+            'token:' . $fingerprint,
+            $this->lockTimeout,
+            static fn (): array => [$callback()],
+        );
         if ($result === null) {
             throw new TransportException(
                 'Another process is refreshing the Sign.net access token; try again shortly.',
