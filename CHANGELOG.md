@@ -42,6 +42,9 @@ Notable changes to the plugin, newest first. The format follows
   earlier versions did not know, so Terminate failed every time and the service page showed only a
   code. **Terminate** and **Suspend** succeed for such a portal, every other command says to run Create
   or Terminate, and the dashboard lists the service while its client is still billed.
+- An API key that may only be used from certain addresses is explained when this server's address is not
+  one of them. The plugin waits five minutes before asking again, so it no longer uses up the limit on
+  token requests and hides the reason.
 - With several Sign.net servers, the dashboard compares each portal with its own server's list. It used
   to list every portal of the other servers as missing.
 - A portal Sign.net has moved to another reseller account is no longer reported as deleted.

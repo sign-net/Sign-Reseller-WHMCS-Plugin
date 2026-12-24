@@ -17,6 +17,8 @@ final class ErrorCode
     public const INVALID_CLIENT = 'invalid_client';
     public const UNAUTHORIZED = 'unauthorized';
     public const FORBIDDEN = 'forbidden';
+    public const ACCESS_DENIED = 'access_denied';
+    public const IP_NOT_ALLOWED = 'ip_not_allowed';
     public const INSUFFICIENT_SCOPE = 'insufficient_scope';
     public const SESSION_REQUIRED = 'session_required';
     public const INVALID_JSON = 'invalid_json';

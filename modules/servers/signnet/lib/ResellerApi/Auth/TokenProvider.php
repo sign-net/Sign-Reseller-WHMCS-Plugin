@@ -8,6 +8,7 @@ use SignNet\ResellerApi\ClientConfig;
 use SignNet\ResellerApi\Exception\ApiException;
 use SignNet\ResellerApi\Exception\AuthenticationException;
 use SignNet\ResellerApi\Exception\ErrorCode;
+use SignNet\ResellerApi\Exception\ForbiddenException;
 use SignNet\ResellerApi\Exception\RateLimitedException;
 use SignNet\ResellerApi\Http\Transport;
 use SignNet\ResellerApi\Internal\ErrorMapper;
@@ -26,16 +27,18 @@ use SignNet\ResellerApi\Support\SystemSleeper;
  * left, otherwise a new one. Minting runs under the store's lock and re-reads the store first,
  * so processes that race for a token mint once between them.
  *
- * The token endpoint allows five calls per 15 minutes per IP, so after invalid_client minting
- * pauses for five minutes, and after a 429 until the Retry-After time. While paused, minting
- * throws without calling the network.
+ * The token endpoint allows five calls per 15 minutes per IP, so minting pauses for five minutes
+ * after a key is refused (invalid_client, or access_denied when it may not be used from this
+ * address), and after a 429 until the Retry-After time. While paused, minting throws without calling
+ * the network.
  */
 final class TokenProvider
 {
     private const TOKEN_PATH = '/api/v1/auth/token';
-    private const INVALID_CLIENT_BLOCK_SECONDS = 300;
+    private const REFUSED_KEY_BLOCK_SECONDS = 300;
     private const TOKEN_RATE_LIMIT_WINDOW_SECONDS = 900;
     private const BLOCK_REASON_INVALID_CLIENT = ErrorCode::INVALID_CLIENT;
+    private const BLOCK_REASON_ACCESS_DENIED = ErrorCode::ACCESS_DENIED;
     private const BLOCK_REASON_RATE_LIMITED = 'rate_limited';
     private const BEARER_TOKEN_PATTERN = '/^[A-Za-z0-9\-._~+\/]+=*$/D';
 
@@ -65,6 +68,7 @@ final class TokenProvider
      * @param bool $forceRefresh Mint a new token even if the stored one is still usable.
      *
      * @throws AuthenticationException When the key is refused, or minting is paused because it was.
+     * @throws ForbiddenException When the key may not be used from this address, or minting is paused because of that.
      * @throws RateLimitedException When the token endpoint is rate limited, or minting is paused because it was.
      * @throws ApiException
      */
@@ -139,7 +143,12 @@ final class TokenProvider
             $response = $this->sender->send($request);
         } catch (AuthenticationException $exception) {
             if ($exception->errorCode === ErrorCode::INVALID_CLIENT) {
-                $this->block(self::INVALID_CLIENT_BLOCK_SECONDS, self::BLOCK_REASON_INVALID_CLIENT);
+                $this->block(self::REFUSED_KEY_BLOCK_SECONDS, self::BLOCK_REASON_INVALID_CLIENT);
+            }
+            throw $exception;
+        } catch (ForbiddenException $exception) {
+            if ($exception->errorCode === ErrorCode::ACCESS_DENIED) {
+                $this->block(self::REFUSED_KEY_BLOCK_SECONDS, self::BLOCK_REASON_ACCESS_DENIED);
             }
             throw $exception;
         } catch (RateLimitedException $exception) {
@@ -164,28 +173,28 @@ final class TokenProvider
             return;
         }
 
-        $pausedUntil = gmdate('Y-m-d H:i:s', $blockedUntil) . ' UTC';
-        if ($this->store->blockReason($this->fingerprint) === self::BLOCK_REASON_INVALID_CLIENT) {
-            throw new AuthenticationException(
-                sprintf(
-                    'Token minting for this Sign.net API key is paused until %s because the key was refused '
-                    . '(invalid_client).',
-                    $pausedUntil,
-                ),
+        $paused = sprintf(
+            'Token minting for this Sign.net API key is paused until %s UTC because ',
+            gmdate('Y-m-d H:i:s', $blockedUntil),
+        );
+
+        throw match ($this->store->blockReason($this->fingerprint)) {
+            self::BLOCK_REASON_INVALID_CLIENT => new AuthenticationException(
+                $paused . 'the key was refused (invalid_client).',
                 null,
                 ErrorCode::INVALID_CLIENT,
-            );
-        }
-
-        throw new RateLimitedException(
-            sprintf(
-                'Token minting for this Sign.net API key is paused until %s because the token endpoint '
-                . 'rate limit was reached.',
-                $pausedUntil,
             ),
-            $blockedUntil - $now,
-            null,
-        );
+            self::BLOCK_REASON_ACCESS_DENIED => new ForbiddenException(
+                $paused . 'the key may not be used from this address (access_denied).',
+                null,
+                ErrorCode::ACCESS_DENIED,
+            ),
+            default => new RateLimitedException(
+                $paused . 'the token endpoint rate limit was reached.',
+                $blockedUntil - $now,
+                null,
+            ),
+        };
     }
 
     private function block(int $seconds, string $reason): void

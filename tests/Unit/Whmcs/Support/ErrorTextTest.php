@@ -21,6 +21,9 @@ use SignNet\Whmcs\Support\ErrorText;
 
 final class ErrorTextTest extends TestCase
 {
+    private const ALLOW_ADDRESS = 'Add the address this server connects from to the key\'s allowed addresses, or use a '
+        . 'key without that limit.';
+
     /**
      * @return iterable<string, array{ApiException, string}>
      */
@@ -45,6 +48,20 @@ final class ErrorTextTest extends TestCase
             'Sign.net refused: this is not in the reseller account the server\'s API key belongs to. Check that the '
                 . 'server holds the right account\'s key. If Sign.net has moved the portal to another account, unlink '
                 . 'it from its service.',
+        ];
+        yield 'key refused at this address' => [
+            new ForbiddenException('x', 403, 'access_denied'),
+            'The Sign.net API key may only be used from certain addresses, and this WHMCS server\'s is not one of '
+                . 'them. ' . self::ALLOW_ADDRESS,
+        ];
+        yield 'token refused at this address' => [
+            new ForbiddenException('x', 403, 'ip_not_allowed'),
+            'The Sign.net API key may only be used from certain addresses, and this WHMCS server\'s is not one of '
+                . 'them. ' . self::ALLOW_ADDRESS,
+        ];
+        yield 'key paused after a refusal at this address' => [
+            new ForbiddenException('Token minting is paused until <time>.', null, 'access_denied'),
+            'Token minting is paused until <time>. ' . self::ALLOW_ADDRESS,
         ];
         yield 'a deleted portal' => [
             new PrivateLabelGoneException('x', 404, 'account_gone'),

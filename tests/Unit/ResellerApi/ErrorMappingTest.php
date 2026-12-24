@@ -91,6 +91,12 @@ final class ErrorMappingTest extends ClientTestCase
             ForbiddenException::class,
             'session_required',
         ];
+        yield '403 IP_NOT_ALLOWED' => [
+            403,
+            $refusal('IP_NOT_ALLOWED'),
+            ForbiddenException::class,
+            'ip_not_allowed',
+        ];
         yield '404 ACCOUNT_GONE' => [
             404,
             $refusal('ACCOUNT_GONE'),

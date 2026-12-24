@@ -11,6 +11,7 @@ use SignNet\ResellerApi\Auth\TokenStore;
 use SignNet\ResellerApi\ClientConfig;
 use SignNet\ResellerApi\Exception\AuthenticationException;
 use SignNet\ResellerApi\Exception\ErrorCode;
+use SignNet\ResellerApi\Exception\ForbiddenException;
 use SignNet\ResellerApi\Exception\RateLimitedException;
 use SignNet\ResellerApi\Exception\ServerException;
 use SignNet\ResellerApi\Exception\TransportException;
@@ -127,6 +128,31 @@ final class TokenProviderTest extends ApiTestCase
         $this->clock->advance(299);
         $paused = $this->catchAuthentication(static fn () => $provider->token());
         self::assertSame(ErrorCode::INVALID_CLIENT, $paused->errorCode);
+        self::assertNull($paused->httpStatus);
+        self::assertCount(1, $this->transport->requests());
+
+        $this->clock->advance(1);
+        $this->queueTokenResponse();
+        self::assertSame(self::MINTED_TOKEN, $provider->token()->token);
+    }
+
+    #[Test]
+    public function itPausesMintingForFiveMinutesWhenTheKeyMayNotBeUsedFromHere(): void
+    {
+        $this->transport->queueJson(403, [
+            'error' => 'access_denied',
+            'error_description' => 'This API key cannot be used from this address.',
+        ]);
+        $provider = $this->provider();
+
+        $first = $this->catchForbidden(static fn () => $provider->token());
+        self::assertSame(ErrorCode::ACCESS_DENIED, $first->errorCode);
+        self::assertSame(403, $first->httpStatus);
+        self::assertSame($this->clock->now() + 300, $this->store->blockedUntil($this->fingerprint()));
+
+        $this->clock->advance(299);
+        $paused = $this->catchForbidden(static fn () => $provider->token());
+        self::assertSame(ErrorCode::ACCESS_DENIED, $paused->errorCode);
         self::assertNull($paused->httpStatus);
         self::assertCount(1, $this->transport->requests());
 
@@ -326,6 +352,16 @@ final class TokenProviderTest extends ApiTestCase
             return $exception;
         }
         self::fail('Expected an AuthenticationException.');
+    }
+
+    private function catchForbidden(callable $call): ForbiddenException
+    {
+        try {
+            $call();
+        } catch (ForbiddenException $exception) {
+            return $exception;
+        }
+        self::fail('Expected a ForbiddenException.');
     }
 
     private function catchRateLimited(callable $call): RateLimitedException

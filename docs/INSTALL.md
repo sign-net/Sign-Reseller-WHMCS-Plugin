@@ -11,6 +11,9 @@ day-to-day operation. It assumes WHMCS 8.13 LTS or 9.0.
   Sign.net reseller console, and each key is shown only once;
 - a Sign.net plan on your reseller account. Without one, Sign.net refuses to assign packages.
 
+If the key may only be used from certain addresses, the address your WHMCS server connects from must
+be one of them.
+
 ## 1. Upload the files
 
 Download `signnet-whmcs-plugin-<version>.zip` from the
@@ -219,10 +222,15 @@ Otherwise change the service's portal address first.
   belongs to with **Link existing portal**.
 - **"The API key lacks a scope"**: create a key with all three scopes and paste it into the server's
   Password field.
+- **"The Sign.net API key may only be used from certain addresses…"**: the key is limited to a list of
+  addresses, and Sign.net saw your WHMCS server call from another. Add that address to the key's list,
+  or use a key without one. A hosting provider may send your server's calls from an address other than
+  your website's; they can tell you which.
 - **Token minting is paused**: Sign.net allows five tokens per fifteen minutes per address, and the
   plugin shares one token across WHMCS. A refused key is paused for five minutes at that address:
   correct the key or the hostname and run **Test Connection**, which tries a corrected one straight
-  away. A pause because that limit was reached lasts until the time the message gives.
+  away. A key refused because of your server's address is paused for five minutes too. A pause because
+  that limit was reached lasts until the time the message gives.
 
 ## Upgrading
 

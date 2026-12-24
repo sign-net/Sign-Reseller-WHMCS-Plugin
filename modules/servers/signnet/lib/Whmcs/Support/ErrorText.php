@@ -95,6 +95,7 @@ final class ErrorText
     private static function forbidden(ForbiddenException $error): string
     {
         return match ($error->errorCode) {
+            ErrorCode::ACCESS_DENIED, ErrorCode::IP_NOT_ALLOWED => self::addressRefused($error),
             ErrorCode::INSUFFICIENT_SCOPE => 'The Sign.net API key lacks a scope this needs. Use a key with '
                 . 'reseller:read, reseller:provision and reseller:packages.',
             ErrorCode::FORBIDDEN => 'Sign.net refused: this is not in the reseller account the server\'s API key '
@@ -104,6 +105,19 @@ final class ErrorText
                 . 'console, not from an API key.',
             default => 'Sign.net refused this (' . self::code($error) . ').',
         };
+    }
+
+    /**
+     * A key can be limited to certain addresses. No HTTP status means minting is paused after such a refusal.
+     */
+    private static function addressRefused(ForbiddenException $error): string
+    {
+        return ($error->httpStatus === null
+            ? $error->getMessage()
+            : 'The Sign.net API key may only be used from certain addresses, and this WHMCS server\'s is not one of '
+                . 'them.')
+            . ' Add the address this server connects from to the key\'s allowed addresses, or use a key without '
+            . 'that limit.';
     }
 
     private static function rateLimited(RateLimitedException $error): string
