@@ -66,10 +66,11 @@ Use these values, so the messages you see match this guide.
 1. **Ask Sign.net for a test reseller.** It should exist only for testing, and have:
    - a Sign.net plan billed Monthly that includes Documents 2000, Seats 100, Templates 50 and Notarisations 100;
    - the primary host `reseller.qa1.example.com`, which needs no DNS for this run;
-   - the first mailbox as its owner, able to sign in to the reseller console. Sign.net's set-password link
-     opens on the primary host, so while that host has no DNS, ask Sign.net to set an initial password instead.
-2. **Create the API keys.** Open the reseller console, sign in as the owner, and click “Keys” under “API” in the
-   sidebar. The page is headed “API Keys”.
+   - the first mailbox as its owner. Sign.net emails it a link that sets the owner's password on the reseller
+     console.
+2. **Create the API keys.** Open the reseller console and sign in as the owner. After the password it asks for the
+   code it has just emailed to the first mailbox, or for a passkey once the owner has one. Click “Keys” under “API” in
+   the sidebar. The page is headed “API Keys”.
    - **The full key**: “Read (list private labels, usage)” is already ticked. Also tick “Provision
      (create/manage private labels)” and “Packages (author your catalogue, assign it to a label)”, then click
      “Create key”. Copy the key shown under “Your new secret — copy it now, it will not be shown again:”. It
@@ -77,7 +78,8 @@ Use these values, so the messages you see match this guide.
    - **The read-only key**: untick “Provision (create/manage private labels)” and “Packages (author your
      catalogue, assign it to a label)”, so only “Read (list private labels, usage)” is ticked, and click
      “Create key” again. A4 uses this key.
-3. On the console's Dashboard, note the “Package quota” card. B1 compares WHMCS's figures with it.
+3. On the console's Dashboard, note the card with your plan's quota: “Package quota”, or “Your sign.net plan” on
+   newer versions of the console. B1 compares WHMCS's figures with it.
 
 ### In WHMCS
 
@@ -192,7 +194,7 @@ Open Addons → Sign.net Reseller → Dashboard.
   dates from one month ago to today (UTC).
 - [ ] A table lists Documents, Seats, Templates and Notarisations under “Included”, “Allocated now”, “Used
   outside packages”, “Remaining” and “Used”.
-  The figures match the console's “Package quota” card, which calls Documents “Documents sent”. “Used outside
+  The figures match the quota card on the console, which calls Documents “Documents sent”. “Used outside
   packages” is the card's “Also taken from your allowance” figures added together, or 0 where it shows none.
 - [ ] “API key” shows “Environment: Test”, since a staging key starts `snk_test_`, and all three scopes read
   “Granted”.
@@ -468,7 +470,8 @@ As the test client, open the service.
 - [ ] The portal opens, using the primary colour from A5.
 - [ ] The browser tab's title ends with `Tom & Jerry's "QA" <1> &amp;`, exactly as typed: the portal takes it from
   the name Sign.net holds.
-- [ ] “Theme and people” in the client area opens the portal's Organisation page.
+- [ ] “Theme and people” in the client area opens the portal's own page for its organisation, where the owner can
+  change its colours.
 
 **C10 · high · Create is safe to repeat**
 
@@ -477,7 +480,7 @@ On the active service, run Module Commands → “Create”.
 - [ ] It succeeds, and nothing changes: the console still lists one portal on p01.
 - [ ] The activity log has no second “created” entry.
 
-**C11 · high · An address is used only once**
+**C11 · high · An address in use is refused**
 
 As the test client, order QA Starter again with Portal address `p01.qa1-dns.example.com`.
 
@@ -495,8 +498,8 @@ Run Module Commands → “Suspend”, with the reason `QA suspension test`.
 - [ ] The client area shows “Suspended” and “Your portal is suspended, so nobody can sign in to it. Please
   contact us.” It has no “Open portal” button.
 - [ ] On the portal, the owner has been signed out:
-  - signing in with the right password says “This portal is suspended. Please contact your provider.”;
-  - a wrong password says “Invalid email or password”.
+  - signing in with the right password is refused, and the page says the portal is suspended;
+  - with a wrong password, it says only that the email or password is wrong.
 - [ ] The console's Accounts list shows “Suspended by you” beside the address. Opening the row shows, under
   “Suspension”, “Since <date> · Reason: QA suspension test”.
 
