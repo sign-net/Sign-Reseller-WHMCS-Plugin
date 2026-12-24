@@ -8,7 +8,9 @@ namespace SignNet\Whmcs\Admin;
  * One request to the addon's pages: which page and action, and what the administrator submitted.
  *
  * WHMCS HTML-encodes request variables before a module sees them, so values are decoded here and
- * what the administrator typed ("Docs & Seats") is what reaches Sign.net.
+ * what the administrator typed ("Docs & Seats") is what reaches Sign.net. A browser counts a line
+ * break as one character but submits two (CR LF), so a text it accepts would be over Sign.net's
+ * limit: line breaks are kept as one.
  */
 final class AdminRequest
 {
@@ -98,6 +100,8 @@ final class AdminRequest
             return (string) $value;
         }
 
-        return is_string($value) ? trim(htmlspecialchars_decode($value, ENT_QUOTES)) : '';
+        return is_string($value)
+            ? trim(str_replace("\r\n", "\n", htmlspecialchars_decode($value, ENT_QUOTES)))
+            : '';
     }
 }

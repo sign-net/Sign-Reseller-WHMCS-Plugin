@@ -106,6 +106,27 @@ final class PackagesPageTest extends AdminPageTestCase
     }
 
     #[Test]
+    public function itCountsALineBreakInADescriptionOnceAsTheBrowserAndSignNetDo(): void
+    {
+        // 1,024 characters to the browser, which submits each of the two line breaks as CR LF.
+        $lines = [str_repeat('a', 500), str_repeat('b', 500), str_repeat('c', 22)];
+        $this->queueToken();
+        $this->transport->queueData(['id' => 'pkg-9']);
+        $this->transport->queueData(R::packageList());
+
+        $this->post(
+            ['page' => 'packages', 'action' => 'create'],
+            ['description' => implode("\r\n", $lines)] + self::newPackage([
+                'seats' => ['included' => '10', 'bundle_size' => '', 'bundle_price' => ''],
+            ]),
+        );
+
+        $description = $this->bodySentTo(R::CREATE_PACKAGE_CALL)['description'];
+        self::assertSame(implode("\n", $lines), $description);
+        self::assertSame(1024, strlen($description));
+    }
+
+    #[Test]
     public function itKeepsTheFormWhenSignNetRefusesThePackage(): void
     {
         $this->queueToken();
@@ -228,6 +249,27 @@ final class PackagesPageTest extends AdminPageTestCase
         ]);
 
         self::assertSame(['id' => 'pkg-1', 'name' => 'Starter Plus'], $this->bodySentTo(R::updatePackageCall()));
+    }
+
+    #[Test]
+    public function aDescriptionsLineBreaksAreNotAChange(): void
+    {
+        $package = ApiFixtures::package();
+        $package['billingPackage'] = ['description' => "For small teams\nof ten"] + ApiFixtures::packageSummary();
+        $this->queueToken();
+        $this->transport->queueData($package);
+        $this->transport->queueData(R::packageList([ApiFixtures::packageSummary()]));
+
+        $html = $this->post(['page' => 'packages', 'action' => 'edit', 'id' => 'pkg-1'], [
+            'name' => 'Starter',
+            'description' => "For small teams\r\nof ten",
+            'base_price' => '19.00',
+            'is_active' => '1',
+            'items' => ['seats' => ['included' => '10', 'bundle_size' => '5', 'bundle_price' => '9.00']],
+        ]);
+
+        self::assertStringContainsString('Nothing was changed.', $html);
+        self::assertNotContains(R::updatePackageCall(), $this->calls());
     }
 
     #[Test]

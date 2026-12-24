@@ -229,7 +229,8 @@ Create another package with code `QA1-START`.
 
 **B4 · high · Edit a package**
 
-1. On QA1-START, click “Edit”, change the Description, and click “Save changes”.
+1. On QA1-START, click “Edit”, change the Description to two lines of text that fill the field (it takes 1,024
+   characters), and click “Save changes”.
 2. Click “Edit” again, and click “Save changes” without changing anything.
 3. Click “Edit” again, set Included Seats to `10000001`, and click “Save changes”. Then click “Cancel”.
 
