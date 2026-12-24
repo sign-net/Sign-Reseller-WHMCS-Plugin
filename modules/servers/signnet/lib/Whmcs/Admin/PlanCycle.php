@@ -21,7 +21,7 @@ final class PlanCycle
     public static function read(SignNetServer $server): self
     {
         try {
-            return new self($server->client()->getQuota()->plan?->billingCycle);
+            return new self($server->pageClient()->getQuota()->plan?->billingCycle);
         } catch (\Exception) {
             return self::unknown();
         }

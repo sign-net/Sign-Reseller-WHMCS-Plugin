@@ -58,6 +58,39 @@ final class PagePatienceTest extends AdminPageTestCase
         }
     }
 
+    /**
+     * @return iterable<string, array{array<string, string>, array<string, mixed>|null}> The form's address, and what
+     *     it changes.
+     */
+    public static function forms(): iterable
+    {
+        yield 'a new package' => [['page' => 'packages', 'action' => 'create'], null];
+        yield 'a package' => [['page' => 'packages', 'action' => 'edit', 'id' => 'pkg-1'], R::package()];
+        yield 'a new add-on' => [['page' => 'addons', 'action' => 'create'], null];
+        yield 'an add-on' => [['page' => 'addons', 'action' => 'edit', 'id' => 'add-1'], R::addon()];
+    }
+
+    /**
+     * @param array<string, string> $query
+     * @param array<string, mixed>|null $changed
+     */
+    #[Test]
+    #[DataProvider('forms')]
+    public function aFormWaitsBrieflyForTheBillingCycleItsHelpNames(array $query, ?array $changed): void
+    {
+        $this->queueToken();
+        if ($changed !== null) {
+            $this->transport->queueData($changed);
+        }
+        $this->transport->queue(new TransportException('Operation timed out', true, timedOut: true));
+
+        $html = $this->get($query);
+
+        self::assertStringContainsString('for each cycle of your own Sign.net plan, whatever billing cycle', $html);
+        self::assertCount(1, $this->requestsTo(R::QUOTA_CALL));
+        self::assertSame([5, 10], self::waitOf($this->requestTo(R::QUOTA_CALL)));
+    }
+
     #[Test]
     public function aPageThatGetsNoAccessTokenInTimeAsksForNothingElse(): void
     {
