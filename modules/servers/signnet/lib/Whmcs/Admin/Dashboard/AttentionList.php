@@ -45,8 +45,7 @@ final class AttentionList
         );
         $items = [];
         foreach ($rows as $row) {
-            $server = (int) ($row['hosting_server'] ?? $row['server_id']);
-            array_push($items, ...self::problems(self::serviceCase($row, $portals[$server] ?? null)));
+            array_push($items, ...self::problems(self::serviceCase($row, $portals)));
         }
         foreach ($invalidSettings as $setting) {
             $items[] = self::invalidSetting($setting);
@@ -60,7 +59,7 @@ final class AttentionList
      */
     private static function problems(ServiceCase $case): array
     {
-        if ($case->hasLostItsService()) {
+        if ($case->hasLostItsService) {
             return OrphanProblems::of($case);
         }
 
@@ -92,16 +91,22 @@ final class AttentionList
 
     /**
      * @param array<string, mixed> $row A row of linksWithServices().
+     * @param array<int, ServerPortals> $portals By WHMCS server id.
      */
-    private static function serviceCase(array $row, ?ServerPortals $portals): ServiceCase
+    private static function serviceCase(array $row, array $portals): ServiceCase
     {
+        $link = ServiceLink::fromRow($row);
+        $isItsService = $row['hosting_id'] !== null && $link->isForOrder((int) $row['hosting_orderid']);
+        // A newer service with a deleted one's id may be on another server than the portal it left behind.
+        $server = $isItsService ? (int) $row['hosting_server'] : $link->serverId;
+
         return new ServiceCase(
-            ServiceLink::fromRow($row),
+            $link,
             $row['hosting_id'] === null ? null : (int) $row['hosting_userid'],
             (string) $row['hosting_status'],
-            (int) $row['hosting_orderid'],
+            !$isItsService,
             $row['product_module'] === Version::MODULE ? ProductSettings::fromParams($row)->packageId : null,
-            $portals,
+            $portals[$server] ?? null,
         );
     }
 

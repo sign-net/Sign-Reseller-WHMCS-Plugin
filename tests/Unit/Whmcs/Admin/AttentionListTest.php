@@ -535,6 +535,22 @@ final class AttentionListTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function itLooksForADeletedServicesPortalOnItsOwnServerWhereverTheNewerServiceIs(): void
+    {
+        $this->service(143, 'Active', self::live('t-143'));
+        Capsule::table('tblhosting')->where('id', 143)->update(['orderid' => 640, 'server' => 2]);
+
+        $listed = (new AttentionList())->build(
+            self::listed(self::label('t-143', TenantStatus::ACTIVE)) + [2 => []],
+            [],
+        );
+        $gone = (new AttentionList())->build([self::SERVER_ID => []], []);
+
+        self::assertSame(['#143 WHMCS service deleted, portal still live'], self::summaries($listed));
+        self::assertSame([], $gone, 'Its own server no longer lists it.');
+    }
+
+    #[Test]
     public function itSkipsTheComparisonsWithSignNetWhenItsListIsUnavailable(): void
     {
         $this->service(101, 'Active', self::live('t-101'));
