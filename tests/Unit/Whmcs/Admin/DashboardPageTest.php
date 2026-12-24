@@ -117,6 +117,18 @@ final class DashboardPageTest extends AdminPageTestCase
     }
 
     #[Test]
+    public function itDoesNotSayThatNothingNeedsAttentionWhenPortalsCouldNotBeRead(): void
+    {
+        $this->transport->queueJson(401, ['error' => 'invalid_client']);
+
+        $html = $this->get([]);
+
+        self::assertStringContainsString('Portals on the server Sign.net were not compared with Sign.net: ', $html);
+        self::assertStringContainsString('Only what WHMCS knows was checked, and none of it needs your ', $html);
+        self::assertStringNotContainsString('Nothing needs your attention.', $html);
+    }
+
+    #[Test]
     public function itStillShowsWhatWhmcsKnowsWhenSignNetRefusesTheKey(): void
     {
         $this->insertService(self::SERVICE_ID);

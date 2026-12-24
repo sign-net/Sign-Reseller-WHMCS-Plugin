@@ -363,6 +363,16 @@ On QA1-SEATS, click “Configurable option”, set “Maximum quantity” to 0, 
   page says “Maximum quantity must be a whole number, 1 or more.”
 - [ ] In WHMCS, the option `addon_QA1-SEATS|5 extra seats` still has maximum 10.
 
+**B13 · normal · The Dashboard without Sign.net**
+
+1. Replace the server's key with `hello` and save. Open Addons → Sign.net Reseller → Dashboard.
+2. Put the full key back, save, and open the Dashboard again.
+
+- [ ] In step 1, “Needs attention” starts with “Portals on the server <its name> were not compared with Sign.net:”
+  and A3's message about a malformed key. Below it, it says “Only what WHMCS knows was checked, and none of it
+  needs your attention.”
+- [ ] In step 2, it says “Nothing needs your attention.” again.
+
 ### C. The first order
 
 **C1 · high · Checkout checks the portal address**
