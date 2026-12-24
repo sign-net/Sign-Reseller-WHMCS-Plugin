@@ -316,6 +316,39 @@ final class ServerModuleTest extends ModuleTestCase
             . 'Terminate to look for it: Create would make one if there is none.'];
     }
 
+    /**
+     * @param array<string, mixed> $order
+     */
+    #[Test]
+    #[DataProvider('ordersWithoutAPortal')]
+    public function anOrderNeedsAttentionUntilWhmcsEndsItsService(array $order): void
+    {
+        $this->insertService(self::SERVICE_ID, 'Pending');
+        $this->links->save((new ServiceLink(
+            self::SERVICE_ID,
+            $this->serverId,
+            hostname: 'sign.acme.test',
+            lastError: 'Why there is no portal.',
+        ))->with($order));
+
+        $pending = signnet_AdminServicesTabFields($this->params());
+        Capsule::table('tblhosting')->update(['domainstatus' => 'Cancelled']);
+        $cancelled = signnet_AdminServicesTabFields($this->params());
+
+        self::assertStringContainsString('Why there is no portal.', $pending['Needs attention'] ?? '');
+        self::assertArrayNotHasKey('Needs attention', $cancelled);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function ordersWithoutAPortal(): iterable
+    {
+        yield 'held over the allowance' => [['packageState' => ServiceLink::PACKAGE_HELD]];
+        yield 'refused by Sign.net' => [['attemptState' => ServiceLink::ATTEMPT_FAILED]];
+        yield 'refused before Sign.net was asked' => [[]];
+    }
+
     #[Test]
     public function aDeletedPortalIsShownWithoutAskingSignNet(): void
     {

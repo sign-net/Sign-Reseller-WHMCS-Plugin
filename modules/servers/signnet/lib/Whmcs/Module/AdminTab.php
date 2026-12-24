@@ -197,9 +197,10 @@ final class AdminTab
     private static function recorded(ServiceLink $link, ?string $whmcsStatus): array
     {
         $isInDoubt = $link->attemptState === ServiceLink::ATTEMPT_UNKNOWN;
-        if ($isInDoubt && in_array($whmcsStatus, WhmcsServices::ENDED_STATUSES, true)) {
-            return ['A provisioning call was never answered, so a portal may exist. Run Terminate to look for it: '
-                . 'Create would make one if there is none.'];
+        if (!$link->isLive() && in_array($whmcsStatus, WhmcsServices::ENDED_STATUSES, true)) {
+            // Nobody waits for the order any more, so all that matters is a portal it may have made.
+            return $isInDoubt ? ['A provisioning call was never answered, so a portal may exist. Run Terminate to '
+                . 'look for it: Create would make one if there is none.'] : [];
         }
         $items = [];
         if ($isInDoubt) {
