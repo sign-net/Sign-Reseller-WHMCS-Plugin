@@ -13,6 +13,7 @@ use SignNet\ResellerApi\Model\PackageUpdate;
 use SignNet\Whmcs\Admin\AdminRequest;
 use SignNet\Whmcs\Admin\CatalogueLabels;
 use SignNet\Whmcs\Admin\FormNumbers;
+use SignNet\Whmcs\Admin\ItemQuantity;
 use SignNet\Whmcs\Catalogue\PriceMapper;
 
 /**
@@ -150,7 +151,7 @@ final class PackageFormValues
             $bundlePrice = $fields['bundlePrice'] === '' ? '0' : $fields['bundlePrice'];
             $items[] = new PackageItem(
                 $itemCode,
-                FormNumbers::wholeNumber('Included ' . strtolower($label), $fields['included']),
+                ItemQuantity::read('Included ' . strtolower($label), $fields['included']),
                 FormNumbers::wholeNumber($label . ' overage bundle size', $bundleSize),
                 FormNumbers::price($label . ' overage bundle price', $bundlePrice),
             );

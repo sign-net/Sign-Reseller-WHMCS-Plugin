@@ -77,9 +77,14 @@ final class AdminHtml
         return self::input($name, $value, ['type' => 'hidden', 'class' => '']);
     }
 
-    public static function textarea(string $name, string $value): string
+    /**
+     * @param array<string, string|bool> $attributes
+     */
+    public static function textarea(string $name, string $value, array $attributes = []): string
     {
-        return '<textarea' . self::attributes(['name' => $name, 'class' => 'form-control', 'rows' => '3']) . '>'
+        $attributes = array_merge(['class' => 'form-control', 'rows' => '3'], $attributes);
+
+        return '<textarea' . self::attributes(['name' => $name] + $attributes) . '>'
             . Html::escape($value) . '</textarea>';
     }
 
