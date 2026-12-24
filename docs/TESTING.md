@@ -1247,7 +1247,7 @@ changes the order the plugin recorded for a service, which looks the same to it.
 
 1. Order and pay QA Starter on `p12.qa1.example.com`, and note the service's id.
 2. From the service's page, move the service to another client (create a second client first if you need one),
-   click “Refresh from Sign.net”, then move it back to the test client.
+   click “Refresh from Sign.net”, look at “Owner”, then move it back to the test client.
 3. In WHMCS's database, run:
 
    ```sql
@@ -1261,7 +1261,9 @@ changes the order the plugin recorded for a service, which looks the same to it.
    address.
 7. Terminate p12.
 
-- [ ] In step 2, “Refresh from Sign.net” succeeds: moving a service keeps the order it came from.
+- [ ] In step 2, “Refresh from Sign.net” succeeds: moving a service keeps the order it came from. “Owner” still
+  names the test client, with “This is not the client's email address. Only the owner can hand the portal to
+  someone else, on the portal's Organisation page.” under it, which goes once the service is moved back.
 - [ ] In step 4, both are refused with “The Sign.net portal p12.qa1.example.com (tenant <id>) was made for a WHMCS
   service since deleted, and WHMCS has given that service's id, #<id>, to this newer service. Nothing was done to
   the portal. To give this service a portal of its own, click "Unlink (keeps the portal)", then run Create. To

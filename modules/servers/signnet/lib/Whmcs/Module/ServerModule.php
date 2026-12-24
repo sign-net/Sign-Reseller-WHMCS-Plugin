@@ -297,7 +297,13 @@ final class ServerModule
             Schema::ensure();
             [$link, $label, $error] = self::portal($params, Patience::OnePortal);
 
-            return AdminTab::fields($link, $label, $error, WhmcsServices::status((int) $params['serviceid']));
+            return AdminTab::fields(
+                $link,
+                $label,
+                $error,
+                WhmcsServices::status((int) $params['serviceid']),
+                (string) ($params['clientsdetails']['email'] ?? ''),
+            );
         } catch (\Throwable $exception) {
             $error = ErrorText::describe($exception);
             PageFailureLog::note('service page', $params, $error);

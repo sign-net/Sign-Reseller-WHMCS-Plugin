@@ -241,7 +241,7 @@ final class ServerModuleTest extends ModuleTestCase
         self::assertStringContainsString('Suspended', $fields['Portal status']);
         self::assertStringContainsString('by you', $fields['Portal status']);
         self::assertStringContainsString('Reason: Unpaid invoice', $fields['Portal status']);
-        self::assertSame('Ann Lee &lt;owner@acme.test&gt;', $fields['Owner']);
+        self::assertStringStartsWith('Ann Lee &lt;owner@acme.test&gt;', $fields['Owner']);
         self::assertStringContainsString('Starter (STARTER)', $fields['Package']);
         self::assertStringContainsString('SEATS5 × 2', $fields['Package']);
         self::assertStringContainsString(

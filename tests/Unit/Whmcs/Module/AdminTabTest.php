@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SignNet\Tests\Unit\Whmcs\Module;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use SignNet\ResellerApi\Model\PrivateLabel;
@@ -12,7 +13,7 @@ use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Module\AdminTab;
 
 /**
- * The service page's Domain field.
+ * The service page's Domain and Owner fields.
  */
 final class AdminTabTest extends TestCase
 {
@@ -82,6 +83,35 @@ final class AdminTabTest extends TestCase
         self::assertSame(4, substr_count($domain, '&lt;i&gt;'));
     }
 
+    #[Test]
+    public function itPointsOutAnOwnerWhoIsNotTheServicesClient(): void
+    {
+        $owner = self::owner('ada@acme.test', 'grace@acme.test');
+
+        self::assertStringStartsWith('Ada Lovelace &lt;ada@acme.test&gt;<br>', $owner);
+        self::assertStringContainsString(
+            "This is not the client's email address. Only the owner can hand the portal to someone else, on the "
+                . "portal's Organisation page.",
+            $owner,
+        );
+    }
+
+    #[Test]
+    #[DataProvider('theClientsOwnAddress')]
+    public function itSaysNothingAboutAnOwnerWhoIsTheClient(string $ownerEmail, string $clientEmail): void
+    {
+        self::assertStringEndsWith('&gt;', self::owner($ownerEmail, $clientEmail));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function theClientsOwnAddress(): iterable
+    {
+        yield 'typed in another case' => ['ada@acme.test', 'Ada@Acme.test'];
+        yield 'as WHMCS encodes it' => ["ada.o'neil@acme.test", 'ada.o&#039;neil@acme.test'];
+    }
+
     /**
      * The Domain field of a portal whose domain setup Sign.net reports as $setup, while its link holds $stored.
      *
@@ -99,6 +129,18 @@ final class AdminTabTest extends TestCase
         );
         $label = PrivateLabel::fromArray(['domainSetup' => $setup] + ApiFixtures::privateLabel());
 
-        return AdminTab::fields($link, $label, null, 'Active')['Domain'];
+        return AdminTab::fields($link, $label, null, 'Active', 'ada@acme.test')['Domain'];
+    }
+
+    /**
+     * The Owner field of a portal owned by $ownerEmail, on the service of the client at $clientEmail.
+     */
+    private static function owner(string $ownerEmail, string $clientEmail): string
+    {
+        $link = new ServiceLink(7, 1, 'tenant-1', hostname: 'sign.acme.test', state: ServiceLink::STATE_ACTIVE);
+        $owner = ['userId' => 'u-1', 'email' => $ownerEmail, 'firstName' => 'Ada', 'lastName' => 'Lovelace'];
+        $label = PrivateLabel::fromArray(['owner' => $owner] + ApiFixtures::privateLabel());
+
+        return AdminTab::fields($link, $label, null, 'Active', $clientEmail)['Owner'];
     }
 }

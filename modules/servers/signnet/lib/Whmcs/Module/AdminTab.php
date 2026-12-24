@@ -25,11 +25,17 @@ final class AdminTab
      * @param PrivateLabel|null $label Null when the service has no portal, or Sign.net could not be read.
      * @param string|null $error Why Sign.net could not be read.
      * @param string|null $whmcsStatus WHMCS's status for the service.
+     * @param string $clientEmail The email address of the service's client.
      *
      * @return array<string, string> Field label => HTML.
      */
-    public static function fields(?ServiceLink $link, ?PrivateLabel $label, ?string $error, ?string $whmcsStatus): array
-    {
+    public static function fields(
+        ?ServiceLink $link,
+        ?PrivateLabel $label,
+        ?string $error,
+        ?string $whmcsStatus,
+        string $clientEmail,
+    ): array {
         if ($link === null || !$link->isLinked()) {
             return ['Sign.net portal' => self::notLinked($link)] + self::attention($link, null, $whmcsStatus);
         }
@@ -49,7 +55,7 @@ final class AdminTab
 
         return $fields + [
             'Portal status' => self::status($label),
-            'Owner' => self::owner($label),
+            'Owner' => self::owner($label, $clientEmail),
             'Package' => self::package($label),
             'Portal users' => Html::escape($label->memberCount),
             'Domain' => self::domain($link, $label),
@@ -98,18 +104,23 @@ final class AdminTab
             . Html::escape(trim($by . $since) . $onlySignNet . ($reason === '' ? '' : '. Reason: ' . $reason));
     }
 
-    private static function owner(PrivateLabel $label): string
+    /**
+     * The owner, who stays the same when WHMCS moves the service to another client or the client's address changes.
+     */
+    private static function owner(PrivateLabel $label, string $clientEmail): string
     {
         if ($label->owner === null) {
             return 'None';
         }
+        $isTheClient = strcasecmp($label->owner->email, html_entity_decode($clientEmail, ENT_QUOTES)) === 0;
 
         return Html::escape(sprintf(
             '%s %s <%s>',
             $label->owner->firstName,
             $label->owner->lastName,
             $label->owner->email,
-        ));
+        )) . ($isTheClient ? '' : '<br><span class="text-muted">This is not the client\'s email address. Only the '
+            . 'owner can hand the portal to someone else, on the portal\'s Organisation page.</span>');
     }
 
     private static function package(PrivateLabel $label): string

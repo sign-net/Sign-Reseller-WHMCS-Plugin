@@ -221,6 +221,15 @@ place, then click **Retry domain attach**.
 | **Link existing portal** | The portal already exists in Sign.net, for example one you made in the reseller console, or one whose WHMCS service was deleted. Put its tenant id in the service's *Username* field, or its address or custom domain in *Domain*, save, then click. The client area and the welcome email then show the portal's own name, owner and DNS records. The activity log names the owner too, so you can check it is the client's: linking does not change the owner. A portal with no users at all has none, so the client becomes its owner, and Sign.net emails them a link to set their password. |
 | **Unlink (keeps the portal)** | This service should stop managing its portal, for example to manage another one. The portal itself is left as it is. The service's *Username* no longer holds its tenant id, which the activity log keeps. Sign.net is not asked, so this works after you revoke the API key or delete the server too, and so does **Terminate** once the service has no portal. |
 
+### A service that changes hands
+
+Moving a service to another client in WHMCS changes nothing in the portal: the client who ordered it stays its
+owner, and goes on getting in. The service page then says beside *Owner* that this is not the client's email
+address. Nor can you change the owner from WHMCS or your Sign.net console, or take away an administrator's
+access. So before you move the service, have the owner do both on the portal's Organisation page: add the new
+client as an administrator, then hand the portal over to them. The new owner can remove the former one
+afterwards.
+
 ### Your allowance
 
 The addon's dashboard shows what your Sign.net plan includes and what is left of it. **Remaining** is
