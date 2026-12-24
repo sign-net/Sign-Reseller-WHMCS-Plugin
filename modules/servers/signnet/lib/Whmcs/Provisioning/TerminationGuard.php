@@ -4,42 +4,52 @@ declare(strict_types=1);
 
 namespace SignNet\Whmcs\Provisioning;
 
-use SignNet\Whmcs\Support\RequestOrigin;
+use SignNet\Whmcs\Db\ServiceLink;
 use WHMCS\Database\Capsule;
 
 /**
- * Whether a termination may delete the portal. Deleting cannot be undone, and an address whose
- * domain was connected can never be used again, so automation (the cron's overdue and cancellation
- * runs) follows the product's setting, while an administrator's own Terminate always goes ahead.
+ * Whether Terminate may delete a service's portal. Deleting cannot be undone, and an address whose domain was
+ * connected can never be used again, so every Terminate follows the product's setting, whoever runs it: WHMCS
+ * does not say whether an administrator's Terminate is one they chose or one of a queue of failed ones they
+ * retried. "Allow deletion" on the service page is how they say they mean this portal.
  */
 final class TerminationGuard
 {
-    public function __construct(private readonly bool $isAdministratorAction)
-    {
-    }
-
-    public static function forThisRequest(): self
-    {
-        return new self(RequestOrigin::isAdministrator());
-    }
+    private const ALLOWED_SECONDS = 3600;
+    private const REFUSED = 'Not deleted: ';
 
     /**
      * Why the portal may not be deleted now, or null when it may.
      */
-    public function refusal(int $serviceId, ProductSettings $product): ?string
+    public static function refusal(ServiceLink $link, ProductSettings $product): ?string
     {
-        if ($this->isAdministratorAction) {
+        if (self::secondsAllowed($link) > 0) {
             return null;
         }
 
         return match ($product->termination) {
             ProductSettings::TERMINATE_ALWAYS => null,
-            ProductSettings::TERMINATE_NEVER => 'Not deleted: this product never deletes a Sign.net portal '
-                . 'automatically. An administrator can terminate it from the service page.',
-            default => self::hasCancellationRequest($serviceId) ? null : 'Not deleted: this product deletes a '
-                . 'Sign.net portal automatically only after the client asks to cancel, and this service has no '
-                . 'cancellation request. An administrator can terminate it from the service page.',
+            ProductSettings::TERMINATE_NEVER => self::REFUSED . 'deleting a portal is permanent, and this product '
+                . 'never does it on its own. To delete the portal, click "Allow deletion", then run Terminate within '
+                . 'an hour.',
+            default => self::hasCancellationRequest($link->serviceId) ? null : self::REFUSED . 'deleting a portal is '
+                . 'permanent, and this product does it only after the client asks to cancel. This service has no '
+                . 'cancellation request. To delete the portal anyway, click "Allow deletion", then run Terminate '
+                . 'within an hour.',
         };
+    }
+
+    /**
+     * How much longer an administrator's "Allow deletion" lets Terminate delete the portal; 0 when it does not.
+     */
+    public static function secondsAllowed(ServiceLink $link): int
+    {
+        return max(0, (int) $link->deletionAllowedAt + self::ALLOWED_SECONDS - time());
+    }
+
+    public static function isRefusal(?string $message): bool
+    {
+        return $message !== null && str_starts_with($message, self::REFUSED);
     }
 
     private static function hasCancellationRequest(int $serviceId): bool

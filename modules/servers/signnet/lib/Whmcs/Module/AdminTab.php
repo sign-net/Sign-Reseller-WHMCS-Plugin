@@ -12,6 +12,7 @@ use SignNet\ResellerApi\Model\TenantStatus;
 use SignNet\Whmcs\Admin\CatalogueLabels;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\WhmcsServices;
+use SignNet\Whmcs\Provisioning\TerminationGuard;
 use SignNet\Whmcs\Support\Html;
 
 /**
@@ -168,13 +169,7 @@ final class AdminTab
      */
     private static function attention(?ServiceLink $link, ?PrivateLabel $label, ?string $whmcsStatus): array
     {
-        $items = [];
-        if ($link !== null && $link->attemptState === ServiceLink::ATTEMPT_UNKNOWN) {
-            $items[] = 'A provisioning call was never answered, so a portal may exist. Run Create to find and link it.';
-        }
-        if ($link !== null && $link->lastError !== null) {
-            $items[] = $link->lastError;
-        }
+        $items = $link === null ? [] : self::recorded($link);
         $mismatch = match (true) {
             $whmcsStatus === null => null,
             $label !== null => self::mismatch($label, $whmcsStatus),
@@ -192,6 +187,31 @@ final class AdminTab
             static fn (string $item): string => '<span class="text-danger">' . Html::escape($item) . '</span>',
             $items,
         ))];
+    }
+
+    /**
+     * What WHMCS's own record of the portal says needs attention.
+     *
+     * @return list<string>
+     */
+    private static function recorded(ServiceLink $link): array
+    {
+        $items = [];
+        if ($link->attemptState === ServiceLink::ATTEMPT_UNKNOWN) {
+            $items[] = 'A provisioning call was never answered, so a portal may exist. Run Create to find and link it.';
+        }
+        $secondsAllowed = TerminationGuard::secondsAllowed($link);
+        if ($secondsAllowed > 0) {
+            $items[] = sprintf(
+                'Deletion is allowed for another %d min. Run Terminate to delete the portal.',
+                (int) ceil($secondsAllowed / 60),
+            );
+        }
+        if ($link->lastError !== null && ($secondsAllowed === 0 || !TerminationGuard::isRefusal($link->lastError))) {
+            $items[] = $link->lastError;
+        }
+
+        return $items;
     }
 
     /**

@@ -112,7 +112,8 @@ final class AttentionListTest extends DatabaseTestCase
 
         self::assertSame(['#124 Deleted in WHMCS, live in Sign.net'], self::summaries($items));
         self::assertStringEndsWith(
-            'Click "Link existing portal" on the service, then run Terminate.',
+            'To delete it, click "Link existing portal" on the service, then "Allow deletion", and run Terminate '
+                . 'within an hour.',
             $items[0]->details[0],
         );
     }
@@ -150,10 +151,52 @@ final class AttentionListTest extends DatabaseTestCase
         ], self::summaries($items));
         self::assertSame(
             ['The portal was not deleted, so you are still billed for its package, and its users can sign in unless '
-                . 'it is suspended. Run Terminate on the service to delete it.'],
+                . 'it is suspended. To delete it, click "Allow deletion" on the service, then run Terminate within an '
+                . 'hour.'],
             $items[0]->details,
         );
         self::assertSame('clientsservices.php?userid=7&id=114', $items[2]->serviceUrl());
+    }
+
+    #[Test]
+    public function itListsPortalsATerminationLeftAlone(): void
+    {
+        $refused = ['lastError' => 'Not deleted: deleting a portal is permanent, and this product …'];
+        $suspended = $refused + ['state' => ServiceLink::STATE_SUSPENDED];
+        $this->service(130, 'Suspended', self::live('t-130', $suspended));
+        $this->service(131, 'Active', self::live('t-131', $refused));
+
+        $compared = (new AttentionList())->build(self::listed(
+            self::label('t-130', TenantStatus::SUSPENDED),
+            self::label('t-131', TenantStatus::ACTIVE),
+        ), []);
+        $unread = (new AttentionList())->build([], []);
+
+        self::assertSame([
+            '#130 Termination refused, portal still live',
+            '#131 Termination refused, portal still live',
+        ], self::summaries($compared));
+        self::assertSame([$refused['lastError']], $compared[0]->details);
+        self::assertSame(
+            [$refused['lastError'], 'Its users can still sign in. Suspending the service stops that.'],
+            $compared[1]->details,
+        );
+        self::assertEquals($compared, $unread, 'WHMCS knows this without Sign.net\'s list.');
+    }
+
+    #[Test]
+    public function itListsARefusedTerminationOnceWhenTheServiceEndedOrThePortalIsGone(): void
+    {
+        $refused = ['lastError' => 'Not deleted: deleting a portal is permanent, and this product …'];
+        $this->service(132, 'Terminated', self::live('t-132', $refused));
+        $this->service(133, 'Active', self::live('t-133', $refused));
+
+        $items = (new AttentionList())->build(self::listed(self::label('t-132', TenantStatus::ACTIVE)), []);
+
+        self::assertSame([
+            '#132 Terminated in WHMCS, live in Sign.net',
+            '#133 Portal missing from Sign.net',
+        ], self::summaries($items));
     }
 
     #[Test]

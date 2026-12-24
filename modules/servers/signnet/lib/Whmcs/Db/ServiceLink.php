@@ -53,6 +53,8 @@ final class ServiceLink
      *     an earlier version of the plugin recorded.
      * @param array<string, int>|null     $heldExcess How far past the allowance the held plan goes, by item code:
      *     what an approval covers. Null when nothing is held, and for a plan an earlier version held.
+     * @param int|null                    $deletionAllowedAt When an administrator last allowed Terminate to delete the
+     *     portal, whatever the product's setting says; null once that portal is no longer the service's.
      */
     public function __construct(
         public readonly int $serviceId,
@@ -76,6 +78,7 @@ final class ServiceLink
         public readonly ?int $suspendAttemptAt = null,
         public readonly ?int $whmcsSuspendedAt = null,
         public readonly ?array $heldExcess = null,
+        public readonly ?int $deletionAllowedAt = null,
     ) {
     }
 
@@ -144,13 +147,19 @@ final class ServiceLink
             'approvedAt' => null,
             'lastError' => null,
             'suspendAttemptAt' => null,
+            'deletionAllowedAt' => null,
         ]);
     }
 
     /** The link of a service that is to be given a portal: it names none, not even a deleted one. */
     public function forNewPortal(): self
     {
-        return $this->with(['tenantId' => null, 'state' => self::STATE_PENDING, 'domainSetup' => null]);
+        return $this->with([
+            'tenantId' => null,
+            'state' => self::STATE_PENDING,
+            'domainSetup' => null,
+            'deletionAllowedAt' => null,
+        ]);
     }
 
     /**
@@ -197,6 +206,7 @@ final class ServiceLink
             'suspend_attempt_at' => $this->suspendAttemptAt,
             'whmcs_suspended_at' => $this->whmcsSuspendedAt,
             'held_excess' => $this->heldExcess === null ? null : json_encode($this->heldExcess),
+            'deletion_allowed_at' => $this->deletionAllowedAt,
         ];
     }
 
@@ -228,6 +238,7 @@ final class ServiceLink
             suspendAttemptAt: self::nullableInt($row['suspend_attempt_at'] ?? null),
             whmcsSuspendedAt: self::nullableInt($row['whmcs_suspended_at'] ?? null),
             heldExcess: self::intMap($row['held_excess'] ?? null),
+            deletionAllowedAt: self::nullableInt($row['deletion_allowed_at'] ?? null),
         );
     }
 

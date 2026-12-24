@@ -11,6 +11,7 @@ use SignNet\Whmcs\Db\Rows;
 use SignNet\Whmcs\Db\Schema;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\WhmcsServices;
+use SignNet\Whmcs\Provisioning\TerminationGuard;
 use SignNet\Whmcs\Support\Settings;
 use WHMCS\Database\Capsule;
 
@@ -76,6 +77,7 @@ final class AttentionList
                 self::domainNotAttached($link, $service),
                 self::statusMismatch($link, $service, $statuses),
                 self::suspendedOutside($link, $service, $statuses),
+                self::terminationRefused($link, $service, $statuses),
             ],
         }));
     }
@@ -96,7 +98,8 @@ final class AttentionList
                 'Deleted in WHMCS, live in Sign.net',
                 [sprintf(
                     'Sign.net still lists tenant %s, so you are still billed for its package, and its users can sign '
-                    . 'in unless it is suspended. Click "Link existing portal" on the service, then run Terminate.',
+                    . 'in unless it is suspended. To delete it, click "Link existing portal" on the service, then '
+                    . '"Allow deletion", and run Terminate within an hour.',
                     (string) $link->tenantId,
                 )],
             ),
@@ -218,10 +221,35 @@ final class AttentionList
                 $service,
                 sprintf('%s in WHMCS, live in Sign.net', $service['status']),
                 ['The portal was not deleted, so you are still billed for its package, and its users can sign in '
-                    . 'unless it is suspended. Run Terminate on the service to delete it.'],
+                    . 'unless it is suspended. To delete it, click "Allow deletion" on the service, then run '
+                    . 'Terminate within an hour.'],
             ),
             default => null,
         };
+    }
+
+    /**
+     * A portal Terminate left alone because its product's setting does not let it be deleted. The status comparison
+     * says it instead of a service WHMCS has ended, and of a portal Sign.net no longer lists.
+     *
+     * @param Service $service
+     * @param Statuses|null $statuses
+     */
+    private static function terminationRefused(ServiceLink $link, array $service, ?array $statuses): ?AttentionItem
+    {
+        $isMissing = $statuses !== null && !array_key_exists((string) $link->tenantId, $statuses);
+        $hasEnded = in_array($service['status'], WhmcsServices::ENDED_STATUSES, true);
+        if (!$link->isLive() || !TerminationGuard::isRefusal($link->lastError) || $isMissing || $hasEnded) {
+            return null;
+        }
+        $isSuspended = $statuses === null
+            ? $link->state === ServiceLink::STATE_SUSPENDED
+            : $statuses[(string) $link->tenantId] === TenantStatus::SUSPENDED;
+
+        return self::item($link, $service, 'Termination refused, portal still live', [
+            (string) $link->lastError,
+            ...($isSuspended ? [] : ['Its users can still sign in. Suspending the service stops that.']),
+        ]);
     }
 
     /**

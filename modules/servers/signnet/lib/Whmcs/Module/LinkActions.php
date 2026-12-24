@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SignNet\Whmcs\Module;
 
+use SignNet\Whmcs\Db\OrphanedLinkException;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
 use SignNet\Whmcs\Provisioning\PlanException;
@@ -17,6 +18,30 @@ final class LinkActions
 {
     public function __construct(private readonly ServiceRepository $links)
     {
+    }
+
+    /**
+     * Lets one Terminate delete the portal whatever the product's setting says. It deletes nothing itself: WHMCS
+     * asks an administrator to confirm Terminate, but not a module's own buttons.
+     *
+     * @param array<string, mixed> $params
+     *
+     * @throws PlanException
+     * @throws OrphanedLinkException
+     */
+    public function allowDeletion(array $params): string
+    {
+        $link = ManagedPortal::link($this->links->forService((int) $params['serviceid']));
+        $this->links->save($link->with(['deletionAllowedAt' => time()]));
+        logActivity(sprintf(
+            'Sign.net: deletion of the portal %s (tenant %s) was allowed for service #%d. A Terminate run within an '
+                . 'hour deletes it.',
+            $link->hostname,
+            (string) $link->tenantId,
+            $link->serviceId,
+        ), (int) ($params['userid'] ?? 0));
+
+        return ProvisionService::SUCCESS;
     }
 
     /**
@@ -42,6 +67,7 @@ final class LinkActions
             'lastError' => null,
             'suspendAttemptAt' => null,
             'whmcsSuspendedAt' => null,
+            'deletionAllowedAt' => null,
         ]));
         PortalCache::forget((string) $link->tenantId);
         logActivity(sprintf(

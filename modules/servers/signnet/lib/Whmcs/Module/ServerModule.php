@@ -22,7 +22,6 @@ use SignNet\Whmcs\Provisioning\PlanException;
 use SignNet\Whmcs\Provisioning\PortalDeletion;
 use SignNet\Whmcs\Provisioning\ProductSettings;
 use SignNet\Whmcs\Provisioning\ProvisionService;
-use SignNet\Whmcs\Provisioning\TerminationGuard;
 use SignNet\Whmcs\Support\ErrorText;
 use SignNet\Whmcs\Support\Html;
 use SignNet\Whmcs\Support\RequestOrigin;
@@ -87,9 +86,9 @@ final class ServerModule
                 ],
                 'Default' => ProductSettings::TERMINATE_ON_CANCELLATION_REQUEST,
                 'SimpleMode' => true,
-                'Description' => 'When the cron may delete a portal. Deleting cannot be undone, and an address whose '
-                    . 'domain was connected can never be used again; an administrator can always terminate from the '
-                    . 'service page.',
+                'Description' => 'When Terminate may delete a portal, whoever runs it. Deleting cannot be undone, '
+                    . 'and an address whose domain was connected can never be used again. "Allow deletion" on the '
+                    . 'service page lets one Terminate through that this setting refuses.',
             ],
         ];
     }
@@ -202,7 +201,7 @@ final class ServerModule
         return self::run(
             $params,
             'TerminateAccount',
-            static fn (): string => self::lifecycle($params)->terminate($params, TerminationGuard::forThisRequest()),
+            static fn (): string => self::lifecycle($params)->terminate($params),
         );
     }
 
@@ -217,6 +216,7 @@ final class ServerModule
             'Approve over-allowance & retry' => 'approveOverAllowance',
             'Retry domain attach' => 'retryDomainAttach',
             'Resend owner invite' => 'resendOwnerInvite',
+            'Allow deletion' => 'allowDeletion',
             'Link existing portal' => 'linkPortal',
             'Unlink (keeps the portal)' => 'unlinkPortal',
         ];
@@ -233,6 +233,7 @@ final class ServerModule
             'refresh' => self::portalActions($params)->refresh($params),
             'retryDomainAttach' => self::portalActions($params)->retryDomainAttach($params),
             'resendOwnerInvite' => self::portalActions($params)->resendOwnerInvite($params),
+            'allowDeletion' => (new LinkActions(new ServiceRepository()))->allowDeletion($params),
             'linkPortal' => self::portalActions($params)->linkPortal($params),
             'unlinkPortal' => (new LinkActions(new ServiceRepository()))->unlinkPortal($params),
             default => throw new \InvalidArgumentException('Unknown Sign.net action ' . $action . '.'),

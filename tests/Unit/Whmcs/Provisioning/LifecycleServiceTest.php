@@ -16,7 +16,6 @@ use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
 use SignNet\Whmcs\Provisioning\LifecycleService;
 use SignNet\Whmcs\Provisioning\PortalDeletion;
-use SignNet\Whmcs\Provisioning\TerminationGuard;
 use WHMCS\Database\Capsule;
 
 final class LifecycleServiceTest extends ModuleTestCase
@@ -459,51 +458,130 @@ final class LifecycleServiceTest extends ModuleTestCase
     }
 
     #[Test]
-    public function anAdministratorsTerminateDeletesThePortal(): void
+    public function aPortalIsDeletedOnlyAfterACancellationRequest(): void
+    {
+        $refused = $this->service()->terminate($this->params());
+        $callsBefore = $this->calls();
+        $refusedLink = $this->link();
+        Capsule::table('tblcancelrequests')->insert(['relid' => self::SERVICE_ID, 'reason' => 'Moving on']);
+        $this->queueToken();
+        $this->transport->queueData(['status' => 'deprovisioned']);
+        $deleted = $this->service()->terminate($this->params());
+
+        self::assertSame(
+            'Not deleted: deleting a portal is permanent, and this product does it only after the client asks to '
+                . 'cancel. This service has no cancellation request. To delete the portal anyway, click "Allow '
+                . 'deletion", then run Terminate within an hour.',
+            $refused,
+        );
+        self::assertSame([], $callsBefore, 'Sign.net was not asked to delete it.');
+        self::assertSame([ServiceLink::STATE_ACTIVE, $refused], [$refusedLink->state, $refusedLink->lastError]);
+        self::assertSame('success', $deleted);
+        self::assertSame([...self::FIRST_CALLS, 'DELETE ' . R::LABEL], $this->calls());
+        self::assertSame(ServiceLink::STATE_TERMINATED, $this->link()->state);
+        self::assertNull($this->link()->lastError);
+    }
+
+    #[Test]
+    public function aProductThatNeverDeletesDoesNotDeleteAfterACancellationRequestEither(): void
+    {
+        Capsule::table('tblcancelrequests')->insert(['relid' => self::SERVICE_ID, 'reason' => 'Moving on']);
+
+        $result = $this->service()->terminate($this->params(['configoption3' => 'never']));
+
+        self::assertSame(
+            'Not deleted: deleting a portal is permanent, and this product never does it on its own. To delete the '
+                . 'portal, click "Allow deletion", then run Terminate within an hour.',
+            $result,
+        );
+        self::assertSame($result, $this->link()->lastError);
+        self::assertSame([], $this->calls());
+    }
+
+    #[Test]
+    public function aProductThatAlwaysDeletesNeedsNoCancellationRequest(): void
     {
         $this->queueToken();
         $this->transport->queueData(['status' => 'deprovisioned']);
 
-        $result = $this->service()->terminate($this->params(), new TerminationGuard(true));
-
-        self::assertSame('success', $result);
-        self::assertSame([...self::FIRST_CALLS, 'DELETE ' . R::LABEL], $this->calls());
+        self::assertSame('success', $this->service()->terminate($this->params(['configoption3' => 'always'])));
         self::assertSame(ServiceLink::STATE_TERMINATED, $this->link()->state);
     }
 
     #[Test]
-    public function automationDoesNotDeleteAPortalWithoutACancellationRequest(): void
+    #[DataProvider('protectingSettings')]
+    public function anAdministratorCanAllowOneDeletion(string $termination): void
     {
-        $result = $this->service()->terminate($this->params(), new TerminationGuard(false));
+        $this->links->save($this->link()->with(['deletionAllowedAt' => time() - 3500]));
+        $this->queueToken();
+        $this->transport->queueError(503, 'server_error');
+        $this->transport->queueData(['status' => 'deprovisioned']);
+        $params = $this->params(['configoption3' => $termination]);
 
-        self::assertStringStartsWith('Not deleted:', $result);
+        $unanswered = $this->service()->terminate($params);
+        $deleted = $this->service()->terminate($params);
+
+        self::assertNotSame('success', $unanswered);
+        self::assertSame('success', $deleted, 'A Terminate that deleted nothing leaves the permission.');
+        self::assertNull($this->link()->deletionAllowedAt);
+    }
+
+    #[Test]
+    #[DataProvider('protectingSettings')]
+    public function thatPermissionLastsAnHour(string $termination): void
+    {
+        $this->links->save($this->link()->with(['deletionAllowedAt' => time() - 3601]));
+
+        $result = $this->service()->terminate($this->params(['configoption3' => $termination]));
+
+        self::assertStringStartsWith('Not deleted: ', $result);
         self::assertSame([], $this->calls());
-        self::assertSame(ServiceLink::STATE_ACTIVE, $this->link()->state);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function protectingSettings(): iterable
+    {
+        yield 'only after a cancellation request' => ['cancel_requests'];
+        yield 'never' => ['never'];
     }
 
     #[Test]
-    public function automationDeletesAPortalTheClientAskedToCancel(): void
+    public function aRefusedTerminationIsForgottenOnceTheServiceIsUnsuspended(): void
     {
-        Capsule::table('tblcancelrequests')->insert(['relid' => self::SERVICE_ID, 'reason' => 'Moving on']);
+        $this->service()->terminate($this->params());
+        $refused = $this->link()->lastError;
         $this->queueToken();
-        $this->transport->queueData(['status' => 'deprovisioned']);
+        $this->transport->queueData(self::suspendedNow('Overdue on Payment'));
+        $this->transport->queueData(self::active());
 
-        self::assertSame('success', $this->service()->terminate($this->params(), new TerminationGuard(false)));
+        $this->service()->suspend($this->params(['suspendreason' => 'Overdue on Payment']));
+        $whileSuspended = $this->link()->lastError;
+        $unsuspended = $this->service()->unsuspend($this->params(), true);
+
+        self::assertSame('success', $unsuspended);
+        self::assertStringStartsWith('Not deleted: ', (string) $refused);
+        self::assertSame($refused, $whileSuspended, 'A suspended portal still waits for the decision.');
+        self::assertNull($this->link()->lastError);
     }
 
     #[Test]
-    public function automationFollowsAlwaysAndNever(): void
+    public function aPlanSignNetRefusedIsStillReportedAfterASuspension(): void
     {
-        $never = $this->service()->terminate($this->params(['configoption3' => 'never']), new TerminationGuard(false));
-        self::assertStringStartsWith('Not deleted:', $never);
-
+        $this->links->save($this->link()->with([
+            'packageState' => ServiceLink::PACKAGE_FAILED,
+            'lastError' => 'The add-on cannot be assigned.',
+        ]));
         $this->queueToken();
-        $this->transport->queueData(['status' => 'deprovisioned']);
-        $always = $this->service()->terminate(
-            $this->params(['configoption3' => 'always']),
-            new TerminationGuard(false),
-        );
-        self::assertSame('success', $always);
+        $this->transport->queueData(self::suspendedNow('Overdue on Payment'));
+        $this->transport->queueData(self::active());
+
+        $suspended = $this->service()->suspend($this->params(['suspendreason' => 'Overdue on Payment']));
+        $unsuspended = $this->service()->unsuspend($this->params(), true);
+
+        self::assertSame(['success', 'success'], [$suspended, $unsuspended]);
+        self::assertSame('The add-on cannot be assigned.', $this->link()->lastError);
     }
 
     #[Test]
@@ -512,7 +590,7 @@ final class LifecycleServiceTest extends ModuleTestCase
         $this->queueToken();
         $this->transport->queueError(404, 'account_gone');
 
-        self::assertSame('success', $this->service()->terminate($this->params(), new TerminationGuard(true)));
+        self::assertSame('success', $this->service()->terminate($this->params(['configoption3' => 'always'])));
         self::assertSame(ServiceLink::STATE_TERMINATED, $this->link()->state);
         self::assertSame([self::FOUND_DELETED], WhmcsFake::activityMessages());
     }
@@ -562,7 +640,7 @@ final class LifecycleServiceTest extends ModuleTestCase
         $this->links->save($this->link()->withDeletedPortal());
 
         self::assertSame('success', $this->service()->suspend($this->params()));
-        self::assertSame('success', $this->service()->terminate($this->params(), new TerminationGuard(true)));
+        self::assertSame('success', $this->service()->terminate($this->params()));
         self::assertSame([], $this->calls());
     }
 
@@ -573,7 +651,7 @@ final class LifecycleServiceTest extends ModuleTestCase
         $this->transport->queueError(403, 'forbidden');
         $this->transport->queueData(R::dashboard());
 
-        $result = $this->service()->terminate($this->params(), new TerminationGuard(true));
+        $result = $this->service()->terminate($this->params(['configoption3' => 'always']));
 
         self::assertStringStartsWith(
             'Sign.net refused: this is not in the reseller account the server\'s API key belongs to.',
@@ -588,7 +666,7 @@ final class LifecycleServiceTest extends ModuleTestCase
         $this->queueToken();
         $this->transport->queueError(403, 'insufficient_scope');
 
-        $result = $this->service()->terminate($this->params(), new TerminationGuard(true));
+        $result = $this->service()->terminate($this->params(['configoption3' => 'always']));
 
         self::assertStringContainsString('lacks a scope', $result);
         self::assertSame([...self::FIRST_CALLS, 'DELETE ' . R::LABEL], $this->calls());
@@ -601,7 +679,7 @@ final class LifecycleServiceTest extends ModuleTestCase
         $this->links->save($this->link()->with(['tenantId' => null, 'state' => ServiceLink::STATE_UNLINKED]));
 
         self::assertSame('success', $this->service()->suspend($this->params()));
-        self::assertSame('success', $this->service()->terminate($this->params(), new TerminationGuard(true)));
+        self::assertSame('success', $this->service()->terminate($this->params()));
         self::assertSame([], $this->calls());
     }
 
@@ -613,7 +691,7 @@ final class LifecycleServiceTest extends ModuleTestCase
             'attemptState' => ServiceLink::ATTEMPT_UNKNOWN,
         ]));
 
-        $result = $this->service()->terminate($this->params(), new TerminationGuard(true));
+        $result = $this->service()->terminate($this->params());
 
         self::assertStringContainsString('Run Create first', $result);
     }

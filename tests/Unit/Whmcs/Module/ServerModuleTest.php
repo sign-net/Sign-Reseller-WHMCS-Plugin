@@ -54,6 +54,7 @@ final class ServerModuleTest extends ModuleTestCase
         );
         self::assertSame('signnet_PackageLoader', signnet_ConfigOptions()['Sign.net package']['Loader']);
         self::assertContains('approveOverAllowance', signnet_AdminCustomButtonArray());
+        self::assertSame('allowDeletion', signnet_AdminCustomButtonArray()['Allow deletion']);
         self::assertSame(['Check DNS again' => 'checkDomain'], signnet_ClientAreaAllowedFunctions());
     }
 

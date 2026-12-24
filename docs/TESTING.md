@@ -23,6 +23,9 @@ Run it on WHMCS 8.13 first. Then repeat the critical cases on WHMCS 9.0 ([J](#j-
   key and renews it about hourly, so A2 to A4, which try three keys, use three of the five. If a message says
   “Sign.net is rate limiting these requests; try again in <n> seconds.” or “Token minting for this Sign.net API
   key is paused until …” where the case does not expect it, wait that long. A3 expects the second.
+- **Deleting a portal takes two steps.** The test products delete a portal only after a cancellation request. So
+  where a case says to terminate a service, click “Allow deletion” on it first, then run “Terminate” within an
+  hour. G1, G6 and G7 test what happens without it.
 - **The service page's Sign.net fields can be up to a minute old.** While Sign.net is rate limiting, failing or
   out of reach, they wait a minute before asking again, or longer when Sign.net asks. After changing something
   outside WHMCS, click “Refresh from Sign.net”.
@@ -769,10 +772,23 @@ You type the API key in again in step 3, so have it at hand.
 
 **G1 · critical · Terminate**
 
-On the p01 service, run Module Commands → “Terminate” and confirm.
+1. On the p01 service, run Module Commands → “Terminate” and confirm.
+2. Open Addons → Sign.net Reseller → Dashboard.
+3. On the service, click “Allow deletion”.
+4. Run “Terminate” again.
 
-- [ ] “Portal status” reads “Deleted”, with “The portal was deleted. If its domain was ever connected, its address
-  can never be used again.”
+- [ ] Step 1 is refused with “Not deleted: deleting a portal is permanent, and this product does it only after the
+  client asks to cancel. This service has no cancellation request. To delete the portal anyway, click "Allow
+  deletion", then run Terminate within an hour.” The service's “Needs attention” repeats it, and the console
+  still lists p01.
+- [ ] After step 2, “Needs attention” lists “Termination refused, portal still live”, with the same message and
+  “Its users can still sign in. Suspending the service stops that.”
+- [ ] Step 3 succeeds, and deletes nothing: the console still lists p01. The service's “Needs attention” reads
+  “Deletion is allowed for another <n> min. Run Terminate to delete the portal.” instead, and the activity log
+  has “Sign.net: deletion of the portal p01.qa1-dns.example.com (tenant <id>) was allowed for service #<id>. A
+  Terminate run within an hour deletes it.”
+- [ ] Step 4 succeeds. “Portal status” reads “Deleted”, with “The portal was deleted. If its domain was ever
+  connected, its address can never be used again.”
 - [ ] The client area shows “Deleted” and “This portal has been deleted.”
 - [ ] The console no longer lists p01.
 - [ ] The Dashboard's “Allocated now” has dropped by what p01 held: QA Pro's quantities, plus the 5 seats of
@@ -843,18 +859,21 @@ p01's domain was connected in C8.
 
 - [ ] The service is cancelled, and the console no longer lists p04.
 
-**G7 · normal · A product that never deletes automatically**
+**G7 · high · A product that never deletes on its own**
 
 1. Set QA Starter's “Automated termination” to “Never”.
 2. Order and pay it on `p05.qa1.example.com`, request cancellation with Immediate, and run the cron.
-3. Run “Terminate” from the admin area.
-4. Set the setting back to “Only after a cancellation request”.
+3. In Utilities → Module Queue, click “Retry” on that service's Terminate.
+4. On the service, click “Allow deletion”, then run “Terminate”.
+5. Set the setting back to “Only after a cancellation request”.
 
 - [ ] After step 2:
   - p05 still exists;
-  - the module's answer to the cron's Terminate, in WHMCS's module queue, is “Not deleted: this product never
-    deletes a Sign.net portal automatically. An administrator can terminate it from the service page.”
-- [ ] Step 3 deletes it.
+  - the module's answer to the cron's Terminate, in WHMCS's module queue, is “Not deleted: deleting a portal is
+    permanent, and this product never does it on its own. To delete the portal, click "Allow deletion", then
+    run Terminate within an hour.”
+- [ ] Step 3 is refused with the same message, and p05 still exists.
+- [ ] Step 4 deletes it.
 
 **G8 · normal · A live portal whose WHMCS service has ended**
 
@@ -862,13 +881,13 @@ p01's domain was connected in C8.
 2. On its service page, set Status to “Fraud” and save. Changing the status by hand runs no module command, so
    the portal is left as it is.
 3. Open Addons → Sign.net Reseller → Dashboard.
-4. On the service, run Module Commands → “Terminate” and confirm.
+4. On the service, click “Allow deletion”, then run Module Commands → “Terminate” and confirm.
 
 - [ ] After step 2, the service's “Needs attention” says “WHMCS shows this service Fraud, but the portal still
   exists.”
 - [ ] After step 3, “Needs attention” lists “Fraud in WHMCS, live in Sign.net”, with “The portal was not deleted,
-  so you are still billed for its package, and its users can sign in unless it is suspended. Run Terminate on
-  the service to delete it.”
+  so you are still billed for its package, and its users can sign in unless it is suspended. To delete it, click
+  "Allow deletion" on the service, then run Terminate within an hour.”
 - [ ] Step 4 deletes the portal, and the Dashboard no longer lists the service.
 
 **G9 · normal · A service with a deleted service's id**
@@ -936,7 +955,7 @@ On the held service, click “Approve over-allowance & retry”.
 
 **H3 · high · Deleting gives the allowance back**
 
-Run “Terminate” on the p06 service.
+On the p06 service, click “Allow deletion”, then run “Terminate”.
 
 - [ ] Documents' “Remaining” returns to R, and the over-allocation flag is gone.
 
@@ -1064,7 +1083,8 @@ fails, the assumption is probably what broke.
 | `check_token('WHMCS.admin.default')` refuses a stale token | I2 |
 | The columns of `tblcustomfields`, `tblemailtemplates`, `tblproductconfig*` and `tblpricing` | A1 (the template), B6 and B7 (fields and pricing), B9 (the option group) |
 | `-1.00` marks a billing cycle a product does not offer | B6: only Monthly is offered |
-| A module call is an administrator's when WHMCS defines `ADMINAREA` outside the command line, so the cron and a client's payment are not | G7 (the cron's Terminate is refused), D6 (the Unsuspend after the client's payment is refused, an administrator's is not) |
+| A module call is an administrator's when WHMCS defines `ADMINAREA` outside the command line, so the cron and a client's payment are not | D6 (the Unsuspend after the client's payment is refused, an administrator's is not) |
+| WHMCS's module queue lists a Terminate the module refused, and its “Retry” runs the module's Terminate again | G7 step 3: it is refused again |
 | WHMCS keeps the reason it suspended a service for in `tblhosting.suspendreason`, as it passed it to the module | D9 step 3: the Dashboard does not list the service |
 | Moving a service to another client keeps its `tblhosting.orderid` | G9 step 2: the refresh succeeds |
 
@@ -1097,7 +1117,7 @@ Report each failure with the
 
 ## Cleaning up
 
-- Terminate every test portal still live.
+- Terminate every test portal still live: click “Allow deletion” on its service, then run “Terminate”.
 - Archive the QA packages and add-ons. They count towards the 100 whether or not they are archived.
 - Delete WHMCS test services only after their portals are gone (G5 shows why).
 - Keep the test reseller for the next run, with the next run number.

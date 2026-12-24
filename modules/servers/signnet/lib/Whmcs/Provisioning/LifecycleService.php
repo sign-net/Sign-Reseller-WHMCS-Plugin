@@ -80,7 +80,7 @@ final class LifecycleService
         $suspended = self::isMadeByTheCall($suspension, $reasonGiven, $sentAt)
             ? $link->withWhmcsSuspension($suspension->startedAt)
             : WhmcsSuspension::observe($link, $suspension);
-        $this->links->save($suspended->with(['suspendAttemptAt' => null, 'lastError' => null]));
+        $this->links->save($suspended->with(['suspendAttemptAt' => null]));
         logActivity(sprintf(
             $suspended->suspendedOutsideAt === null
                 ? 'Sign.net: portal %s suspended for service #%d.'
@@ -200,7 +200,7 @@ final class LifecycleService
         } catch (ApiException $exception) {
             return ErrorText::describe($exception);
         }
-        $this->links->save($link->withoutSuspension()->with(['suspendAttemptAt' => null, 'lastError' => null]));
+        $this->links->save(self::unsuspended($link));
         logActivity(sprintf(
             'Sign.net: portal %s unsuspended for service #%d%s.',
             $link->hostname,
@@ -219,7 +219,7 @@ final class LifecycleService
      */
     private function findNothingToLift(ServiceLink $link, array $params): string
     {
-        $this->links->save($link->withoutSuspension()->with(['suspendAttemptAt' => null, 'lastError' => null]));
+        $this->links->save(self::unsuspended($link));
         logActivity(sprintf(
             'Sign.net: portal %s was no longer suspended, so nothing was lifted for service #%d.',
             $link->hostname,
@@ -227,6 +227,18 @@ final class LifecycleService
         ), (int) ($params['userid'] ?? 0));
 
         return ProvisionService::SUCCESS;
+    }
+
+    /**
+     * The link once its portal is known not to be suspended. A termination refused earlier no longer matters then,
+     * because the service goes on. Another error, such as that of a plan Sign.net refused, is not settled by it.
+     */
+    private static function unsuspended(ServiceLink $link): ServiceLink
+    {
+        return $link->withoutSuspension()->with([
+            'suspendAttemptAt' => null,
+            'lastError' => TerminationGuard::isRefusal($link->lastError) ? null : $link->lastError,
+        ]);
     }
 
     /**
@@ -244,14 +256,16 @@ final class LifecycleService
      *
      * @throws OrphanedLinkException
      */
-    public function terminate(array $params, TerminationGuard $guard): string
+    public function terminate(array $params): string
     {
         $link = $this->links->forService((int) $params['serviceid']);
         if ($link === null || !$link->isLive()) {
             return self::withoutPortal($link);
         }
-        $refusal = $guard->refusal($link->serviceId, ProductSettings::fromParams($params));
+        $refusal = TerminationGuard::refusal($link, ProductSettings::fromParams($params));
         if ($refusal !== null) {
+            $this->links->save($link->with(['lastError' => $refusal]));
+
             return $refusal;
         }
         $clientId = (int) ($params['userid'] ?? 0);
