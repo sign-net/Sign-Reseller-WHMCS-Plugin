@@ -1412,8 +1412,9 @@ request, which looks the same to it.
 4. As the client, order it on `p06.qa1.example.com` and pay.
 
 - [ ] The service stays Pending. Its Create answered “[signnet:held] Held: this goes past your Sign.net
-  allowance (documents: <R + 100> needed, <R> left (100 over)). Approve it on the service with "Approve
-  over-allowance & retry", or ask Sign.net to raise your allowance.” WHMCS's module queue shows this too.
+  allowance (documents: <R + 100> needed, <R> left (100 over, billed in bundles of <n>)). Approve it on the
+  service with "Approve over-allowance & retry", or ask Sign.net to raise your allowance.” WHMCS's module queue
+  shows this too. It reads “not billed” in place of the bundles when that is what the Dashboard says.
 - [ ] The Dashboard lists “Order held: it would go over your Sign.net allowance”, with the shortfall and
   “Approve going over the allowance from the service's module commands, or free up allowance first.”
 - [ ] Nothing was made: the console has no p06, and no welcome email was sent.
@@ -1439,7 +1440,7 @@ On the p06 service, click “Allow deletion”, then run “Terminate”.
 3. Terminate p07, and set the setting back.
 
 - [ ] In step 2, the service goes Active with no hold, and the activity log has “Sign.net: Confirmed past your
-  Sign.net allowance: documents: <R + 100> needed, <R> left (100 over) (service #<id>)”.
+  Sign.net allowance: documents: <R + 100> needed, <R> left (100 over, …) (service #<id>)”.
 
 **H5 · high · A swap held for approval leaves the portal as it was**
 
@@ -1449,7 +1450,7 @@ On the p06 service, click “Allow deletion”, then run “Terminate”.
 4. Terminate p09.
 
 - [ ] Step 2 answers “[signnet:held] Held: this goes past your Sign.net allowance (documents: <R + 100> needed,
-  <R> left (100 over)). Approve it on the service with "Approve over-allowance & retry", or ask Sign.net to
+  <R> left (100 over, …)). Approve it on the service with "Approve over-allowance & retry", or ask Sign.net to
   raise your allowance. The portal keeps QA1-START as it is meanwhile.”
 - [ ] The activity log has “Sign.net: service #<id> held over the allowance. The portal keeps QA1-START as it is
   meanwhile.”, and the module log has no “DELETE” call: the portal's package was never ended.
@@ -1494,7 +1495,7 @@ On the p06 service, click “Allow deletion”, then run “Terminate”.
 4. Click it again.
 5. Terminate p14, and set QA1-HUGE's Documents back.
 
-- [ ] Step 3 answers “[signnet:held] Held: …”, with “(150 over)” where step 1 had “(100 over)”, and nothing was
+- [ ] Step 3 answers “[signnet:held] Held: …”, with “150 over” where step 1 had “100 over”, and nothing was
   made.
 - [ ] Step 4 succeeds, and the service is Active.
 

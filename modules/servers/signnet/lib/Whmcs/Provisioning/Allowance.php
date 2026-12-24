@@ -61,7 +61,13 @@ final class Allowance
             $room = $spare + max($this->held[$itemCode] ?? 0, $used);
             if ($needed > $room && $needed > max($before[$itemCode] ?? 0, $used)) {
                 $left = max(0, $room);
-                $shortfalls[] = new Warning($itemCode, $needed, $left, $needed - $left);
+                $shortfalls[] = new Warning(
+                    $itemCode,
+                    $needed,
+                    $left,
+                    $needed - $left,
+                    $item?->overageBundleSize,
+                );
             }
         }
 
@@ -88,18 +94,24 @@ final class Allowance
     }
 
     /**
-     * "documents: 500 needed, 120 left (380 over); seats: 10 needed, 4 left (6 over)".
+     * "documents: 500 needed, 120 left (380 over, billed in bundles of 100); seats: 10 needed, 4 left (6 over, not
+     * billed)".
      *
      * @param list<Warning> $shortfalls
      */
     public static function describe(array $shortfalls): string
     {
         return implode('; ', array_map(static fn (Warning $shortfall): string => sprintf(
-            '%s: %d needed, %d left (%d over)',
+            '%s: %d needed, %d left (%d over%s)',
             $shortfall->itemCode,
             $shortfall->requested,
             $shortfall->remaining,
             $shortfall->excess,
+            match ($shortfall->bundleSize) {
+                null => '',
+                0 => ', not billed',
+                default => ', billed in bundles of ' . $shortfall->bundleSize,
+            },
         ), $shortfalls));
     }
 }
