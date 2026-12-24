@@ -51,6 +51,8 @@ final class ServiceLink
      * @param int|null                    $whmcsSuspendedAt When the suspension WHMCS's own call made began, in
      *     milliseconds as Sign.net gives it, while the portal holds it; null otherwise, and for a suspension
      *     an earlier version of the plugin recorded.
+     * @param array<string, int>|null     $heldExcess How far past the allowance the held plan goes, by item code:
+     *     what an approval covers. Null when nothing is held, and for a plan an earlier version held.
      */
     public function __construct(
         public readonly int $serviceId,
@@ -73,6 +75,7 @@ final class ServiceLink
         public readonly ?int $orderId = null,
         public readonly ?int $suspendAttemptAt = null,
         public readonly ?int $whmcsSuspendedAt = null,
+        public readonly ?array $heldExcess = null,
     ) {
     }
 
@@ -137,6 +140,7 @@ final class ServiceLink
             'state' => self::STATE_TERMINATED,
             'packageState' => self::PACKAGE_NONE,
             'heldWarnings' => [],
+            'heldExcess' => null,
             'approvedAt' => null,
             'lastError' => null,
             'suspendAttemptAt' => null,
@@ -192,6 +196,7 @@ final class ServiceLink
             'order_id' => $this->orderId,
             'suspend_attempt_at' => $this->suspendAttemptAt,
             'whmcs_suspended_at' => $this->whmcsSuspendedAt,
+            'held_excess' => $this->heldExcess === null ? null : json_encode($this->heldExcess),
         ];
     }
 
@@ -222,6 +227,7 @@ final class ServiceLink
             orderId: self::nullableInt($row['order_id'] ?? null),
             suspendAttemptAt: self::nullableInt($row['suspend_attempt_at'] ?? null),
             whmcsSuspendedAt: self::nullableInt($row['whmcs_suspended_at'] ?? null),
+            heldExcess: self::intMap($row['held_excess'] ?? null),
         );
     }
 
@@ -244,6 +250,14 @@ final class ServiceLink
         }
 
         return array_values(array_map('strval', $decoded));
+    }
+
+    /** @return array<string, int>|null */
+    private static function intMap(mixed $json): ?array
+    {
+        $decoded = self::jsonObject($json);
+
+        return $decoded === null ? null : array_map('intval', $decoded);
     }
 
     /** @return array<string, mixed>|null */

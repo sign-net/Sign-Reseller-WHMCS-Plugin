@@ -115,8 +115,9 @@ final class ProvisionService
     }
 
     /**
-     * Lets the service's next run go past the allowance. That run uses the approval up, whether it
-     * succeeds, fails or is held again, so a later change of plan is never confirmed with it.
+     * Lets the service's next run go past the allowance, as far as the figures it was held with. That run
+     * uses the approval up, whether it succeeds, fails or is held again, so a later change of plan is never
+     * confirmed with it.
      *
      * @return ServiceLink The approved service's link.
      *
@@ -569,6 +570,7 @@ final class ProvisionService
         $this->links->save($link->with([
             'packageState' => ServiceLink::PACKAGE_ASSIGNED,
             'heldWarnings' => [],
+            'heldExcess' => null,
             'approvedAt' => null,
             'lastError' => null,
         ]));
@@ -593,12 +595,17 @@ final class ProvisionService
             Allowance::describe($shortfalls),
             $meanwhile === null ? '' : ' ' . $meanwhile,
         );
+        $excess = [];
+        foreach ($shortfalls as $shortfall) {
+            $excess[$shortfall->itemCode] = $shortfall->excess;
+        }
         $this->links->save($link->with([
             'packageState' => ServiceLink::PACKAGE_HELD,
             'heldWarnings' => array_map(
                 static fn (Warning $shortfall): string => Allowance::describe([$shortfall]),
                 $shortfalls,
             ),
+            'heldExcess' => $excess,
             'approvedAt' => null,
             'lastError' => $message,
         ]));
@@ -647,14 +654,18 @@ final class ProvisionService
     }
 
     /**
-     * How far past the allowance this run may go: as far as it takes when the product says so or an
-     * administrator just approved it, and otherwise not at all.
+     * How far past the allowance this run may go: as far as it takes when the product says so, and otherwise
+     * no further than an administrator approved. A run held by a version of the plugin that did not record
+     * how far it would go was approved whatever that is.
      */
     private static function limit(ServiceLink $link, ProductSettings $product): OverAllowance
     {
-        return $product->confirmsOverAllowance() || self::isFreshlyApproved($link)
-            ? OverAllowance::any()
-            : OverAllowance::none();
+        return match (true) {
+            $product->confirmsOverAllowance() => OverAllowance::any(),
+            !self::isFreshlyApproved($link) => OverAllowance::none(),
+            $link->heldExcess === null && $link->heldWarnings !== [] => OverAllowance::any(),
+            default => OverAllowance::upTo($link->heldExcess ?? []),
+        };
     }
 
     /**

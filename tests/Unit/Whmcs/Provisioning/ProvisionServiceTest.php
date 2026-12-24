@@ -138,12 +138,14 @@ final class ProvisionServiceTest extends ModuleTestCase
     #[Test]
     public function anApprovedOrderGoesPastTheAllowanceOnceByConfirmingIt(): void
     {
-        $this->saveApprovedOrder();
+        $this->saveApprovedOrder(['seats' => 6]);
         $this->queueToken();
         $this->transport->queueData(R::quota(['seats' => 4]));
         $this->transport->queueData(R::package('pkg-1', ['seats' => 10]));
         $this->transport->queueData(R::provisioned(R::confirmationRequired('k-1')));
         $this->transport->queueData(R::confirmationRequired('k-2'));
+        $this->transport->queueData(R::assignment(null));
+        $this->transport->queueData(R::quota(['seats' => 4]));
         $this->transport->queueData(R::assigned());
 
         $result = $this->service()->create($this->params());
@@ -156,6 +158,7 @@ final class ProvisionServiceTest extends ModuleTestCase
         $link = $this->link();
         self::assertSame(ServiceLink::PACKAGE_ASSIGNED, $link->packageState);
         self::assertNull($link->approvedAt, 'An approval covers one run.');
+        self::assertNull($link->heldExcess);
         self::assertContains(
             'Sign.net: Confirmed past your Sign.net allowance: seats: 10 needed, 4 left (6 over) (service #101)',
             WhmcsFake::activityMessages(),
@@ -163,9 +166,38 @@ final class ProvisionServiceTest extends ModuleTestCase
     }
 
     #[Test]
+    public function anApprovedOrderThatWouldNowGoFurtherIsHeldAgain(): void
+    {
+        $this->saveApprovedOrder(['seats' => 6]);
+        $this->queueToken();
+        $this->transport->queueData(R::quota(['seats' => 3]));
+        $this->transport->queueData(R::package('pkg-1', ['seats' => 10]));
+
+        $result = $this->service()->create($this->params());
+
+        self::assertStringContainsString('seats: 10 needed, 3 left (7 over)', $result);
+        self::assertNotContains(R::PROVISION_CALL, $this->calls());
+        $link = $this->link();
+        self::assertSame(['seats' => 7], $link->heldExcess, 'What the next approval covers.');
+        self::assertNull($link->approvedAt);
+    }
+
+    #[Test]
+    public function anOrderHeldBeforeItsFiguresWereKeptIsApprovedWhateverTheyAre(): void
+    {
+        $this->saveApprovedOrder(null);
+        $this->queueToken();
+        $this->transport->queueData(R::quota(['seats' => 0]));
+        $this->transport->queueData(R::package('pkg-1', ['seats' => 10]));
+        $this->transport->queueData(R::provisioned(R::assigned()));
+
+        self::assertSame('success', $this->service()->create($this->params()));
+    }
+
+    #[Test]
     public function anApprovedChangeThatFailsUsesTheApprovalUp(): void
     {
-        $this->saveHeldPortal();
+        $this->saveHeldPortal(['seats' => 5]);
         $this->service()->approveOverAllowance(self::SERVICE_ID);
         $this->queueToken();
         $this->transport->queueData(R::assignment('pkg-1'));
@@ -190,31 +222,26 @@ final class ProvisionServiceTest extends ModuleTestCase
     #[Test]
     public function anApprovedChangeHeldAgainUsesTheApprovalUp(): void
     {
-        $this->saveHeldPortal();
+        $this->saveHeldPortal(['seats' => 5]);
         $this->service()->approveOverAllowance(self::SERVICE_ID);
         $this->queueToken();
         $this->transport->queueData(R::assignment('pkg-1'));
-        $this->transport->queueData(R::quota());
-        $this->transport->queueData(R::package('pkg-2'));
-        $this->transport->queueData(['outcome' => 'Unassigned']);
-        $this->transport->queueData(R::confirmationRequired('k-1'));
-        $this->transport->queueData(R::confirmationRequired('k-2'));
-        $this->transport->queueData(R::confirmationRequired('k-3'));
-        $this->transport->queueData(R::assigned('asg-3'));
-        $this->transport->queueData(R::assignment('pkg-1'));
+        $this->transport->queueData(R::quota(['seats' => 4]));
+        $this->transport->queueData(R::package('pkg-2', ['seats' => 30]));
 
         $result = $this->service()->applyPlan($this->params(['configoption1' => 'pkg-2']));
 
-        self::assertStringStartsWith(ProvisionService::HELD_PREFIX, $result);
+        self::assertStringContainsString('seats: 30 needed, 24 left (6 over)', $result);
         $link = $this->link();
         self::assertSame(ServiceLink::PACKAGE_HELD, $link->packageState);
-        self::assertNull($link->approvedAt, 'Sign.net\'s numbers kept moving, so the change needs a new approval.');
+        self::assertNull($link->approvedAt, 'It goes one further than was approved, so it needs a new approval.');
+        self::assertSame(['seats' => 6], $link->heldExcess);
     }
 
     #[Test]
     public function anApprovedOrderSignNetRefusesIsCheckedAgainstTheAllowanceNextTime(): void
     {
-        $this->saveApprovedOrder();
+        $this->saveApprovedOrder(['seats' => 6]);
         $this->queueToken();
         $this->transport->queueData(R::quota(['seats' => 4]));
         $this->transport->queueData(R::package('pkg-1', ['seats' => 10]));
@@ -341,6 +368,7 @@ final class ProvisionServiceTest extends ModuleTestCase
         $link = $this->link();
         self::assertTrue($link->isLinked());
         self::assertSame(ServiceLink::PACKAGE_HELD, $link->packageState);
+        self::assertSame(['seats' => 6], $link->heldExcess);
     }
 
     #[Test]
@@ -1225,7 +1253,7 @@ final class ProvisionServiceTest extends ModuleTestCase
     #[Test]
     public function anApprovedSwapGoesPastTheAllowanceByConfirmingIt(): void
     {
-        $this->saveHeldPortal();
+        $this->saveHeldPortal(['seats' => 6]);
         $this->service()->approveOverAllowance(self::SERVICE_ID);
         $this->queueToken();
         $this->transport->queueData(R::assignment('pkg-1'));
@@ -1235,6 +1263,8 @@ final class ProvisionServiceTest extends ModuleTestCase
         $this->transport->queueData(R::confirmationRequired('k-1', [
             ['itemCode' => 'seats', 'requested' => 30, 'remaining' => 24, 'excess' => 6],
         ]));
+        $this->transport->queueData(R::assignment(null));
+        $this->transport->queueData(R::quota(['seats' => 24]));
         $this->transport->queueData(R::assigned('asg-2'));
 
         self::assertSame('success', $this->service()->applyPlan($this->params(['configoption1' => 'pkg-2'])));
@@ -1311,8 +1341,11 @@ final class ProvisionServiceTest extends ModuleTestCase
 
     /**
      * Service 101's order for a new portal, held over the allowance and just approved.
+     *
+     * @param array<string, int>|null $excess How far over it was held, by item code; null for an order held by
+     *     a version of the plugin that did not record it.
      */
-    private function saveApprovedOrder(): void
+    private function saveApprovedOrder(?array $excess): void
     {
         $this->links->save(new ServiceLink(
             self::SERVICE_ID,
@@ -1321,13 +1354,16 @@ final class ProvisionServiceTest extends ModuleTestCase
             packageState: ServiceLink::PACKAGE_HELD,
             heldWarnings: ['seats: 10 needed, 4 left (6 over)'],
             approvedAt: time(),
+            heldExcess: $excess,
         ));
     }
 
     /**
      * Service 101's portal on pkg-1, with a change of plan held over the allowance.
+     *
+     * @param array<string, int> $excess How far over, by item code.
      */
-    private function saveHeldPortal(): void
+    private function saveHeldPortal(array $excess): void
     {
         $this->links->save(new ServiceLink(
             self::SERVICE_ID,
@@ -1336,6 +1372,7 @@ final class ProvisionServiceTest extends ModuleTestCase
             'sign.acme.test',
             state: ServiceLink::STATE_ACTIVE,
             packageState: ServiceLink::PACKAGE_HELD,
+            heldExcess: $excess,
         ));
     }
 

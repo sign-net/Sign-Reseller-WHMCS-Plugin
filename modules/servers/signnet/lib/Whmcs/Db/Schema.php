@@ -57,6 +57,7 @@ final class Schema
                 $table->integer('order_id')->nullable();
                 $table->unsignedInteger('suspend_attempt_at')->nullable();
                 $table->unsignedBigInteger('whmcs_suspended_at')->nullable();
+                $table->text('held_excess')->nullable();
                 $table->index(['server_id', 'hostname']);
             });
         }
@@ -74,6 +75,10 @@ final class Schema
         // When the suspension WHMCS made began, in milliseconds as Sign.net gives it.
         self::addColumn(self::SERVICES, 'whmcs_suspended_at', static function (Blueprint $table): void {
             $table->unsignedBigInteger('whmcs_suspended_at')->nullable();
+        });
+        // How far past the allowance a held plan goes, which is what an approval covers.
+        self::addColumn(self::SERVICES, 'held_excess', static function (Blueprint $table): void {
+            $table->text('held_excess')->nullable();
         });
 
         if (!$schema->hasTable(self::TOKENS)) {

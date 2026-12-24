@@ -27,6 +27,8 @@ Notable changes to the plugin, newest first. The format follows
   can link it to another.
 - A change of package or add-ons is checked as a whole before anything changes. One that would go past
   your allowance is held, and the portal keeps its package, its add-ons and the credit it carries.
+- An approval covers no more than the figures it was given for. An order or a change that would go
+  further past your allowance by then is held again.
 - An order that cannot be sold, because its package or an add-on is archived or your reseller account is
   on no plan, now stops before the portal is made on products that confirm automatically too.
 - A configurable option's maximum quantity must now be 1 or more, because WHMCS reads 0 as no
@@ -39,7 +41,7 @@ Notable changes to the plugin, newest first. The format follows
   Domain as they were.
 - **Unlink (keeps the portal)** names the portal's tenant id in the activity log, so WHMCS keeps a
   record of which portal was let go.
-- Upgrading adds four columns to the plugin's service table, and records the WHMCS order of each
+- Upgrading adds five columns to the plugin's service table, and records the WHMCS order of each
   existing link's service.
 
 ### Fixed

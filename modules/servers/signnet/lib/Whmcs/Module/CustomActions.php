@@ -171,6 +171,7 @@ final class CustomActions
             'attemptState' => ServiceLink::ATTEMPT_NONE,
             'packageState' => ServiceLink::PACKAGE_NONE,
             'heldWarnings' => [],
+            'heldExcess' => null,
             'approvedAt' => null,
             'lastError' => null,
             'suspendAttemptAt' => null,

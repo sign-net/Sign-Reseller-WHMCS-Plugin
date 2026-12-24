@@ -58,7 +58,7 @@ Use these values, so the messages you see match this guide.
 |---|---|
 | Your own packages | `QA1-START` “QA Starter”: Monthly, base price 19.00, Documents 100, Seats 5, Templates 3.<br>`QA1-PRO` “QA Pro”: Monthly, base price 49.00, Documents 500, Seats 20, Templates 10, Notarisations 20. |
 | Add-ons | `QA1-SEATS` “5 extra seats”: Monthly, 5.00 per unit, grants Seats 5.<br>`QA1-TAGS`, named `<i>QA</i> & "tags" &amp;`: Monthly, 1.00 per unit, grants Seats 1 (B10).<br>`QA1.DOT` “QA dot”: Monthly, 1.00 per unit, grants Seats 1 (B11). |
-| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p13.qa1.example.com`, as each case says. Only p01 needs DNS. |
+| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p14.qa1.example.com`, as each case says. Only p01 needs DNS. |
 
 ### On Sign.net staging
 
@@ -980,6 +980,18 @@ Run “Terminate” on the p06 service.
   has a seat already.
 - [ ] Step 4 succeeds, and “Refresh from Sign.net” then shows “QA Last 2 (QA1-LAST2)”.
 - [ ] After step 5, Seats' “Remaining” is S again.
+
+**H8 · high · An approval covers only what it was given for**
+
+1. As the test client, order QA Huge on `p14.qa1.example.com` and pay. It is held, as in H1.
+2. On the addon's Packages page, edit QA1-HUGE and raise Documents by 50.
+3. On the service, click “Approve over-allowance & retry”.
+4. Click it again.
+5. Terminate p14, and set QA1-HUGE's Documents back.
+
+- [ ] Step 3 answers “[signnet:held] Held: …”, with “(150 over)” where step 1 had “(100 over)”, and nothing was
+  made.
+- [ ] Step 4 succeeds, and the service is Active.
 
 ### I. Logs and safety
 
