@@ -202,8 +202,8 @@ Notable changes to the plugin, newest first. The format follows
   attach** waits for Sign.net is no longer undone.
 - A termination the product's setting refused is shown on the service page and the dashboard, which also says when
   the portal's users can still sign in.
-- **Link existing portal** finds a portal by its address however it is typed, with https://, capitals or accented
-  letters, and by its custom domain. It fills in the portal's own name, owner and DNS records, takes over a portal
+- **Link existing portal** finds a portal by its address however it is typed, with https:// or accented letters
+  too, and by its custom domain. It fills in the portal's own name, owner and DNS records, takes over a portal
   whose WHMCS service was deleted, and works on a service whose earlier portal was deleted.
 - On an unlinked service, **Link existing portal** no longer links the earlier portal again when Username and Domain
   name different portals: it says so and links nothing. A service unlinked with an earlier version still has that
@@ -235,8 +235,7 @@ Notable changes to the plugin, newest first. The format follows
 - A customer whose **Check again** failed was shown text written for administrators. They now read only “We could
   not check your portal's address right now. Please try again later.”, and the reason is in the activity log, in
   an entry starting `Sign.net: "Check again" on service #<id> failed:`.
-- **Check again** runs at most once a minute per service, even when two requests arrive at the same moment, and a
-  check that fails counts against the minute too.
+- **Check again** runs at most once a minute per service, even when two requests arrive at the same moment.
 - The client area says what a portal's administrators can do on its Organisation page.
 - An add-on's name shows on WHMCS's order form and in the cart exactly as it was typed, ampersands, quotes and tags
   included. Upgrading fixes the names of the configurable options earlier versions made.
@@ -247,8 +246,8 @@ Notable changes to the plugin, newest first. The format follows
 - With several Sign.net servers, the dashboard compares each portal with its own server's list. It used to list
   every portal of the other servers as missing.
 - An order that was held or refused leaves the dashboard, and *Needs attention* on its service page, once WHMCS
-  cancels or ends its service, or once the service is linked to a portal that already exists. One held over the
-  allowance is listed by what stopped its last run.
+  cancels or ends its service. Once the service is linked to a portal that already exists, they say only that
+  **Create** is still to run. An order held over the allowance is listed by what stopped its last run.
 - For a portal whose WHMCS service was deleted, the dashboard always gives its tenant id and what to do with it,
   rather than the last error of a service whose page is gone.
 - The dashboard stops listing "Portal address not attached yet" once the service page or the client area has seen

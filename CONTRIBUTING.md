@@ -78,7 +78,8 @@ committed, in the files or in any commit a change adds.
   module queue at once. A command that changes the service or its portal runs under
   `Provisioning\ServiceLock` and reads the service's link inside it. Never nest the lock: an approval
   lets go of it before the run it starts. Whatever runs without it (pages, "Refresh from Sign.net",
-  "Check again", hooks) saves only what it learnt, with `ServiceRepository::saveChanges()`.
+  "Retry domain attach", "Resend owner invite", "Check again", hooks) saves only what it learnt, with
+  `ServiceRepository::saveChanges()`.
 - **Reseller calls go through `ConsoleSender`**, which puts the reseller's slug (its primary host) in
   the path. A key learns the slug only from `GET /console/dashboard`, so it is learnt once per access
   token and stored with it, and a 403 `FORBIDDEN` learns it again once in case the host was renamed.
