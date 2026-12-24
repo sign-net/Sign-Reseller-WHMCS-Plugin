@@ -117,6 +117,20 @@ final class OrdersOnTheDashboardTest extends ModuleTestCase
         self::assertSame('success', signnet_CreateAccount($this->params()));
     }
 
+    #[Test]
+    public function anApprovalIsUsedUpByARunThatCouldNotUseTheServer(): void
+    {
+        $this->insertService(self::SERVICE_ID, 'Pending');
+        $this->holdTheOrder();
+        signnet_approveOverAllowance($this->params());
+
+        signnet_CreateAccount($this->params(['serverpassword' => '']));
+
+        $this->transport->queueData(R::quota(['seats' => 4]));
+        $this->transport->queueData(R::package('pkg-1', ['seats' => 10]));
+        self::assertStringStartsWith('[signnet:held] ', signnet_CreateAccount($this->params()));
+    }
+
     /**
      * @param array<string, mixed> $params What is wrong with the order.
      */

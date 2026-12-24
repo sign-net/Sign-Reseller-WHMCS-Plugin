@@ -33,6 +33,7 @@ final class RequestOriginTest extends TestCase
         yield 'a payment recorded in the admin area' => [true, 'fpm-fcgi', '/admin/invoices.php', false];
         yield 'the cron, run over HTTP' => [true, 'cgi-fcgi', '/admin/cron.php', false];
         yield 'the cron, run from the command line' => [true, 'cli', 'cron.php', false];
+        yield 'a script of that name run from the command line' => [true, 'cli', '/admin/clientsservices.php', false];
         yield 'a script of that name outside the admin area' => [false, 'fpm-fcgi', '/clientsservices.php', false];
         yield 'a script WHMCS does not name' => [true, 'fpm-fcgi', '', false];
     }

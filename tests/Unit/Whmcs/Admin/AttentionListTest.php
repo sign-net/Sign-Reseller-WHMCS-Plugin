@@ -44,7 +44,10 @@ final class AttentionListTest extends DatabaseTestCase
             'attemptState' => ServiceLink::ATTEMPT_FAILED,
             'lastError' => 'That portal address is already in use on Sign.net.',
         ]);
-        $this->service(106, 'Pending', ['attemptState' => ServiceLink::ATTEMPT_UNKNOWN]);
+        $this->service(106, 'Pending', [
+            'attemptState' => ServiceLink::ATTEMPT_UNKNOWN,
+            'lastError' => 'Sign.net did not confirm that the portal was created.',
+        ]);
 
         $items = (new AttentionList())->build([], []);
 
@@ -250,6 +253,9 @@ final class AttentionListTest extends DatabaseTestCase
         yield 'Sign.net recorded that it works' => [self::unconnected(4, isHostVerified: true)];
         yield 'an answer that does not say' => [self::unconnected(4, isHostVerified: null)];
         yield 'a portal made two days ago' => [self::unconnected(2)];
+        yield 'a portal of unknown age' => [
+            new PrivateLabelSummary('t-140', 'portal140.acme.test', TenantStatus::ACTIVE, isHostVerified: false),
+        ];
         yield 'a suspended service' => [self::unconnected(4), 'Suspended'];
         yield 'a suspended portal' => [self::unconnected(4, TenantStatus::SUSPENDED)];
         yield 'an ended service' => [self::unconnected(4), 'Terminated'];
@@ -336,7 +342,11 @@ final class AttentionListTest extends DatabaseTestCase
             'packageState' => ServiceLink::PACKAGE_HELD,
             'domainSetup' => ['attached' => false, 'records' => []],
         ]));
-        $this->service(113, 'Terminated', self::live('t-113', ['state' => ServiceLink::STATE_SUSPENDED]));
+        $this->service(113, 'Terminated', self::live('t-113', [
+            'state' => ServiceLink::STATE_SUSPENDED,
+            'packageState' => ServiceLink::PACKAGE_FAILED,
+            'lastError' => 'The package PRO is archived.',
+        ]));
         $this->service(114, 'Fraud', self::live('t-114'));
 
         $items = (new AttentionList())->build(self::listed(
@@ -383,6 +393,25 @@ final class AttentionListTest extends DatabaseTestCase
             $compared[1]->details,
         );
         self::assertEquals($compared, $unread, 'WHMCS knows this without Sign.net\'s list.');
+    }
+
+    #[Test]
+    public function signNetsListDecidesWhetherUsersCanStillSignIn(): void
+    {
+        $refusal = 'Not deleted: deleting a portal is permanent, and this product …';
+        $suspended = ['state' => ServiceLink::STATE_SUSPENDED, 'lastError' => $refusal];
+        $this->service(144, 'Suspended', self::live('t-144', $suspended));
+
+        $items = (new AttentionList())->build(self::listed(self::label('t-144', TenantStatus::ACTIVE)), []);
+
+        self::assertSame([
+            '#144 Suspended in WHMCS, active in Sign.net',
+            '#144 Termination refused, portal still live',
+        ], self::summaries($items));
+        self::assertSame(
+            [$refusal, 'Its users can still sign in. Suspending the service stops that.'],
+            $items[1]->details,
+        );
     }
 
     #[Test]
@@ -466,9 +495,11 @@ final class AttentionListTest extends DatabaseTestCase
     public function itListsAPortalThatADeletedServicesUnansweredCallMayHaveMade(): void
     {
         $this->inDoubt(141, null, 3600);
+        $this->service(142, 'Active', self::live('t-142'));
+        $another = self::label('t-142', TenantStatus::ACTIVE);
 
         $unread = (new AttentionList())->build([], []);
-        $listed = (new AttentionList())->build(self::listed(self::onAddressOf141(3500)), []);
+        $listed = (new AttentionList())->build(self::listed($another, self::onAddressOf141(3500)), []);
 
         self::assertSame(['#141 WHMCS service deleted, portal may exist'], self::summaries($unread));
         self::assertSame(
@@ -575,6 +606,11 @@ final class AttentionListTest extends DatabaseTestCase
             'state' => ServiceLink::STATE_TERMINATED,
             'attemptState' => ServiceLink::ATTEMPT_FAILED,
         ]);
+        $this->service(145, 'Active', [
+            'state' => ServiceLink::STATE_UNLINKED,
+            'domainSetup' => ['attached' => false, 'records' => []],
+        ]);
+        $this->service(146, 'Pending', []);
 
         $labels = self::listed(self::label('t-110', TenantStatus::ACTIVE));
 

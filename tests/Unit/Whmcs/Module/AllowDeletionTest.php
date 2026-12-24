@@ -12,6 +12,7 @@ use SignNet\Tests\Support\WhmcsFake;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
 use SignNet\Whmcs\Provisioning\PortalDeletion;
+use WHMCS\Database\Capsule;
 
 /**
  * "Allow deletion", the service page's button that lets one Terminate delete a portal its product protects.
@@ -75,6 +76,33 @@ final class AllowDeletionTest extends ModuleTestCase
             $allowed['Needs attention'],
         );
         self::assertStringContainsString('Not deleted: ', $expired['Needs attention']);
+    }
+
+    #[Test]
+    public function anotherFailureIsStillShownWhileDeletionIsAllowed(): void
+    {
+        $this->changeLink(['deletionAllowedAt' => time(), 'lastError' => 'The package PRO is archived.']);
+        $this->queueToken();
+        $this->transport->queueData(R::labelCreatedAt(time()));
+
+        $attention = signnet_AdminServicesTabFields($this->params())['Needs attention'];
+
+        self::assertStringContainsString('Deletion is allowed for another 60 min.', $attention);
+        self::assertStringContainsString('The package PRO is archived.', $attention);
+    }
+
+    #[Test]
+    public function thePageOfAnEndedServiceSaysWhyItsPortalWasNotDeleted(): void
+    {
+        Capsule::table('tblhosting')->where('id', self::SERVICE_ID)->update(['domainstatus' => 'Cancelled']);
+        signnet_TerminateAccount($this->params());
+        $this->queueToken();
+        $this->transport->queueData(R::labelCreatedAt(time()));
+
+        $attention = signnet_AdminServicesTabFields($this->params())['Needs attention'];
+
+        self::assertStringContainsString('Not deleted: ', $attention);
+        self::assertStringContainsString('Cancelled, but the portal still exists.', $attention);
     }
 
     /**

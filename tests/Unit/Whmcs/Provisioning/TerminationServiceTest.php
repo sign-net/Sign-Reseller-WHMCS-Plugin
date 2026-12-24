@@ -63,6 +63,15 @@ final class TerminationServiceTest extends ModuleTestCase
     }
 
     #[Test]
+    public function anotherServicesCancellationRequestDeletesNothing(): void
+    {
+        Capsule::table('tblcancelrequests')->insert(['relid' => 202, 'reason' => 'Moving on']);
+
+        self::assertStringStartsWith('Not deleted: ', $this->service()->terminate($this->params()));
+        self::assertSame([], $this->calls());
+    }
+
+    #[Test]
     public function aProductThatNeverDeletesDoesNotDeleteAfterACancellationRequestEither(): void
     {
         Capsule::table('tblcancelrequests')->insert(['relid' => self::SERVICE_ID, 'reason' => 'Moving on']);
