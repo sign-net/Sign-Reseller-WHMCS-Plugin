@@ -308,6 +308,18 @@ lowers your bill only from the next cycle, or not at all if your plan is billed 
 allowance** says what happens to more than your plan includes: Sign.net bills it in whole bundles, or
 does not bill it and may refuse it.
 
+**Points and credit**, below it, shows the points pool your plan fills: with documents and notarisations each
+cycle, and with seats and templates once. It says how many of each it has left, and what they are worth in Sign.net
+points. Assigning a package moves its units to the portal. What your own team uses comes out of the pool, and so does
+what portals without a package use, and each notarisation of a portal whose package gives none. What a portal uses
+past its package does not: it comes off your allowance, so *Units left* and *Remaining* can differ. What a cycle
+leaves of documents and notarisations carries over, then lapses: the dashboard lists what lapses within seven days,
+in your pool and in each portal.
+
+**Portals that may need more** lists those with a fifth or less of their documents or notarisations left, or no
+free seat or template: customers to offer a bigger package or an add-on. A package's only seat does not count,
+since the portal's owner takes it. The list goes by what the cron last read, about once an hour.
+
 ### Held orders
 
 A held order stays *Pending*. Its Create failed with a message that starts `[signnet:held]` and says

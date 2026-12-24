@@ -13,6 +13,8 @@ Notable changes to the plugin, newest first. The format follows
 - **Charging for extra use.** WHMCS's usage billing can bill customers for the documents, notarisations, seats and
   templates their portals use past the package, at your own prices. Nothing is counted for charging until you set
   the product to, and nobody is charged until you turn on a metric and price it.
+- The dashboard shows your points pool and what is left of it, unused documents and notarisations that lapse within
+  seven days, and the portals that may need a bigger package.
 - The plugin runs on WHMCS 9.1, and on PHP 8.4.
 - **Allow deletion**, a new button on the service page, lets one **Terminate** within an hour delete a portal
   its product protects. The button deletes nothing itself.
