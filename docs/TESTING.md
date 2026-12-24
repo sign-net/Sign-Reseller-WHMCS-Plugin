@@ -1068,6 +1068,18 @@ Run “Terminate” on the p06 service.
   made.
 - [ ] Step 4 succeeds, and the service is Active.
 
+**H9 · normal · Linking a held order to a portal you have**
+
+1. As the test client, order QA Huge on `p15.qa1.example.com` and pay. It is held, as in H1.
+2. In the console, provision `p15.qa1.example.com` with QA Starter under “Starts on”, as in F1.
+3. On the service, set Domain to `p15.qa1.example.com`, save, and click “Link existing portal”.
+4. Terminate p15.
+
+- [ ] After step 1, the Dashboard lists “Order held: it would go over your Sign.net allowance”.
+- [ ] After step 3, “Package” reads “QA Starter (QA1-START)”, and the Dashboard no longer says that the order is
+  held.
+- [ ] Step 4 deletes p15.
+
 ### I. Logs and safety
 
 **I1 · high · No secrets in the module log**

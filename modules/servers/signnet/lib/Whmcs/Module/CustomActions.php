@@ -227,7 +227,8 @@ final class CustomActions
         $ownerEmail = $portal->owner === null && $portal->memberCount === 0
             ? (new MissingOwner($this->client))->add($portal, $params)
             : $portal->owner->email ?? '';
-        // Every field, an empty one too: the link may still hold those of a portal it named before.
+        // Every field, an empty one too: the link may still hold those of a portal it named before, or of an
+        // order that was held.
         $link = WhmcsSuspension::observe($link, PortalSuspension::of($portal))->with([
             'serverId' => (int) ($params['serverid'] ?? 0),
             'tenantId' => $label->tenantId,
@@ -237,6 +238,10 @@ final class CustomActions
             'domainSetup' => DomainState::toArray($portal->domainSetup),
             'attemptState' => ServiceLink::ATTEMPT_NONE,
             'attemptAt' => null,
+            'packageState' => ServiceLink::PACKAGE_NONE,
+            'heldWarnings' => [],
+            'heldExcess' => null,
+            'approvedAt' => null,
             'lastError' => null,
         ]);
         WhmcsServices::showPortal($link);

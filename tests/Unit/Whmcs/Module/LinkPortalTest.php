@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use SignNet\Tests\Support\ModuleTestCase;
 use SignNet\Tests\Support\SignNetResponses as R;
+use SignNet\Whmcs\Admin\Dashboard\AttentionList;
 use SignNet\Whmcs\Admin\EmailTemplateInstaller;
 use SignNet\Whmcs\Db\Rows;
 use SignNet\Whmcs\Db\ServiceLink;
@@ -272,6 +273,45 @@ final class LinkPortalTest extends ModuleTestCase
             [$this->serverId, 'sign.acme.test', '', '', self::DNS_PENDING],
             [$link->serverId, $link->hostname, $link->portalName, $link->ownerEmail, $link->domainSetup],
         );
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}> What Create left in the service's link.
+     */
+    public static function ordersThatWait(): iterable
+    {
+        yield 'held over the allowance' => [[
+            'packageState' => ServiceLink::PACKAGE_HELD,
+            'heldWarnings' => ['documents: 110 needed, 10 left (100 over)'],
+            'heldExcess' => ['documents' => 100],
+            'approvedAt' => 1_000,
+            'lastError' => 'Held: this goes past your Sign.net allowance.',
+        ]];
+        yield 'refused' => [['attemptState' => ServiceLink::ATTEMPT_FAILED, 'lastError' => 'Already in use.']];
+        yield 'without an answer' => [['attemptState' => ServiceLink::ATTEMPT_UNKNOWN, 'attemptAt' => 1_000]];
+    }
+
+    /**
+     * @param array<string, mixed> $left
+     */
+    #[Test]
+    #[DataProvider('ordersThatWait')]
+    public function anOrderNoLongerWaitsOnceItsServiceIsLinkedToAPortal(array $left): void
+    {
+        $fresh = new ServiceLink(self::SERVICE_ID, $this->serverId, hostname: 'sign.acme.test');
+        $waiting = $fresh->with($left);
+        $this->links->save($waiting);
+        self::assertCount(1, (new AttentionList())->build([], []), 'The order waits.');
+        $this->transport->queueData(R::labels([R::TENANT_ID => 'sign.acme.test']));
+        $this->transport->queueData(R::label());
+
+        self::assertSame('success', signnet_linkPortal($this->params(['domain' => 'sign.acme.test'])));
+
+        $link = $this->link();
+        self::assertSame([], (new AttentionList())->build([], []));
+        $columnsLeft = array_diff_assoc($waiting->toRow(), $fresh->toRow());
+        self::assertSame([], array_intersect_assoc($columnsLeft, $link->toRow()), 'Nothing of it is kept.');
+        self::assertSame(self::ORDER_ID, $link->orderId, 'The link is still that of the same WHMCS order.');
     }
 
     /**
