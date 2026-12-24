@@ -6,10 +6,12 @@ namespace SignNet\Tests\Unit\Whmcs\Module;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use SignNet\Tests\Support\MeanwhileTransport;
 use SignNet\Tests\Support\ModuleTestCase;
 use SignNet\Tests\Support\SignNetResponses as R;
 use SignNet\Tests\Support\WhmcsFake;
 use SignNet\Whmcs\Admin\Dashboard\AttentionList;
+use SignNet\Whmcs\ClientFactory;
 use SignNet\Whmcs\Db\Schema;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
@@ -37,7 +39,7 @@ final class StoredDomainTest extends ModuleTestCase
         $this->links = new ServiceRepository();
         $this->insertService(self::SERVICE_ID, 'Active');
         $this->linkPortal();
-        $this->links->save($this->link()->with(['domainSetup' => self::NOT_ATTACHED, 'lastError' => 'Kept.']));
+        $this->links->save($this->link()->with(['domainSetup' => self::NOT_ATTACHED, 'portalName' => 'Kept']));
         $this->queueToken();
     }
 
@@ -64,7 +66,7 @@ final class StoredDomainTest extends ModuleTestCase
 
         self::assertSame(self::ATTACHED, $this->link()->domainSetup);
         self::assertSame([], (new AttentionList())->build([], []));
-        self::assertSame('Kept.', $this->link()->lastError, 'Only the domain is saved.');
+        self::assertSame('Kept', $this->link()->portalName, 'Only the domain is saved.');
     }
 
     /**
@@ -95,6 +97,29 @@ final class StoredDomainTest extends ModuleTestCase
         signnet_AdminServicesTabFields($this->params());
 
         self::assertSame(0, $saves);
+    }
+
+    /**
+     * @param callable-string $page
+     */
+    #[Test]
+    #[DataProvider('pages')]
+    public function aPageUndoesNothingThatACommandSavedWhileItWaitedForSignNet(string $page): void
+    {
+        $this->transport->queueData(R::label(['domainSetup' => self::ATTACHED]));
+        $suspend = fn () => $this->links->save($this->link()->withWhmcsSuspension(1_000));
+        ClientFactory::useTestDoubles(
+            new MeanwhileTransport($this->transport, 'GET ' . R::LABEL, $suspend),
+            $this->sleeper,
+        );
+
+        $page($this->params());
+
+        $link = $this->link();
+        self::assertSame(
+            [self::ATTACHED, ServiceLink::STATE_SUSPENDED, 1_000],
+            [$link->domainSetup, $link->state, $link->whmcsSuspendedAt],
+        );
     }
 
     #[Test]
