@@ -510,7 +510,31 @@ final class PackagesPageTest extends AdminPageTestCase
             ],
         );
         self::assertStringContainsString('<a href="configproducts.php?action=edit&amp;id=42">', $html);
+        self::assertStringNotContainsString('has no price in', $html);
         self::assertSame(2, Capsule::table('tblcustomfields')->where('relid', 42)->count());
+    }
+
+    #[Test]
+    public function itNamesTheCurrenciesANewProductHasNoPriceIn(): void
+    {
+        WhmcsCatalogueSchema::insertCurrency('EUR');
+        WhmcsCatalogueSchema::insertCurrency('GBP');
+        $groupId = WhmcsCatalogueSchema::insertGroup('tblproductgroups', 'Portals');
+        WhmcsFake::$apiHandlers['AddProduct'] = static fn (): array => ['result' => 'success', 'pid' => 42];
+        $this->queueToken();
+        $this->transport->queueData(ApiFixtures::package());
+
+        $html = $this->post(['page' => 'packages', 'action' => 'product', 'id' => 'pkg-1'], [
+            'group_id' => (string) $groupId,
+        ]);
+
+        self::assertStringContainsString(
+            '<div class="alert alert-warning">The product has no price in EUR, GBP. Enter it on the Pricing tab: '
+            . 'Sign.net prices the package in USD only.</div>',
+            $html,
+        );
+        $pricing = WhmcsFake::$apiCalls[0]['values']['pricing'];
+        self::assertSame([1], array_keys($pricing), 'No exchange rate is guessed.');
     }
 
     #[Test]

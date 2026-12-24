@@ -7,11 +7,13 @@ namespace SignNet\Tests\Unit\Whmcs\Catalogue;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use SignNet\ResellerApi\Model\Addon;
+use SignNet\ResellerApi\Model\BillingCycle;
 use SignNet\Tests\Support\DatabaseTestCase;
 use SignNet\Tests\Support\WhmcsCatalogueSchema;
 use SignNet\Tests\Unit\ResellerApi\ApiFixtures;
 use SignNet\Whmcs\Catalogue\CatalogueException;
 use SignNet\Whmcs\Catalogue\ConfigOptionFactory;
+use SignNet\Whmcs\Catalogue\PriceMapper;
 use SignNet\Whmcs\Db\Rows;
 use WHMCS\Database\Capsule;
 
@@ -138,6 +140,32 @@ final class ConfigOptionFactoryTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function itSaysWhichCurrenciesTheOptionHasNoPriceIn(): void
+    {
+        $euroId = WhmcsCatalogueSchema::insertCurrency('EUR');
+        $poundId = WhmcsCatalogueSchema::insertCurrency('GBP');
+        $factory = new ConfigOptionFactory();
+
+        $option = $factory->save(self::addon(), 50, []);
+
+        self::assertSame(['EUR', 'GBP'], $option->unpricedCurrencies);
+        $price = Rows::first(Capsule::table('tblpricing'));
+        self::assertNotNull($price);
+        unset($price['id']);
+        Capsule::table('tblpricing')->insert(['currency' => $euroId, 'type' => 'product'] + $price);
+        self::assertSame(
+            ['EUR', 'GBP'],
+            $factory->find('SEATS5')?->unpricedCurrencies,
+            'A product with the same id is something else.',
+        );
+        Capsule::table('tblpricing')->insert(['currency' => $euroId] + $price);
+        Capsule::table('tblpricing')->insert(
+            ['currency' => $poundId] + PriceMapper::configOptionPricing(BillingCycle::MONTHLY, 0) + $price,
+        );
+        self::assertSame(['GBP'], $factory->find('SEATS5')->unpricedCurrencies, 'A price of 0.00 is none.');
+    }
+
+    #[Test]
     public function itUpdatesTheOptionInsteadOfCreatingASecond(): void
     {
         $factory = new ConfigOptionFactory();
@@ -221,6 +249,31 @@ final class ConfigOptionFactoryTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function itKeepsToTheFirstOptionWhenWhmcsHasACopyOfIt(): void
+    {
+        $factory = new ConfigOptionFactory();
+        $option = $factory->save(self::addon(), 50, []);
+        $copy = Rows::first(Capsule::table('tblproductconfigoptions'));
+        self::assertNotNull($copy);
+        unset($copy['id']);
+        Capsule::table('tblproductconfigoptions')->insert($copy);
+
+        self::assertSame($option->optionId, $factory->find('SEATS5')?->optionId);
+    }
+
+    #[Test]
+    public function itReadsTheLinksAndPricesOfTheOptionAskedForAlone(): void
+    {
+        $factory = new ConfigOptionFactory();
+        $factory->save(self::addon(), 50, [$this->starterId]);
+        $alone = self::queriesToFind('SEATS5');
+
+        $factory->save(self::addon(['code' => 'DOCS100']), 50, [$this->starterId]);
+
+        self::assertSame($alone, self::queriesToFind('SEATS5'));
+    }
+
+    #[Test]
     public function itWritesNothingForAnAddonInACurrencyWhmcsDoesNotHave(): void
     {
         try {
@@ -231,6 +284,15 @@ final class ConfigOptionFactoryTest extends DatabaseTestCase
         }
         self::assertSame(0, Capsule::table('tblproductconfiggroups')->count());
         self::assertSame(0, Capsule::table('tblproductconfiglinks')->count());
+    }
+
+    private static function queriesToFind(string $addonCode): int
+    {
+        Capsule::connection()->flushQueryLog();
+        Capsule::connection()->enableQueryLog();
+        (new ConfigOptionFactory())->find($addonCode);
+
+        return count(Capsule::connection()->getQueryLog());
     }
 
     /**

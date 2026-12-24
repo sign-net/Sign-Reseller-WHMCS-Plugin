@@ -24,12 +24,17 @@ final class ConfigOptionFactory
     /** WHMCS's option type for a quantity the customer enters. */
     private const QUANTITY_TYPE = 4;
 
+    /** What tblpricing calls the prices of configurable options. */
+    private const PRICING_TYPE = 'configoptions';
+
     /** The add-on codes an option name carries unchanged, and the module reads back. */
     private const CODE_PATTERN = '/^[A-Z0-9_-]+$/D';
 
     public function find(string $addonCode): ?AddonOption
     {
-        return $this->all()[strtoupper($addonCode)] ?? null;
+        $row = self::rowsByCode()[strtoupper($addonCode)] ?? null;
+
+        return $row === null ? null : self::fromRow($row);
     }
 
     /**
@@ -37,28 +42,7 @@ final class ConfigOptionFactory
      */
     public function all(): array
     {
-        $rows = Capsule::table('tblproductconfigoptions as configoption')
-            ->join('tblproductconfiggroups as configgroup', 'configgroup.id', '=', 'configoption.gid')
-            ->select('configoption.id', 'configoption.gid', 'configoption.optionname', 'configoption.qtymaximum')
-            ->addSelect('configoption.hidden', 'configgroup.name')
-            ->where('configoption.optionname', 'like', OrderDetails::ADDON_OPTION_PREFIX . '%')
-            ->orderBy('configoption.id');
-        $options = [];
-        foreach (Rows::all($rows) as $row) {
-            $code = self::addonCodeOf((string) $row['optionname']);
-            if ($code !== null && !isset($options[$code])) {
-                $options[$code] = new AddonOption(
-                    (int) $row['id'],
-                    (int) $row['gid'],
-                    htmlspecialchars_decode((string) $row['name'], ENT_QUOTES),
-                    (int) $row['qtymaximum'],
-                    self::linkedProductIds((int) $row['gid']),
-                    (bool) $row['hidden'],
-                );
-            }
-        }
-
-        return $options;
+        return array_map(self::fromRow(...), self::rowsByCode());
     }
 
     /**
@@ -126,7 +110,7 @@ final class ConfigOptionFactory
             'hidden' => 0,
         ]);
         Capsule::table('tblpricing')->insert(
-            ['type' => 'configoptions', 'currency' => $currencyId, 'relid' => $subOptionId]
+            ['type' => self::PRICING_TYPE, 'currency' => $currencyId, 'relid' => $subOptionId]
             + PriceMapper::configOptionPricing($addon->billingCycle, $addon->priceMinor),
         );
 
@@ -159,6 +143,63 @@ final class ConfigOptionFactory
         return array_map(
             static fn (array $row): int => (int) $row['pid'],
             Rows::all(Capsule::table('tblproductconfiglinks')->select('pid')->where('gid', $groupId)->orderBy('pid')),
+        );
+    }
+
+    /**
+     * A price of 0.00 counts as none: WHMCS may store it for a currency nobody entered a price in.
+     *
+     * @return list<string>
+     */
+    private static function unpricedCurrencies(int $optionId): array
+    {
+        $prices = Capsule::table('tblpricing as pricing')
+            ->join('tblproductconfigoptionssub as suboption', 'suboption.id', '=', 'pricing.relid')
+            ->select('pricing.*')
+            ->where('pricing.type', self::PRICING_TYPE)
+            ->where('suboption.configid', $optionId);
+        $priced = array_filter(Rows::all($prices), PriceMapper::hasPrice(...));
+
+        return Currencies::codesExcept(
+            array_values(array_map(static fn (array $row): int => (int) $row['currency'], $priced)),
+        );
+    }
+
+    /**
+     * @return array<array-key, array<string, mixed>> The first option of each add-on code, in upper case.
+     */
+    private static function rowsByCode(): array
+    {
+        $rows = Capsule::table('tblproductconfigoptions as configoption')
+            ->join('tblproductconfiggroups as configgroup', 'configgroup.id', '=', 'configoption.gid')
+            ->select('configoption.id', 'configoption.gid', 'configoption.optionname', 'configoption.qtymaximum')
+            ->addSelect('configoption.hidden', 'configgroup.name')
+            ->where('configoption.optionname', 'like', OrderDetails::ADDON_OPTION_PREFIX . '%')
+            ->orderBy('configoption.id');
+        $byCode = [];
+        foreach (Rows::all($rows) as $row) {
+            $code = self::addonCodeOf((string) $row['optionname']);
+            if ($code !== null) {
+                $byCode[$code] ??= $row;
+            }
+        }
+
+        return $byCode;
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    private static function fromRow(array $row): AddonOption
+    {
+        return new AddonOption(
+            (int) $row['id'],
+            (int) $row['gid'],
+            htmlspecialchars_decode((string) $row['name'], ENT_QUOTES),
+            (int) $row['qtymaximum'],
+            self::linkedProductIds((int) $row['gid']),
+            (bool) $row['hidden'],
+            self::unpricedCurrencies((int) $row['id']),
         );
     }
 

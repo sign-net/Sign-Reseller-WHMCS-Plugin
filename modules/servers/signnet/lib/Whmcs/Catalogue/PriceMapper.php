@@ -57,6 +57,22 @@ final class PriceMapper
         return $billingCycle === BillingCycle::ONE_TIME ? 'onetime' : 'recurring';
     }
 
+    /**
+     * Whether anything is charged, in any cycle.
+     *
+     * @param array<string, mixed> $pricing A row of tblpricing.
+     */
+    public static function hasPrice(array $pricing): bool
+    {
+        foreach (self::COLUMNS as $column => $cycle) {
+            if ((float) $pricing[$column] > 0 || (float) $pricing[$cycle['setupFee']] > 0) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public static function toDecimal(int $minor): string
     {
         $absolute = abs($minor);

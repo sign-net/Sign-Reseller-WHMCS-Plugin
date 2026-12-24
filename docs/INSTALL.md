@@ -99,6 +99,12 @@ Label*, and add two text custom fields: `Portal address` (required, shown on the
 `Portal name` (optional). To show customers other wording, keep the name before a `|`, as in
 `Portal address|Your portal's address`.
 
+Sign.net prices each package and add-on in one currency, and the addon prices the products and options
+it creates in that currency only. If your WHMCS has more, it names those without a price: enter them
+yourself, on the product's **Pricing** tab or in the option group. The addon never guesses an exchange
+rate, but WHMCS can work out products' prices from those in its default currency (**System Settings →
+Currencies → Update Product Prices**).
+
 To stop selling a package, retire its product: tick **Retired** on the product's **Details** tab.
 WHMCS then takes no new orders for it, except through WHMCS's own API, and your customers who have it
 keep it. Archiving the package in the addon also leaves it with the portals that hold it, but WHMCS

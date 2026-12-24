@@ -46,12 +46,38 @@ final class ConfigOptionForm
         return '<h2>' . Html::escape(sprintf('Sell %s (%s) in WHMCS', $addon->name, $addon->code)) . '</h2>'
             . ($addon->isActive ? '' : AdminHtml::alert('warning', 'This add-on is archived in Sign.net, so orders '
                 . 'for it fail. Untick every product to stop selling it, or activate the add-on.'))
+            . self::missingPrices($addon, $option)
             . '<p>' . Html::escape(self::intro($addon, $option)) . '</p>'
             . AdminHtml::form(
                 $request->url('addons', ['action' => 'option', 'id' => $addon->addonId]),
                 $fields . AdminHtml::submit($option === null ? 'Create configurable option' : 'Save'),
             )
             . '<p>' . AdminHtml::link($request->url('addons'), 'Back to add-ons', 'btn btn-default') . '</p>';
+    }
+
+    /**
+     * A link to the option group in WHMCS, where its prices are set.
+     */
+    public static function groupLink(AddonOption $option): string
+    {
+        return AdminHtml::link(
+            'configproductoptions.php?action=managegroup&id=' . $option->groupId,
+            'Open the option group',
+        );
+    }
+
+    private static function missingPrices(Addon $addon, ?AddonOption $option): string
+    {
+        if ($addon->priceMinor === 0 || $option === null || $option->unpricedCurrencies === []) {
+            return '';
+        }
+        $text = sprintf(
+            'The option has no price in %s. Enter it in the option group: Sign.net prices the add-on in %s only. ',
+            implode(', ', $option->unpricedCurrencies),
+            $addon->currency,
+        );
+
+        return AdminHtml::alertHtml('warning', Html::escape($text) . self::groupLink($option));
     }
 
     private static function intro(Addon $addon, ?AddonOption $option): string

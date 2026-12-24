@@ -443,6 +443,27 @@ On QA1-SEATS, click “Configurable option”, set “Maximum quantity” to 0, 
 - [ ] After step 3, the Packages page no longer warns about QA Pro.
 - [ ] After step 4, the setting reads “QA Pro (QA1-PRO)”.
 
+**B17 · high · A currency without a price**
+
+1. In WHMCS, add a second currency under System Settings → Currencies, for example EUR, and a client who pays in it.
+2. On the addon's Add-ons page, click “Configurable option” on QA1-SEATS.
+3. On its Packages page, click “WHMCS product” on QA1-PRO, and create the product “QA Currency” in your product
+   group.
+4. As the new client, open the order form of QA Starter, then of QA Currency. Do not order.
+5. On the addon, click “Open the option group” in step 2's warning. Open the option there, leave its prices in EUR
+   as they are, and save. Reload the Add-ons page. Then enter a price in EUR, save, and reload the page again.
+6. Delete QA Currency, the client and the currency.
+
+- [ ] Step 2 says “The option has no price in EUR. Enter it in the option group: Sign.net prices the add-on in
+  <currency> only.” The Add-ons page says “WHMCS has no price for add-on QA1-SEATS in EUR. Enter it in the option
+  group.”
+- [ ] Step 3 says “The product has no price in EUR. Enter it on the Pricing tab: Sign.net prices the package in
+  <currency> only.”
+- [ ] In step 4, write down what WHMCS charges for each product and for one unit of the option: its documentation
+  does not say. Report it if anything is free.
+- [ ] In step 5, the Add-ons page still names EUR after the first save. After the second, neither page of the addon
+  says that QA1-SEATS has no price.
+
 ### C. The first order
 
 **C1 · high · Checkout checks the portal address**

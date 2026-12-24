@@ -375,6 +375,57 @@ final class AddonsPageTest extends AdminPageTestCase
     }
 
     #[Test]
+    public function itNamesTheCurrenciesAnOptionHasNoPriceIn(): void
+    {
+        WhmcsCatalogueSchema::insertCurrency('EUR');
+        WhmcsCatalogueSchema::insertCurrency('GBP');
+        $productId = WhmcsCatalogueSchema::insertProduct('Starter portal', 'signnet');
+        $this->queueToken();
+        $this->transport->queueData(ApiFixtures::addon());
+
+        $form = $this->post(['page' => 'addons', 'action' => 'option', 'id' => 'add-1'], [
+            'max_quantity' => '10',
+            'products' => [(string) $productId],
+        ]);
+        $this->transport->queueData(SignNetResponses::addonList());
+        $list = $this->get(['page' => 'addons']);
+
+        self::assertStringContainsString(
+            '<div class="alert alert-warning">The option has no price in EUR, GBP. Enter it in the option group: '
+            . 'Sign.net prices the add-on in USD only. '
+            . '<a href="configproductoptions.php?action=managegroup&amp;id=1">Open the option group</a></div>',
+            $form,
+        );
+        self::assertStringContainsString(
+            'WHMCS has no price for add-on SEATS5 in EUR, GBP. Enter it in the option group.',
+            $list,
+        );
+        self::assertSame(1, Capsule::table('tblpricing')->count(), 'No exchange rate is guessed.');
+    }
+
+    #[Test]
+    public function itAsksForNoPriceForAFreeAddon(): void
+    {
+        WhmcsCatalogueSchema::insertCurrency('EUR');
+        $productId = WhmcsCatalogueSchema::insertProduct('Starter portal', 'signnet');
+        $free = ['priceMinor' => 0] + ApiFixtures::addonSummary();
+        $this->queueToken();
+        $this->transport->queueData(['addon' => ['description' => null] + $free] + ApiFixtures::addon());
+
+        $form = $this->post(['page' => 'addons', 'action' => 'option', 'id' => 'add-1'], [
+            'max_quantity' => '10',
+            'products' => [(string) $productId],
+        ]);
+        $this->transport->queueData(ApiFixtures::page('addons', [$free]));
+        $list = $this->get(['page' => 'addons']);
+
+        self::assertStringContainsString('This add-on is sold through option group', $form);
+        self::assertStringNotContainsString('has no price', $form);
+        self::assertStringContainsString('SEATS5', $list);
+        self::assertStringNotContainsString('has no price', $list);
+    }
+
+    #[Test]
     public function itRefusesAMaximumQuantityOf0WhichWhmcsReadsAsNoLimit(): void
     {
         $productId = WhmcsCatalogueSchema::insertProduct('Starter portal', 'signnet');

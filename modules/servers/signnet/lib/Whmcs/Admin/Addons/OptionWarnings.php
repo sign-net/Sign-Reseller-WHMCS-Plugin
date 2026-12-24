@@ -8,6 +8,7 @@ use SignNet\ResellerApi\Model\AddonSummary;
 use SignNet\Whmcs\Admin\AdminHtml;
 use SignNet\Whmcs\Admin\AdminRequest;
 use SignNet\Whmcs\Admin\CatalogueLabels;
+use SignNet\Whmcs\Catalogue\AddonOption;
 use SignNet\Whmcs\Catalogue\ConfigOptionFactory;
 use SignNet\Whmcs\Catalogue\WhmcsCatalogue;
 use SignNet\Whmcs\Support\Html;
@@ -21,6 +22,7 @@ final class OptionWarnings
         . 'fail. Untick every product, or activate the add-on.';
     private const CHARGED_WRONGLY = 'WHMCS charges add-on %s wrongly on %s: an add-on and its product must both be '
         . 'recurring, or both one-time. Untick it there.';
+    private const UNPRICED = 'WHMCS has no price for add-on %s in %s. Enter it in the option group.';
     private const UNLIMITED = 'One order can take any number of add-on %s: its maximum is 0, which WHMCS reads as no '
         . 'limit. Enter a maximum and save.';
 
@@ -38,7 +40,7 @@ final class OptionWarnings
                 continue;
             }
             $offeredOn = array_intersect_key($products, array_flip($option->linkedProductIds));
-            foreach (self::problems($addon, $offeredOn, $option->maxQuantity) as $problem) {
+            foreach (self::problems($addon, $offeredOn, $option) as $problem) {
                 $html .= AdminHtml::alertHtml('warning', Html::escape($problem) . ' ' . AdminHtml::link(
                     $request->url('addons', ['action' => 'option', 'id' => $addon->addonId]),
                     'Open its configurable option',
@@ -54,7 +56,7 @@ final class OptionWarnings
      *
      * @return list<string>
      */
-    private static function problems(AddonSummary $addon, array $offeredOn, int $maxQuantity): array
+    private static function problems(AddonSummary $addon, array $offeredOn, AddonOption $option): array
     {
         if ($offeredOn === []) {
             return [];
@@ -67,7 +69,10 @@ final class OptionWarnings
         if ($unsuited !== []) {
             $problems[] = sprintf(self::CHARGED_WRONGLY, $addon->code, CatalogueLabels::products($unsuited));
         }
-        if ($maxQuantity === 0) {
+        if ($addon->priceMinor > 0 && $option->unpricedCurrencies !== []) {
+            $problems[] = sprintf(self::UNPRICED, $addon->code, implode(', ', $option->unpricedCurrencies));
+        }
+        if ($option->maxQuantity === 0) {
             $problems[] = sprintf(self::UNLIMITED, $addon->code);
         }
 

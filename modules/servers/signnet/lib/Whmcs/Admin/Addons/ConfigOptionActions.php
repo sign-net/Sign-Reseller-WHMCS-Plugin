@@ -68,9 +68,6 @@ final class ConfigOptionActions
             count($option->linkedProductIds),
         );
 
-        return AdminHtml::alertHtml('success', Html::escape($text) . AdminHtml::link(
-            'configproductoptions.php?action=managegroup&id=' . $option->groupId,
-            'Open the option group',
-        ));
+        return AdminHtml::alertHtml('success', Html::escape($text) . ConfigOptionForm::groupLink($option));
     }
 }
