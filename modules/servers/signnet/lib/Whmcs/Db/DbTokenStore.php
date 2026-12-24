@@ -6,6 +6,7 @@ namespace SignNet\Whmcs\Db;
 
 use SignNet\ResellerApi\Auth\AccessToken;
 use SignNet\ResellerApi\Auth\TokenStore;
+use SignNet\ResellerApi\Exception\TransportException;
 use WHMCS\Database\Capsule;
 
 /**
@@ -79,7 +80,10 @@ final class DbTokenStore implements TokenStore
     {
         $result = NamedLock::run('token:' . $fingerprint, 15, static fn (): array => [$callback()]);
         if ($result === null) {
-            throw new \RuntimeException('Another process is refreshing the Sign.net access token; try again shortly.');
+            throw new TransportException(
+                'Another process is refreshing the Sign.net access token; try again shortly.',
+                false,
+            );
         }
 
         return $result[0];
