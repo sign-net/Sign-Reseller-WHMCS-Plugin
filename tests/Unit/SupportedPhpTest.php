@@ -8,9 +8,9 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The PHP extensions README lists are all the plugin needs.
+ * The plugin runs on every PHP version README lists, with the extensions it lists.
  */
-final class RequiredExtensionsTest extends TestCase
+final class SupportedPhpTest extends TestCase
 {
     /** Part of PHP, unless it was built without ctype or filter. */
     private const BUILT_IN = ['Core', 'ctype', 'date', 'filter', 'hash', 'pcre', 'random', 'SPL', 'standard'];
@@ -31,6 +31,27 @@ final class RequiredExtensionsTest extends TestCase
         }
 
         self::assertSame([], $others);
+    }
+
+    /**
+     * PHP 8.1, 8.2 before 8.2.19 and 8.3 before 8.3.7 damage their own memory when an exception passes through a call
+     * that was given one, often enough to crash (php/php-src#14003).
+     */
+    #[Test]
+    public function thePluginWritesNoCallableAsAName(): void
+    {
+        $files = [];
+        foreach ($this->pluginFiles() as $file) {
+            $tokens = array_filter(
+                \PhpToken::tokenize((string) file_get_contents($file)),
+                static fn (\PhpToken $token): bool => !$token->isIgnorable(),
+            );
+            if (str_contains(implode('', $tokens), '(...)')) {
+                $files[] = basename($file);
+            }
+        }
+
+        self::assertSame([], $files, 'Write [Quota::class, \'fromArray\'] rather than Quota::fromArray(...).');
     }
 
     /**

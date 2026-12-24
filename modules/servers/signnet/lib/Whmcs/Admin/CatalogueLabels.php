@@ -47,6 +47,6 @@ final class CatalogueLabels
      */
     public static function products(array $products): string
     {
-        return implode(', ', array_map(self::product(...), array_keys($products), $products));
+        return implode(', ', array_map([self::class, 'product'], array_keys($products), $products));
     }
 }

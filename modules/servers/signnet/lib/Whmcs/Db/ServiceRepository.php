@@ -62,7 +62,7 @@ final class ServiceRepository
     public function withHostname(string $hostname): array
     {
         return array_map(
-            ServiceLink::fromRow(...),
+            [ServiceLink::class, 'fromRow'],
             Rows::all(Capsule::table(Schema::SERVICES)->where('hostname', $hostname)->orderBy('service_id')),
         );
     }
@@ -81,7 +81,7 @@ final class ServiceRepository
     public function all(): array
     {
         return array_map(
-            ServiceLink::fromRow(...),
+            [ServiceLink::class, 'fromRow'],
             Rows::all(Capsule::table(Schema::SERVICES)->orderBy('service_id')),
         );
     }

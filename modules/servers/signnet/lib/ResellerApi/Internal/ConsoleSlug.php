@@ -63,7 +63,7 @@ final class ConsoleSlug
         [$slug, $baseHost] = BeforeSending::run(
             'learn the reseller console address',
             fn (): array => $this->sender->send('GET', self::DASHBOARD_PATH, null, $this->timeoutSeconds)
-                ->data(self::slugAndBaseHost(...)),
+                ->data(static fn (array $data): array => self::slugAndBaseHost($data)),
         );
         $this->tokens->rememberConsole($slug, $baseHost);
 

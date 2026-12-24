@@ -57,7 +57,7 @@ final class CartValidator
             $seen[$host] = true;
         }
 
-        return array_map(CustomerHtml::escape(...), array_values(array_unique($errors)));
+        return array_map([CustomerHtml::class, 'escape'], array_values(array_unique($errors)));
     }
 
     /**

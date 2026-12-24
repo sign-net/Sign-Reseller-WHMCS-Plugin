@@ -23,7 +23,7 @@ final class AttentionView
 
         return Html::table(
             ['Service', 'Portal', 'What needs attention'],
-            array_map(self::row(...), $items),
+            array_map([self::class, 'row'], $items),
             'table table-striped',
         );
     }

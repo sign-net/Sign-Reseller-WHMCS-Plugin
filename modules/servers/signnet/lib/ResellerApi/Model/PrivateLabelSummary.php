@@ -44,7 +44,7 @@ final class PrivateLabelSummary
     public static function fromArray(array $data): self
     {
         $payload = Payload::of($data);
-        $package = $payload->decodeOrNull('assignedPackage', AssignedPackage::fromArray(...));
+        $package = $payload->decodeOrNull('assignedPackage', [AssignedPackage::class, 'fromArray']);
 
         return new self(
             $payload->string('tenantId'),

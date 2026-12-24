@@ -45,7 +45,7 @@ final class Assignment
             $payload->string('packageName'),
             $payload->string('currency'),
             $payload->int('assignedAt'),
-            $payload->decodeList('addons', AssignedAddon::fromArray(...)),
+            $payload->decodeList('addons', [AssignedAddon::class, 'fromArray']),
             $payload->intMap('allocated'),
         );
     }

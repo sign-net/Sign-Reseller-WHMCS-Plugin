@@ -42,7 +42,7 @@ final class ConfigOptionFactory
      */
     public function all(): array
     {
-        return array_map(self::fromRow(...), self::rowsByCode());
+        return array_map([self::class, 'fromRow'], self::rowsByCode());
     }
 
     /**
@@ -158,7 +158,7 @@ final class ConfigOptionFactory
             ->select('pricing.*')
             ->where('pricing.type', self::PRICING_TYPE)
             ->where('suboption.configid', $optionId);
-        $priced = array_filter(Rows::all($prices), PriceMapper::hasPrice(...));
+        $priced = array_filter(Rows::all($prices), [PriceMapper::class, 'hasPrice']);
 
         return Currencies::codesExcept(
             array_values(array_map(static fn (array $row): int => (int) $row['currency'], $priced)),

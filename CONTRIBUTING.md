@@ -62,6 +62,9 @@ committed, in the files or in any commit a change adds.
 - **PHP 8.1 is the floor** (WHMCS 8.13), and the code must also run on WHMCS 9.0 and 9.1, up to PHP 8.4: no
   readonly classes, `true`/DNF types or typed class constants, and nothing PHP 8.4 deprecates. PHPStan enforces
   `phpVersion: 80100`, and a deprecation fails the tests.
+- **No callable written as `name(...)`.** PHP 8.1, 8.2 before 8.2.19 and 8.3 before 8.3.7 can crash when an
+  exception passes through a call that was given one (php/php-src#14003). Write `[Quota::class, 'fromArray']`, or an
+  arrow function for a private method; a test fails otherwise.
 - **No Composer at runtime.** WHMCS ships its own vendor directory, so `lib/autoload.php` loads the
   plugin's classes. Dev tools only in `composer.json`.
 - **Entry points never let an exception reach WHMCS.** Module functions answer `"success"` or a

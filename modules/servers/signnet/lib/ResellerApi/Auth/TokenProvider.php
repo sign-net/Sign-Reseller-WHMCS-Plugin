@@ -175,7 +175,7 @@ final class TokenProvider
             throw $exception;
         }
 
-        $token = (new Exchange($request, $response))->decode($this->parseToken(...));
+        $token = (new Exchange($request, $response))->decode(fn (array $data): AccessToken => $this->parseToken($data));
         $this->store->put($this->fingerprint, $token);
 
         return $token;

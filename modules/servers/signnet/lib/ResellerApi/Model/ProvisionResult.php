@@ -38,8 +38,8 @@ final class ProvisionResult
         return new self(
             $payload->string('tenantId'),
             $payload->string('ownerUserId'),
-            $payload->decode('domainSetup', DomainSetup::fromArray(...)),
-            $payload->decodeOrNull('package', AllocationOutcome::fromArray(...)),
+            $payload->decode('domainSetup', [DomainSetup::class, 'fromArray']),
+            $payload->decodeOrNull('package', [AllocationOutcome::class, 'fromArray']),
             $payload->boolOrNull('ownerEmailed') ?? true,
         );
     }

@@ -39,7 +39,7 @@ final class AttentionList
     public function build(array $labels, array $invalidSettings): array
     {
         $rows = self::linksWithServices();
-        $linkedTenants = array_values(array_filter(array_column($rows, 'tenant_id'), is_string(...)));
+        $linkedTenants = array_values(array_filter(array_column($rows, 'tenant_id'), 'is_string'));
         $portals = array_map(
             static fn (array $listed): ServerPortals => new ServerPortals($listed, $linkedTenants),
             $labels,

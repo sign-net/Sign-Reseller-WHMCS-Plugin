@@ -6,6 +6,7 @@ namespace SignNet\Whmcs\Provisioning;
 
 use SignNet\ResellerApi\Exception\ApiException;
 use SignNet\ResellerApi\Model\AllocationOutcome;
+use SignNet\ResellerApi\Model\Quota;
 use SignNet\ResellerApi\Model\Warning;
 use SignNet\ResellerApi\ResellerClient;
 
@@ -109,7 +110,7 @@ final class Allocator
             $planned[$warning->itemCode] = ($held[$warning->itemCode] ?? 0) + $warning->requested;
         }
 
-        return (new Allowance($this->calls->make($this->client->getQuota(...)), $tenantId, $held))
+        return (new Allowance($this->calls->make(fn (): Quota => $this->client->getQuota()), $tenantId, $held))
             ->shortfalls($planned, $before);
     }
 }

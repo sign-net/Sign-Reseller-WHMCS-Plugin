@@ -103,7 +103,7 @@ final class ResellerClient
     public function provisionPrivateLabel(ProvisionRequest $request): ProvisionResult
     {
         return $this->call('POST', '/private-labels', $request->toArray(), $this->config->provisionTimeout)
-            ->data(ProvisionResult::fromArray(...));
+            ->data([ProvisionResult::class, 'fromArray']);
     }
 
     /**
@@ -115,7 +115,7 @@ final class ResellerClient
     {
         return $this->call('GET', '/private-labels')->data(
             static fn (array $data): array => Payload::of($data)
-                ->decodeList('privateLabels', PrivateLabelSummary::fromArray(...)),
+                ->decodeList('privateLabels', [PrivateLabelSummary::class, 'fromArray']),
         );
     }
 
@@ -125,7 +125,8 @@ final class ResellerClient
      */
     public function getPrivateLabel(string $tenantId): PrivateLabel
     {
-        return $this->call('GET', self::path('/private-labels/%s', $tenantId))->data(PrivateLabel::fromArray(...));
+        return $this->call('GET', self::path('/private-labels/%s', $tenantId))
+            ->data([PrivateLabel::class, 'fromArray']);
     }
 
     /**
@@ -151,7 +152,7 @@ final class ResellerClient
     {
         return $this->call('POST', self::path('/private-labels/%s/suspend', $tenantId), self::optional([
             'reason' => $reason,
-        ]))->data(SuspensionState::fromArray(...));
+        ]))->data([SuspensionState::class, 'fromArray']);
     }
 
     /**
@@ -161,7 +162,7 @@ final class ResellerClient
     public function unsuspendPrivateLabel(string $tenantId): SuspensionState
     {
         return $this->call('POST', self::path('/private-labels/%s/unsuspend', $tenantId), [])
-            ->data(SuspensionState::fromArray(...));
+            ->data([SuspensionState::class, 'fromArray']);
     }
 
     /**
@@ -174,7 +175,7 @@ final class ResellerClient
     {
         return $this->call('POST', self::path('/private-labels/%s/domain/attach', $tenantId), [])->data(
             static fn (array $data): DomainSetup => Payload::of($data)
-                ->decode('domainSetup', DomainSetup::fromArray(...)),
+                ->decode('domainSetup', [DomainSetup::class, 'fromArray']),
         );
     }
 
@@ -187,7 +188,8 @@ final class ResellerClient
     public function listUsers(string $tenantId): array
     {
         return $this->call('GET', self::path('/private-labels/%s/members', $tenantId))->data(
-            static fn (array $data): array => Payload::of($data)->decodeList('members', PortalUser::fromArray(...)),
+            static fn (array $data): array => Payload::of($data)
+                ->decodeList('members', [PortalUser::class, 'fromArray']),
         );
     }
 
@@ -216,7 +218,7 @@ final class ResellerClient
             'firstName' => $firstName,
             'lastName' => $lastName,
             'isAdmin' => $isAdmin,
-        ])->data(AddUserResult::fromArray(...));
+        ])->data([AddUserResult::class, 'fromArray']);
     }
 
     /**
@@ -247,7 +249,7 @@ final class ResellerClient
      */
     public function listPackages(): array
     {
-        return $this->search('/billing/packages/search', 'packages', PackageSummary::fromArray(...));
+        return $this->search('/billing/packages/search', 'packages', [PackageSummary::class, 'fromArray']);
     }
 
     /**
@@ -259,7 +261,7 @@ final class ResellerClient
         Assert::notBlank('package id', $packageId);
 
         return $this->call('POST', '/billing/packages/get', ['id' => $packageId], isReadOnly: true)
-            ->data(Package::fromArray(...));
+            ->data([Package::class, 'fromArray']);
     }
 
     /**
@@ -292,7 +294,7 @@ final class ResellerClient
      */
     public function listAddons(): array
     {
-        return $this->search('/billing/addons/search', 'addons', AddonSummary::fromArray(...));
+        return $this->search('/billing/addons/search', 'addons', [AddonSummary::class, 'fromArray']);
     }
 
     /**
@@ -304,7 +306,7 @@ final class ResellerClient
         Assert::notBlank('add-on id', $addonId);
 
         return $this->call('POST', '/billing/addons/get', ['id' => $addonId], isReadOnly: true)
-            ->data(Addon::fromArray(...));
+            ->data([Addon::class, 'fromArray']);
     }
 
     /**
@@ -340,7 +342,7 @@ final class ResellerClient
     {
         return $this->call('GET', self::path('/private-labels/%s/package', $tenantId))->data(
             static fn (array $data): ?Assignment => Payload::of($data)
-                ->decodeOrNull('assignment', Assignment::fromArray(...)),
+                ->decodeOrNull('assignment', [Assignment::class, 'fromArray']),
         );
     }
 
@@ -361,7 +363,7 @@ final class ResellerClient
         return $this->call('POST', self::path('/private-labels/%s/package', $tenantId), self::optional([
             'packageId' => $packageId,
             'confirmationKey' => $confirmationKey,
-        ]))->data(AllocationOutcome::fromArray(...));
+        ]))->data([AllocationOutcome::class, 'fromArray']);
     }
 
     /**
@@ -392,7 +394,7 @@ final class ResellerClient
             'addonId' => $addonId,
             'quantity' => $quantity,
             'confirmationKey' => $confirmationKey,
-        ]))->data(AllocationOutcome::fromArray(...));
+        ]))->data([AllocationOutcome::class, 'fromArray']);
     }
 
     /**
@@ -412,7 +414,7 @@ final class ResellerClient
      */
     public function getQuota(): Quota
     {
-        return $this->call('GET', '/billing/quota')->data(Quota::fromArray(...));
+        return $this->call('GET', '/billing/quota')->data([Quota::class, 'fromArray']);
     }
 
     /**
@@ -428,7 +430,7 @@ final class ResellerClient
         }
         $query = $period === null ? '' : '?period=' . rawurlencode($period);
 
-        return $this->call('GET', '/usage' . $query)->data(Usage::fromArray(...));
+        return $this->call('GET', '/usage' . $query)->data([Usage::class, 'fromArray']);
     }
 
     /**
@@ -491,7 +493,7 @@ final class ResellerClient
      */
     private static function path(string $template, string ...$segments): string
     {
-        return vsprintf($template, array_map(self::segment(...), $segments));
+        return vsprintf($template, array_map([self::class, 'segment'], $segments));
     }
 
     private static function segment(string $value): string

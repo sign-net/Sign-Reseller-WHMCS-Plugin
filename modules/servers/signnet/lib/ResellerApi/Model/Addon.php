@@ -44,7 +44,7 @@ final class Addon
     public static function fromArray(array $data): self
     {
         $payload = Payload::of($data);
-        $summary = $payload->decode('addon', AddonSummary::fromArray(...));
+        $summary = $payload->decode('addon', [AddonSummary::class, 'fromArray']);
 
         return new self(
             $summary->addonId,
@@ -57,7 +57,7 @@ final class Addon
             $summary->isActive,
             $summary->createdAt,
             $summary->updatedAt,
-            $payload->decodeList('items', AddonItem::fromArray(...)),
+            $payload->decodeList('items', [AddonItem::class, 'fromArray']),
             $payload->bool('areGrantsLocked'),
             $payload->int('activeAttachments'),
         );

@@ -82,7 +82,7 @@ final class DbTokenStore implements TokenStore
         // Whole rows, so a table the upgrade has not reached yet names none rather than fail the query.
         $hosts = array_column(Rows::all(Capsule::table(Schema::TOKENS)), 'base_host');
 
-        return array_values(array_unique(array_filter($hosts, is_string(...))));
+        return array_values(array_unique(array_filter($hosts, 'is_string')));
     }
 
     public function blockedUntil(string $fingerprint): ?int

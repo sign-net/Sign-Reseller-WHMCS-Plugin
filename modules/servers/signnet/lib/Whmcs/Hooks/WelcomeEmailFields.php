@@ -37,7 +37,7 @@ final class WelcomeEmailFields
             DomainState::recordsToCreate($link->domainSetup),
         );
 
-        return array_map(Html::escape(...), [
+        return array_map([Html::class, 'escape'], [
             'signnet_portal_url' => 'https://' . $link->hostname,
             'signnet_portal_name' => $link->portalName,
             'signnet_portal_host' => $link->hostname,

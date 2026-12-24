@@ -65,7 +65,7 @@ final class AdminRequest
     {
         $group = [];
         foreach (is_array($this->post[$name] ?? null) ? $this->post[$name] : [] as $key => $fields) {
-            $group[$key] = is_array($fields) ? array_map(self::text(...), $fields) : [];
+            $group[$key] = is_array($fields) ? array_map([self::class, 'text'], $fields) : [];
         }
 
         return $group;

@@ -40,11 +40,11 @@ final class Quota
         $window = $payload->objectOrNull('window');
 
         return new self(
-            $payload->decodeOrNull('subscription', QuotaPlan::fromArray(...)),
+            $payload->decodeOrNull('subscription', [QuotaPlan::class, 'fromArray']),
             $window?->int('from'),
             $window?->int('to'),
-            $payload->decodeList('items', QuotaItem::fromArray(...)),
-            $payload->decodeList('byPrivateLabel', QuotaPrivateLabel::fromArray(...)),
+            $payload->decodeList('items', [QuotaItem::class, 'fromArray']),
+            $payload->decodeList('byPrivateLabel', [QuotaPrivateLabel::class, 'fromArray']),
         );
     }
 

@@ -94,7 +94,7 @@ final class PlanConverger
                 $before === null ? null : sprintf('The portal keeps %s as it is meanwhile.', $before->code),
             );
         }
-        array_map($this->activity->note(...), $steps->warnings);
+        array_map([$this->activity, 'note'], $steps->warnings);
 
         return $this->changer->carryOut($change, $steps, $limit);
     }
