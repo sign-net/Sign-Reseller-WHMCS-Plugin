@@ -58,7 +58,7 @@ Use these values, so the messages you see match this guide.
 |---|---|
 | Your own packages | `QA1-START` “QA Starter”: Monthly, base price 19.00, Documents 100, Seats 5, Templates 3.<br>`QA1-PRO` “QA Pro”: Monthly, base price 49.00, Documents 500, Seats 20, Templates 10, Notarisations 20. |
 | Add-ons | `QA1-SEATS` “5 extra seats”: Monthly, 5.00 per unit, grants Seats 5.<br>`QA1-TAGS`, named `<i>QA</i> & "tags" &amp;`: Monthly, 1.00 per unit, grants Seats 1 (B10).<br>`QA1.DOT` “QA dot”: Monthly, 1.00 per unit, grants Seats 1 (B11). |
-| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p16.qa1.example.com`, as each case says. Only p01 needs DNS. |
+| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p17.qa1.example.com`, as each case says. Only p01 needs DNS. |
 
 ### On Sign.net staging
 
@@ -924,6 +924,20 @@ same to it.
   lists “WHMCS service deleted, portal still live” against “#<id>”, and its text ends the same.
 - [ ] In step 5, both succeed.
 
+**G11 · normal · A cancellation request older than the service**
+
+WHMCS may still hold the cancellation request of a deleted service when it gives its id to a new one. The plugin
+counts only a request made on or after the service's registration date, so this case moves that date past the
+request, which looks the same to it.
+
+1. Order and pay QA Starter on `p17.qa1.example.com`. As the client, request its cancellation, choosing Immediate.
+2. Set the service's Registration Date to tomorrow and save. Run WHMCS's cron, or wait for its daily run.
+3. Set the Registration Date back and save. Run “Terminate” from the admin area.
+
+- [ ] After step 2, p17 still exists, and the module's answer to the cron's Terminate, in WHMCS's module queue,
+  starts “Not deleted:”.
+- [ ] Step 3 deletes p17.
+
 ### H. The allowance
 
 **H1 · critical · An order over the allowance is held**
@@ -1103,6 +1117,7 @@ fails, the assumption is probably what broke.
 | WHMCS keeps the reason it suspended a service for in `tblhosting.suspendreason`, as it passed it to the module | D9 step 3: the Dashboard does not list the service |
 | Moving a service to another client keeps its `tblhosting.orderid` | G9 step 2: the refresh succeeds |
 | WHMCS keeps a service's Registration Date in `tblhosting.regdate` | G10 step 4: the refresh is refused |
+| WHMCS keeps the day of a cancellation request in `tblcancelrequests.date` | G6: the cron deletes p04 the day it was ordered. G11 step 2: it leaves p17 alone |
 
 It also checks what the plugin assumes of Sign.net's reseller console, which it calls with the API key:
 

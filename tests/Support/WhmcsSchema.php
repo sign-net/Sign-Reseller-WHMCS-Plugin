@@ -49,6 +49,7 @@ final class WhmcsSchema
 
         $schema->create('tblcancelrequests', static function (Blueprint $table): void {
             $table->increments('id');
+            $table->dateTime('date')->nullable();
             $table->unsignedInteger('relid');
             $table->string('type')->default('End of Billing Period');
             $table->text('reason');

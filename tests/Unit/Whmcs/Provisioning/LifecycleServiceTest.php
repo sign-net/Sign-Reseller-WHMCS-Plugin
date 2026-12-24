@@ -481,14 +481,37 @@ final class LifecycleServiceTest extends ModuleTestCase
         self::assertSame(ServiceLink::STATE_ACTIVE, $this->link()->state);
     }
 
-    #[Test]
-    public function automationDeletesAPortalTheClientAskedToCancel(): void
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function requestsOfTheClient(): iterable
     {
-        Capsule::table('tblcancelrequests')->insert(['relid' => self::SERVICE_ID, 'reason' => 'Moving on']);
+        yield 'made after the service was registered' => ['2026-01-15', '2026-06-30 09:30:00'];
+        yield 'made the day it was registered' => ['2026-06-30', '2026-06-30 09:30:00'];
+        yield 'made that day, saved without a time' => ['2026-06-30', '2026-06-30'];
+        yield 'for a service without a registration date' => ['0000-00-00', '2026-06-30 09:30:00'];
+    }
+
+    #[Test]
+    #[DataProvider('requestsOfTheClient')]
+    public function automationDeletesAPortalTheClientAskedToCancel(string $registeredOn, string $askedAt): void
+    {
+        $this->registerServiceAndAskToCancelIt($registeredOn, $askedAt);
         $this->queueToken();
         $this->transport->queueData(['status' => 'deprovisioned']);
 
         self::assertSame('success', $this->service()->terminate($this->params(), new TerminationGuard(false)));
+    }
+
+    #[Test]
+    public function automationDoesNotTakeTheRequestOfADeletedServiceWithTheSameIdForTheClients(): void
+    {
+        $this->registerServiceAndAskToCancelIt('2026-07-01', '2026-06-30 23:59:59');
+
+        $result = $this->service()->terminate($this->params(), new TerminationGuard(false));
+
+        self::assertStringStartsWith('Not deleted:', $result);
+        self::assertSame([], $this->calls());
     }
 
     #[Test]
@@ -672,6 +695,14 @@ final class LifecycleServiceTest extends ModuleTestCase
     private function service(): LifecycleService
     {
         return new LifecycleService(ClientFactory::fromParams($this->params()), $this->links);
+    }
+
+    private function registerServiceAndAskToCancelIt(string $registeredOn, string $askedAt): void
+    {
+        $this->insertService(self::SERVICE_ID, 'Active');
+        Capsule::table('tblhosting')->where('id', self::SERVICE_ID)->update(['regdate' => $registeredOn]);
+        Capsule::table('tblcancelrequests')
+            ->insert(['relid' => self::SERVICE_ID, 'date' => $askedAt, 'reason' => 'Moving on']);
     }
 
     private function link(): ServiceLink
