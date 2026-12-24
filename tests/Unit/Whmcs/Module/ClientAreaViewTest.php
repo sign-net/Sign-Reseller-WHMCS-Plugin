@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SignNet\Tests\Unit\Whmcs\Module;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use SignNet\ResellerApi\Model\PrivateLabel;
@@ -24,14 +25,35 @@ final class ClientAreaViewTest extends TestCase
         'suspendReason' => null,
     ];
 
-    #[Test]
-    public function itDoesNotCallAPortalItCouldNotLoadOneBeingSetUp(): void
+    /**
+     * @return iterable<string, array{string, string, string}> The link's state, WHMCS's status for the service, and
+     *     the state the customer sees.
+     */
+    public static function portalsThatCouldNotBeRead(): iterable
     {
-        $link = new ServiceLink(serviceId: 7, serverId: 1, tenantId: 'tenant-1', hostname: 'sign.acme.test');
+        yield 'an active one' => [ServiceLink::STATE_ACTIVE, 'Active', 'unavailable'];
+        yield 'that of a service WHMCS has ended' => [ServiceLink::STATE_ACTIVE, 'Cancelled', 'unavailable'];
+        yield 'one its link knows is suspended' => [ServiceLink::STATE_SUSPENDED, 'Suspended', 'suspended'];
+    }
 
-        $view = ClientAreaView::variables(7, $link, null, true, 'Active');
+    #[Test]
+    #[DataProvider('portalsThatCouldNotBeRead')]
+    public function itDoesNotSayAPortalItCouldNotReadIsMissingOrBeingSetUp(
+        string $linkState,
+        string $whmcsStatus,
+        string $shown,
+    ): void {
+        $link = new ServiceLink(
+            serviceId: 7,
+            serverId: 1,
+            tenantId: 'tenant-1',
+            hostname: 'sign.acme.test',
+            state: $linkState,
+        );
 
-        self::assertSame(['unavailable', 'Unavailable'], [$view['state'], $view['stateLabel']]);
+        $view = ClientAreaView::variables(7, $link, null, true, $whmcsStatus);
+
+        self::assertSame([$shown, ucfirst($shown)], [$view['state'], $view['stateLabel']]);
     }
 
     #[Test]
@@ -40,6 +62,33 @@ final class ClientAreaViewTest extends TestCase
         $view = ClientAreaView::variables(7, new ServiceLink(serviceId: 7, serverId: 1), null, false, 'Pending');
 
         self::assertSame('setting_up', $view['state']);
+    }
+
+    #[Test]
+    #[DataProvider('servicesWithoutAPortalToCome')]
+    public function itPromisesNoPortalToAServiceThatIsNotGettingOne(string $linkState, string $whmcsStatus): void
+    {
+        $link = new ServiceLink(
+            serviceId: 7,
+            serverId: 1,
+            hostname: 'sign.acme.test',
+            portalName: 'Acme',
+            state: $linkState,
+        );
+
+        $view = ClientAreaView::variables(7, $link, null, false, $whmcsStatus);
+
+        self::assertSame(['no_portal', 'No portal'], [$view['state'], $view['stateLabel']]);
+        self::assertSame(['', '', null], [$view['portalName'], $view['hostname'], $view['portalUrl']]);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function servicesWithoutAPortalToCome(): iterable
+    {
+        yield 'the portal was unlinked' => [ServiceLink::STATE_UNLINKED, 'Active'];
+        yield 'the order was cancelled before it had one' => [ServiceLink::STATE_PENDING, 'Cancelled'];
+        yield 'the order was a fraud' => [ServiceLink::STATE_PENDING, 'Fraud'];
+        yield 'the service was terminated without one' => [ServiceLink::STATE_PENDING, 'Terminated'];
     }
 
     #[Test]

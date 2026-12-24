@@ -13,7 +13,7 @@
             <span class="label label-success badge badge-success">{$signnet.stateLabel|escape}</span>
         {elseif $signnet.state eq 'suspended'}
             <span class="label label-danger badge badge-danger">{$signnet.stateLabel|escape}</span>
-        {elseif $signnet.state eq 'deleted'}
+        {elseif $signnet.state eq 'deleted' or $signnet.state eq 'no_portal'}
             <span class="label label-default badge badge-secondary">{$signnet.stateLabel|escape}</span>
         {else}
             <span class="label label-warning badge badge-warning">{$signnet.stateLabel|escape}</span>
@@ -22,6 +22,8 @@
 
     {if $signnet.state eq 'setting_up'}
         <p>Your portal is being set up. We will email you when it is ready.</p>
+    {elseif $signnet.state eq 'no_portal'}
+        <p>This service has no portal. If you expected one, please contact us.</p>
     {elseif $signnet.state eq 'suspended'}
         <p>Your portal is suspended, so nobody can sign in to it. Please contact us.</p>
     {elseif $signnet.state eq 'deleted'}

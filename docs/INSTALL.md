@@ -130,6 +130,8 @@ On the service's Overview in the client area:
 
 - the portal's name, address and state:
   - *Setting up*: there is no portal yet;
+  - *No portal*: there is none, and none is on its way. You unlinked the portal, or the service ended without
+    one;
   - *DNS pending*: the portal is made, and opens once its DNS records are in place;
   - *Active*: the portal opens at its address. A portal that has been live stays *Active* when Sign.net
     cannot confirm its DNS for a while; the page then lists its DNS records to check;

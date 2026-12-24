@@ -777,6 +777,8 @@ Click “Apply plan”.
   - “Sign.net portal” reads “Unlinked: this service no longer manages a portal. Portal address:
     p02.qa1.example.com”;
   - the service's Username is empty, and its Domain still reads `p02.qa1.example.com`;
+  - the client area shows “No portal” and “This service has no portal. If you expected one, please contact us.”,
+    and not p02's address;
   - the console still lists p02;
   - the activity log has “Sign.net: service #<id> unlinked from the portal p02.qa1.example.com (tenant <id>); the
     portal itself was not changed.”
