@@ -20,20 +20,14 @@ final class OrphanedPortalFlagger
      */
     public function flag(array $vars): void
     {
-        // A service can be deleted before any module call or addon page has upgraded the tables,
-        // and the save below writes every column.
+        // A service can be deleted before any module call or addon page has made the tables.
         Schema::ensure();
-        $services = new ServiceRepository();
         $serviceId = $vars['serviceid'] ?? null;
-        $link = is_numeric($serviceId) ? $services->find((int) $serviceId) : null;
+        $link = is_numeric($serviceId) ? (new ServiceRepository())->find((int) $serviceId) : null;
         $warning = $link === null ? null : self::warning($link);
-        if ($link === null || $warning === null) {
-            return;
-        }
-        $clientId = $vars['userid'] ?? null;
-        logActivity('Sign.net: ' . $warning, is_numeric($clientId) ? (int) $clientId : 0);
-        if ($link->isLive()) {
-            $services->save($link->with(['lastError' => $warning]));
+        if ($warning !== null) {
+            $clientId = $vars['userid'] ?? null;
+            logActivity('Sign.net: ' . $warning, is_numeric($clientId) ? (int) $clientId : 0);
         }
     }
 

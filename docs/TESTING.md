@@ -915,7 +915,8 @@ p01's domain was connected in C8.
 
 - [ ] The activity log has “Sign.net: WHMCS service #<id> was deleted, but its Sign.net portal p03.qa1.example.com
   (tenant <id>) is still active. Terminate it in Sign.net, or link it to another service.”
-- [ ] The Dashboard lists “WHMCS service deleted, portal still live”, against “#<id> (deleted)”.
+- [ ] The Dashboard lists “WHMCS service deleted, portal still live”, against “#<id> (deleted)”, with “Terminate the
+  portal (tenant <id>) in Sign.net, or link it to another service.”
 - [ ] Step 3 succeeds, the service's Sign.net fields show p03, and the Dashboard no longer lists the deleted service.
 - [ ] After step 4 the Dashboard lists neither service.
 

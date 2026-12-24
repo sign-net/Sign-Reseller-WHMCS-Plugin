@@ -447,13 +447,18 @@ final class AttentionListTest extends DatabaseTestCase
     #[Test]
     public function itListsLivePortalsWhoseServiceWasDeleted(): void
     {
-        $this->service(108, null, self::live('t-108', ['lastError' => 'WHMCS service #108 was deleted, but ...']));
+        $refused = ['lastError' => 'Not deleted: deleting a portal is permanent, and this product …'];
+        $this->service(108, null, self::live('t-108', $refused));
         $this->service(109, null, self::live('t-109'));
 
         $items = (new AttentionList())->build(self::listed(self::label('t-108', TenantStatus::ACTIVE)), []);
 
         self::assertSame(['#108 WHMCS service deleted, portal still live'], self::summaries($items));
-        self::assertSame(['WHMCS service #108 was deleted, but ...'], $items[0]->details);
+        self::assertSame(
+            ['Terminate the portal (tenant t-108) in Sign.net, or link it to another service.'],
+            $items[0]->details,
+            'Not what stopped the service\'s last Terminate: there is no page left to run it from.',
+        );
         self::assertNull($items[0]->serviceUrl());
     }
 

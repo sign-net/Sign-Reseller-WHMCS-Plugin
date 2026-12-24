@@ -24,13 +24,12 @@ final class OrphanedPortalFlaggerTest extends DatabaseTestCase
 
         (new OrphanedPortalFlagger())->flag(['serviceid' => 101, 'userid' => 7, 'clientId' => 7]);
 
-        $warning = 'WHMCS service #101 was deleted, but its Sign.net portal sign.acme.test (tenant tenant-1) is '
-            . 'still suspended. Terminate it in Sign.net, or link it to another service.';
-        self::assertSame([['message' => 'Sign.net: ' . $warning, 'userId' => 7]], WhmcsFake::$activity);
-        $link = (new ServiceRepository())->find(101);
-        self::assertNotNull($link);
-        self::assertSame($warning, $link->lastError);
-        self::assertSame('tenant-1', $link->tenantId);
+        self::assertSame([[
+            'message' => 'Sign.net: WHMCS service #101 was deleted, but its Sign.net portal sign.acme.test (tenant '
+                . 'tenant-1) is still suspended. Terminate it in Sign.net, or link it to another service.',
+            'userId' => 7,
+        ]], WhmcsFake::$activity);
+        self::assertSame('tenant-1', (new ServiceRepository())->find(101)?->tenantId, 'The dashboard lists it.');
     }
 
     #[Test]
@@ -52,7 +51,6 @@ final class OrphanedPortalFlaggerTest extends DatabaseTestCase
                 . 'lists it if it does.'],
             WhmcsFake::activityMessages(),
         );
-        self::assertNull((new ServiceRepository())->find(101)?->lastError, 'The dashboard asks Sign.net\'s list.');
     }
 
     #[Test]
@@ -65,8 +63,8 @@ final class OrphanedPortalFlaggerTest extends DatabaseTestCase
         (new OrphanedPortalFlagger())->flag(['serviceid' => 101, 'userid' => 7]);
 
         self::assertStringStartsWith(
-            'WHMCS service #101 was deleted, but its Sign.net portal portal101.acme.test',
-            (string) (new ServiceRepository())->find(101)?->lastError,
+            'Sign.net: WHMCS service #101 was deleted, but its Sign.net portal portal101.acme.test',
+            implode(' ', WhmcsFake::activityMessages()),
         );
     }
 
@@ -79,7 +77,6 @@ final class OrphanedPortalFlaggerTest extends DatabaseTestCase
         (new OrphanedPortalFlagger())->flag(['serviceid' => 404, 'userid' => 7]);
 
         self::assertSame([], WhmcsFake::$activity);
-        self::assertNull((new ServiceRepository())->find(101)?->lastError);
     }
 
     private function saveLink(string $state): void

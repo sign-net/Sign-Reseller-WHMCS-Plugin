@@ -97,7 +97,7 @@ final class HooksFileTest extends DatabaseTestCase
 
         self::$hooks['ServiceDelete'](['serviceid' => 101, 'userid' => 7, 'clientId' => 7]);
 
-        self::assertStringContainsString('is still active', (string) (new ServiceRepository())->find(101)?->lastError);
+        self::assertStringContainsString('is still active', implode(' ', WhmcsFake::activityMessages()));
     }
 
     #[Test]

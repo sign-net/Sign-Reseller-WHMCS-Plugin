@@ -43,7 +43,7 @@ final class OrphanProblems
 
     private static function whatToDo(ServiceCase $case): string
     {
-        return $case->link->lastError ?? sprintf(
+        return sprintf(
             'Terminate the portal (tenant %s) in Sign.net, or link it to another service.',
             (string) $case->link->tenantId,
         );
