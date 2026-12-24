@@ -52,7 +52,7 @@ the plugin supports ([J](#j-whmcs-813)).
 | **WHMCS 9.1** | A licensed install you may test on. It needs PHP 8.2, 8.3 or 8.4 with the `curl` and `json` extensions, HTTPS access to the Sign.net staging API, and a working cron. |
 | **WHMCS 8.13** | A second install on PHP 8.1, 8.2 or 8.3, for [J](#j-whmcs-813). |
 | **A test reseller on Sign.net staging** | Ask Sign.net for one, set up as [On Sign.net staging](#on-signnet-staging) says. Ask too for the staging API host, and for staging's own domain (production's is `sign.net`), which C14 needs. You use its reseller console and the portals this run creates. |
-| **A domain you control** | For the test portals' addresses. Each run adds one DNS record, in C8. This guide writes `example.com`: use your own domain instead. |
+| **A domain you control** | For the test portals' addresses. Each run adds one DNS record, in C8, and a second if you do C13. This guide writes `example.com`: use your own domain instead. |
 | **Two mailboxes** | One for the test reseller's console owner. One for the WHMCS test client, who owns every test portal and so gets Sign.net's set-password emails. |
 
 ### Test data
@@ -63,7 +63,7 @@ Use these values, so the messages you see match this guide.
 |---|---|
 | Your own packages | `QA1-START` “QA Starter”: Monthly, base price 19.00, Documents 100, Seats 5, Templates 3.<br>`QA1-PRO` “QA Pro”: Monthly, base price 49.00, Documents 500, Seats 20, Templates 10, Notarisations 20.<br>`QA1-YEAR` “QA Yearly”: Annually, base price 190.00, Documents 100, Seats 5 (B13). |
 | Add-ons | `QA1-SEATS` “5 extra seats”: Monthly, 5.00 per unit, grants Seats 5.<br>`QA1-TAGS`, named `<i>QA</i> & "tags" &amp;`: Monthly, 1.00 per unit, grants Seats 1 (B10).<br>`QA1.DOT` “QA dot”: Monthly, 1.00 per unit, grants Seats 1 (B11).<br>`QA1-ONCE` “QA once”: One time, 20.00 per unit, grants Documents 50 (B14). |
-| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p24.qa1.example.com`, as each case says. Only p01 needs DNS; from its fourth day the Dashboard lists an active portal without it (C13). |
+| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p24.qa1.example.com`, as each case says, and `late.qa1-dns.example.com` in C13. Only p01 needs DNS; from its fourth day the Dashboard lists an active portal without it (C13). |
 
 ### On Sign.net staging
 
@@ -677,17 +677,18 @@ As the test client, order QA Starter again with Portal address `p01.qa1-dns.exam
 
 **C13 · normal · An address the client never connects**
 
-Needs an active portal made more than three days ago whose DNS record was never added, such as p02 after F6 and
-before G4. Skip it if your run is shorter.
+Do this case last, because it takes four days, or skip it.
 
-1. Open Addons → Sign.net Reseller → Dashboard.
-2. Add the DNS record its service page shows. When it resolves, open the service, then the Dashboard again.
+1. As the test client, order QA Starter on `late.qa1-dns.example.com` and pay. Do not add its DNS record. Open Addons →
+   Sign.net Reseller → Dashboard.
+2. From the portal's fourth day, open the Dashboard again.
+3. Add the DNS record the service page shows. When it resolves, open the service, then the Dashboard again.
 
-- [ ] In step 1, “Needs attention” lists “Portal address never connected” against the service, with “Sign.net has no
-  record that <the address> ever pointed to the portal, so its people may be unable to open it. Open the service:
-  Sign.net then checks the address again, and the page shows any DNS record the client still has to add.”
-- [ ] After step 2 the Dashboard no longer lists it.
-- [ ] A portal less than three days old is not listed, nor is p01, which has its DNS.
+- [ ] In step 1, the Dashboard does not list the new portal.
+- [ ] In step 2, “Needs attention” lists “Portal address never connected” against the service, with “Sign.net has no
+  record that late.qa1-dns.example.com ever pointed to the portal, so its people may be unable to open it. Open the
+  service: Sign.net then checks the address again, and the page shows any DNS record the client still has to add.”
+- [ ] After step 3 the Dashboard no longer lists it.
 
 **C14 · normal · An address under Sign.net's own domain**
 
