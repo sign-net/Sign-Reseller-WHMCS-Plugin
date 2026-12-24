@@ -16,7 +16,7 @@ the plugin supports ([WHMCS 8.13](#on-whmcs-813)).
   real. A key made in the staging console starts `snk_test_` and works only on staging; production's keys start
   `snk_live_`.
 - **Give every portal a new address.** Deleting a portal frees its address only when the domain was never
-  connected, so each case below uses a new one, except those that test this (G3, G4, G5 and G11).
+  connected, so each case below uses a new one, except those that test this (G3, G4, G5, G11, G16 and J7).
 - **Package and add-on codes are permanent too**, and a reseller can hold 100 of each, archived ones
   included. Start this run's codes with its run number (`QA1-…`, and `QA2-…` next time). Use a reseller that
   exists only for testing.
@@ -27,7 +27,7 @@ the plugin supports ([WHMCS 8.13](#on-whmcs-813)).
   not expect it, wait that long. A3 expects the last, and A7 the other two.
 - **Deleting a portal takes two steps.** The test products delete a portal only after a cancellation request. So
   where a case says to terminate a service, click “Allow deletion” on it first, then run “Terminate” within an
-  hour. G1, G6, G7, G10, G13 and G15 test what happens without it.
+  hour. G1, G6, G7, G10, G13, G15, G16 and J5 test what happens without it.
 - **The service page's Sign.net fields can be up to a minute old.** While Sign.net is rate limiting, failing or
   out of reach, they wait a minute before asking again, or longer when Sign.net asks. After changing something
   outside WHMCS, click “Refresh from Sign.net”.
@@ -63,7 +63,7 @@ Use these values, so the messages you see match this guide.
 |---|---|
 | Your own packages | `QA1-START` “QA Starter”: Monthly, base price 19.00, Documents 100, Seats 5, Templates 3.<br>`QA1-PRO` “QA Pro”: Monthly, base price 49.00, Documents 500, Seats 20, Templates 10, Notarisations 20.<br>`QA1-YEAR` “QA Yearly”: Annually, base price 190.00, Documents 100, Seats 5 (B13).<br>`QA1-MINI` “QA Mini”: Monthly, base price 9.00, Documents 2, Seats 2, Templates 1 (J1). |
 | Add-ons | `QA1-SEATS` “5 extra seats”: Monthly, 5.00 per unit, grants Seats 5.<br>`QA1-TAGS`, named `<i>QA</i> & "tags" &amp;`: Monthly, 1.00 per unit, grants Seats 1 (B10).<br>`QA1.DOT` “QA dot”: Monthly, 1.00 per unit, grants Seats 1 (B11).<br>`QA1-ONCE` “QA once”: One time, 20.00 per unit, grants Documents 50 (B14). |
-| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p24.qa1.example.com`, as each case says, `late.qa1-dns.example.com` in C13, and `p25.qa1-dns.example.com` (J1), p26 (J5), p27 (K8), p28 (L3) and p29 (L4). Only p01 and p25 need DNS; from its fourth day the Dashboard lists an active portal without it (C13). |
+| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p24.qa1.example.com`, as each case says, `late.qa1-dns.example.com` in C13, and `p25.qa1-dns.example.com` (J1), p26 (J5), p27 (K8), p28 (L3), p29 (L4), p30 (M1), and p31 and p32 (M2). Only p01 and p25 need DNS; from its fourth day the Dashboard lists an active portal without it (C13). |
 
 ### On Sign.net staging
 
@@ -544,11 +544,11 @@ On QA1-SEATS, click “Configurable option”, set “Maximum quantity” to 0, 
    address `p08.qa1.example.com`, and complete the order.
 6. Empty the cart, and put the last name back.
 
-- [ ] Step 1 is refused: “QA Starter: "not a host" is not a valid portal address. Use a hostname such as
+- [ ] Step 1 is refused: “QA Starter: 'not a host' is not a valid portal address. Use a hostname such as
   sign.example.com: letters, digits and hyphens, with at least one dot.”
 - [ ] Step 2 is refused: “p08.qa1.example.com is in your cart more than once. Each portal needs its own
   address.”
-- [ ] Step 3 is refused as step 1 is, with “?” for what no address holds: “QA Starter: "?b?qa1?/b?" is not a
+- [ ] Step 3 is refused as step 1 is, with “?” for what no address holds: “QA Starter: '?b?qa1?/b?' is not a
   valid portal address. …”
 - [ ] Step 5 is refused: “Your first and last name are both needed to set up your portal. Add them to your
   details, then check out again.” Without a name for its owner, the portal could not be made once the order is
@@ -1669,7 +1669,7 @@ secret).
 - [ ] After step 1, “Your package: QA Mini” lists “Documents: 1 of 2 used”, “Seats: 1 of 2 used” and “Templates: 0 of
   1 used”, each with a bar. Notarisations is not listed: the package gives none, and none was used.
 - [ ] Under the list: “Documents and notarisations are counted from <date> and start again on <date>. These figures
-  are updated about once an hour.”
+  are updated about once an hour.” The dates are written in WHMCS's Client Date Format.
 - [ ] After step 2, Documents reads “2 of 2 used” with “Running low”, followed by “Need more? Please contact us.” If
   you let QA Mini be upgraded, on its Upgrades tab, it links to “Change your package” instead.
 
@@ -1887,7 +1887,8 @@ All on p25, whose service stays Active from J.
 1. On QA Mini's Module Settings tab, set “Colours and logos” to “Customers can change them”, and save.
 2. As the client, open p25's service, click “Colours and logos”, and change a colour and a logo.
 
-- [ ] The page opens in place of the Overview, shows what L1 left, and says the same as in L1.
+- [ ] The page opens in place of the Overview and shows what L1 left. It says of the colour what it says in L1, and of
+  the logo “The logo was saved. A browser that showed the old one lately may go on showing it for a few hours.”
 - [ ] The activity log has “Sign.net: the colours of the portal p25.qa1-dns.example.com (service #<id>) were changed.”,
   and one like it for the logos.
 
@@ -1915,15 +1916,77 @@ All on p25, whose service stays Active from J.
   contact from now on.”
 - [ ] The owner's email names both.
 
+### M. Your customers' language
+
+**M1 · critical · Customers read your words**
+
+1. Add these lines at the end of `lang/overrides/french.php` in the WHMCS folder, above the `?>` if it ends with one,
+   and save it as UTF-8. If the file is not there, make it, with `<?php` as its first line, and its folder too if that
+   is missing.
+
+   ```php
+   $_LANG['signnet_overview_status'] = "État :";
+   $_LANG['signnet_state_dns_pending'] = "DNS en attente";
+   $_LANG['signnet_dns_check_again'] = "Vérifier à nouveau";
+   $_LANG['signnet_dns_check_later'] = "Patientez une minute & réessayez.";
+   $_LANG['signnet_people_title'] = "Personnes sur :portal";
+   $_LANG['signnet_people_remove_question'] = "Retirer :email de votre portail ?";
+   $_LANG['signnet_checkout_address_taken'] = "L'adresse :address est déjà prise. Choisissez-en une autre.";
+   ```
+
+   In the same way, add `$_LANG['signnet_overview_open'] = "Go to your portal";` to `lang/overrides/english.php`.
+
+2. As the client, order and pay QA Mini on `p30.qa1.example.com`, and leave its DNS alone.
+3. Open its service, with `&language=french` added to the page's address. Click “Vérifier à nouveau” twice within a
+   minute.
+4. Open p25's service, then its “People” page. Click “Remove” beside someone, and cancel.
+5. Add QA Mini to the cart with Portal address `p30.qa1.example.com`, and complete the order. Empty the cart.
+6. Open p25's service with `&language=german` added to the page's address, then with `&language=english`.
+7. In the admin area, open p25's “People” page. Terminate p30.
+
+- [ ] In step 3, the page says “État : DNS en attente”. What you did not translate is in English: “Point your domain at
+  your portal”, for one. The second click is answered “Patientez une minute & réessayez.”, after words of WHMCS's
+  own.
+- [ ] In step 4, the page is headed “Personnes sur <the portal's name>”, and your browser asks “Retirer <address> de
+  votre portail ?”.
+- [ ] Step 5 is refused: “L'adresse p30.qa1.example.com est déjà prise. Choisissez-en une autre.”
+- [ ] In step 6, everything the plugin says is in English, both times. The second page has a “Go to your portal” button.
+  Note what the first page calls it: “Open portal”, or your words.
+- [ ] Your own page in step 7 is in English.
+- [ ] No page shows a word that starts with `signnet_`.
+
+**M2 · high · The order form in the customer's language**
+
+1. Tick “Dynamic Field Translations” (System Settings → General Settings → Localisation) and save. On QA Mini's Custom
+   Fields tab, click “Translate” beside the name of “Portal address”, enter `Portal address|Adresse du portail` for
+   French, and save. Do the same for “Portal name”, with `Portal name|Nom du portail`, and for the product's own name on
+   its Details tab, with `Portail QA`.
+2. On its Module Settings tab, choose “Automatically setup the product as soon as an order is placed”, and save. WHMCS
+   then makes the portal while the client is there, in the client's language.
+3. As the client, open p25's service with `&language=french` added to the page's address. Then order QA Mini, first on
+   the address `acme`, which checkout refuses, then on `p31.qa1.example.com`, with the portal name `Démo`.
+4. Translate the name of “Portal name” once more, as `Nom du portail` alone. Order QA Mini again, on
+   `p32.qa1.example.com`, with the portal name `Démo`.
+5. Open p25's service with `&language=english`, so that the client reads English again. Terminate p31 and p32, and put
+   the settings of steps 1 and 2 back.
+
+- [ ] The order form asks for “Adresse du portail” and “Nom du portail”, in steps 3 and 4 alike.
+- [ ] What checkout says about `acme` starts with “Portail QA: ”, the product's name in French.
+- [ ] In step 3 the portal is made at once, on p31.qa1.example.com, and the console calls it “Démo”.
+- [ ] Note what the console calls the portal of step 4. If it is “Démo”, WHMCS gives the module a field under its own
+  name, however it is translated. If it is the client's company or name, it gives it under the translated name: then the
+  `Portal address|` that INSTALL.md asks for is what keeps such an order from failing once it is paid.
+
 ### On WHMCS 8.13
 
 1. On the WHMCS 8.13 install, do the [In WHMCS](#in-whmcs) setup steps.
 2. Run every **critical** case again, in order, with the next run number: codes `QA2-…`, and addresses
-   `p01.qa2-dns.example.com`, `p25.qa2-dns.example.com` and `p06.qa2.example.com`. The same test reseller and full
-   key can be used.
+   `p01.qa2-dns.example.com`, `p25.qa2-dns.example.com`, `p06.qa2.example.com` and `p30.qa2.example.com`. The same
+   test reseller and full key can be used.
    - Add four cases the critical ones rely on: A5 step 2 (for C9's colour), B7 (for B9's second product), E3 (for
      G1's figures) and J2 step 2 (for J3's).
-   - Run B10 too: it checks how WHMCS 8.13's order form shows an add-on's name.
+   - Run B10 too: it checks how WHMCS 8.13's order form shows an add-on's name. Run M2 too, on `p31.qa2.example.com` and
+     `p32.qa2.example.com`: it checks how WHMCS 8.13 names a translated field to the module.
    - C8 and J1 each need their DNS record.
    - Run H3 right after H2: J1's order needs the allowance it frees.
 3. Finish with [Cleaning up](#cleaning-up).
@@ -1969,6 +2032,11 @@ fails, the assumption is probably what broke.
 | `generate_token('plain')` gives the client area's own token, which each session has its own of | K4: the forms work. K6: an earlier session's does not |
 | `GetUserPermissions` names `manageproducts` for a user who may manage products | K5 step 3 |
 | WHMCS passes on uploaded files in the client area and on an addon's page | L1 and L2 |
+| `fromMySQLDate()` writes a date in the Client Date Format when asked for customers | J2 |
+| `Lang::trans()` gives a module's page, its client-area command and `ShoppingCartValidateCheckout` the texts of `lang/overrides`, in the language the page is shown in | M1 steps 3 to 6 |
+| For a text in no language file, it answers the text's name, or nothing | M1 steps 3 and 6: the plugin's own English shows |
+| WHMCS prints a client-area command's answer as HTML | M1 step 3: the `&` reads right, and not as `&amp;` |
+| WHMCS gives the module a field with a translated name under what stands before the `\|`, or under the whole of it | M2 step 3 |
 
 It also checks what the plugin assumes of Sign.net's reseller console, which it calls with the API key:
 
@@ -2007,4 +2075,5 @@ Report each failure with the
 - Terminate every test portal still live: click “Allow deletion” on its service, then run “Terminate”.
 - Archive the QA packages and add-ons. They count towards the 100 whether or not they are archived.
 - Delete WHMCS test services only after their portals are gone (G5 shows why).
+- Take section M's lines out of `french.php` and `english.php` in `lang/overrides`.
 - Keep the test reseller for the next run, with the next run number.

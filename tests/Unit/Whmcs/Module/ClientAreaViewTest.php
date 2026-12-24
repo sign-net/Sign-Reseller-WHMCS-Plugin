@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use SignNet\ResellerApi\Model\PrivateLabel;
+use SignNet\Tests\Support\WhmcsFake;
 use SignNet\Tests\Unit\ResellerApi\ApiFixtures;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Module\ClientAreaView;
@@ -24,6 +25,11 @@ final class ClientAreaViewTest extends TestCase
         'suspendedBy' => null,
         'suspendReason' => null,
     ];
+
+    protected function setUp(): void
+    {
+        WhmcsFake::reset();
+    }
 
     /**
      * @return iterable<string, array{string, string, string}> The link's state, WHMCS's status for the service, and
@@ -61,7 +67,7 @@ final class ClientAreaViewTest extends TestCase
     {
         $view = ClientAreaView::variables(7, new ServiceLink(serviceId: 7, serverId: 1), null, false, 'Pending');
 
-        self::assertSame('setting_up', $view['state']);
+        self::assertSame(['setting_up', 'Setting up'], [$view['state'], $view['stateLabel']]);
     }
 
     #[Test]
@@ -117,6 +123,7 @@ final class ClientAreaViewTest extends TestCase
         $view = ClientAreaView::variables(7, $link, $label, false, 'Active');
 
         self::assertSame(['dns_pending', [], true], [$view['state'], $view['dnsRecords'], $view['canCheckAgain']]);
+        self::assertSame('DNS pending', $view['stateLabel']);
     }
 
     #[Test]

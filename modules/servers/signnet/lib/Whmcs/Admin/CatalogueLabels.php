@@ -6,6 +6,7 @@ namespace SignNet\Whmcs\Admin;
 
 use SignNet\ResellerApi\Model\BillingCycle;
 use SignNet\ResellerApi\Model\ItemCode;
+use SignNet\Whmcs\Support\Texts;
 
 /**
  * How the plugin's pages, the addon's and the client area's, name billing cycles, items and WHMCS's products.
@@ -21,10 +22,10 @@ final class CatalogueLabels
     ];
 
     private const ITEMS = [
-        ItemCode::DOCUMENTS => 'Documents',
-        ItemCode::SEATS => 'Seats',
-        ItemCode::TEMPLATES => 'Templates',
-        ItemCode::NOTARIZATIONS => 'Notarisations',
+        ItemCode::DOCUMENTS => 'signnet_item_documents',
+        ItemCode::SEATS => 'signnet_item_seats',
+        ItemCode::TEMPLATES => 'signnet_item_templates',
+        ItemCode::NOTARIZATIONS => 'signnet_item_notarisations',
     ];
 
     public static function cycle(string $billingCycle): string
@@ -32,9 +33,9 @@ final class CatalogueLabels
         return self::CYCLES[$billingCycle] ?? $billingCycle;
     }
 
-    public static function item(string $itemCode): string
+    public static function item(string $itemCode, Texts $texts = new Texts()): string
     {
-        return self::ITEMS[$itemCode] ?? $itemCode;
+        return isset(self::ITEMS[$itemCode]) ? $texts->get(self::ITEMS[$itemCode]) : $itemCode;
     }
 
     public static function product(int $productId, string $name): string

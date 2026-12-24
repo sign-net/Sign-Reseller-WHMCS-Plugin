@@ -34,6 +34,7 @@ use SignNet\Whmcs\Support\ErrorText;
 use SignNet\Whmcs\Support\Html;
 use SignNet\Whmcs\Support\RequestOrigin;
 use SignNet\Whmcs\Support\Settings;
+use SignNet\Whmcs\Support\Texts;
 use SignNet\Whmcs\Usage\UsageReader;
 use SignNet\Whmcs\Usage\UsageReading;
 use SignNet\Whmcs\Usage\UsageRepository;
@@ -47,7 +48,6 @@ use WHMCS\Service\Addon;
 final class ServerModule
 {
     private const REQUIRED_SCOPES = [Scope::READ, Scope::PROVISION, Scope::PACKAGES];
-    private const CHECK_FAILED = 'We could not check your portal\'s address right now. Please try again later.';
     private const NOT_FOR_PRODUCT_ADDONS = 'Sign.net extras are sold as configurable options, not as product add-ons. '
         . 'Set this add-on\'s module to none. Nothing was changed on the portal.';
 
@@ -401,11 +401,13 @@ final class ServerModule
     }
 
     /**
-     * The client area's "Check again". WHMCS shows its answer to the customer, unescaped, so a
-     * failure is put in fixed words and the reason, written for administrators, goes to the
-     * activity log.
+     * The client area's "Check again". A failure is told in fixed words, and the reason, written for administrators,
+     * goes to the activity log.
      *
      * @param array<string, mixed> $params
+     *
+     * @return string HTML, because WHMCS's themes print it as it is. Quotes need no encoding there, so they also read
+     *     right should WHMCS encode it first.
      */
     public static function checkDomain(array $params): string
     {
@@ -414,15 +416,19 @@ final class ServerModule
             'checkDomain',
             static fn (): string => self::customActions($params, Patience::OnePortal)->checkDomain($params),
         );
-        if (in_array($result, [ProvisionService::SUCCESS, CustomActions::CHECK_LATER], true)) {
+        if ($result === ProvisionService::SUCCESS) {
             return $result;
         }
-        logActivity(
-            sprintf('Sign.net: "Check again" on service #%d failed: %s', (int) ($params['serviceid'] ?? 0), $result),
-            (int) ($params['userid'] ?? 0),
-        );
+        if ($result !== CustomActions::CHECK_LATER) {
+            $serviceId = (int) ($params['serviceid'] ?? 0);
+            logActivity(
+                sprintf('Sign.net: "Check again" on service #%d failed: %s', $serviceId, $result),
+                (int) ($params['userid'] ?? 0),
+            );
+            $result = 'signnet_dns_check_failed';
+        }
 
-        return self::CHECK_FAILED;
+        return htmlspecialchars(Texts::forCustomer()->get($result), ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 
     /**

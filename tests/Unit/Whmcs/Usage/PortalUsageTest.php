@@ -57,7 +57,7 @@ final class PortalUsageTest extends UsageTestCase
             signnet_AdminServicesTabFields($this->params())['Usage'],
         );
         $shown = $this->usageShownTo(ProductSettings::USAGE_SHOWN)['items'][0] ?? [];
-        self::assertSame([180, 150, 0, 30], [$shown['used'], $shown['covered'], $shown['carried'], $shown['past']]);
+        self::assertSame(['Documents: 180 of 150 used', '30 over'], [$shown['text'], $shown['past']]);
     }
 
     #[Test]

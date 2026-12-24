@@ -20,6 +20,11 @@ final class PastedPeopleTest extends TestCase
         yield 'commas' => ['Ada, Lovelace, ada@example.com'];
         yield 'semicolons' => ['Ada;Lovelace;ada@example.com'];
         yield 'copied from a spreadsheet' => ["Ada\tLovelace\tada@example.com"];
+        yield 'Arabic commas' => ['Ada، Lovelace، ada@example.com'];
+        yield 'Arabic semicolons' => ['Ada؛ Lovelace؛ ada@example.com'];
+        yield 'Japanese commas' => ['Ada、Lovelace、ada@example.com'];
+        yield 'Chinese commas' => ['Ada，Lovelace，ada@example.com'];
+        yield 'Chinese semicolons' => ['Ada；Lovelace；ada@example.com'];
         yield 'the address first' => ['ada@example.com, Ada, Lovelace'];
         yield 'space around it' => ["\t Ada ,Lovelace  ,  ada@example.com "];
         yield 'no-break spaces around it' => ["Ada\u{a0},\u{a0}Lovelace, ada@example.com\u{a0}"];

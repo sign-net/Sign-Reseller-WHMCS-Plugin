@@ -6,6 +6,7 @@ namespace SignNet\Whmcs\People;
 
 use SignNet\ResellerApi\Model\AddedPeople;
 use SignNet\ResellerApi\Model\AddedPerson;
+use SignNet\Whmcs\Support\Texts;
 
 /**
  * What to tell whoever added people to a portal: what became of them, and who could not be added.
@@ -14,44 +15,26 @@ final class AddedPeopleNotice
 {
     /** Outcome => what to say of one person, and of several. */
     private const TEXTS = [
-        AddedPerson::CREATED => [
-            '%s was added, and is sent an email with a link to set a password.',
-            '%d people were added, and are each sent an email with a link to set a password.',
-        ],
-        AddedPerson::PROMOTED => [
-            '%s, who has signed documents here before, was added, and is sent an email with a link to set a password.',
-            '%d people who have signed documents here before were added, and are each sent an email with a link to '
-                . 'set a password.',
-        ],
-        AddedPerson::RESTORED => [
-            '%s is back on the portal, under the name they had there before. They are not sent an email: if they have '
-                . 'no password yet, email them a link to set one.',
-            '%d people are back on the portal, under the names they had there before. They are not sent an email: '
-                . 'email those who have no password yet a link to set one.',
-        ],
-        AddedPerson::MADE_ADMIN => [
-            '%s was on the portal already, and is now one of its administrators.',
-            '%d people were on the portal already, and are now among its administrators.',
-        ],
-        AddedPerson::ALREADY_SEATED => [
-            '%s is on the portal already.',
-            '%d people are on the portal already.',
-        ],
+        AddedPerson::CREATED => ['signnet_people_added_one', 'signnet_people_added_several'],
+        AddedPerson::PROMOTED => ['signnet_people_promoted_one', 'signnet_people_promoted_several'],
+        AddedPerson::RESTORED => ['signnet_people_restored_one', 'signnet_people_restored_several'],
+        AddedPerson::MADE_ADMIN => ['signnet_people_made_admin_one', 'signnet_people_made_admin_several'],
+        AddedPerson::ALREADY_SEATED => ['signnet_people_already_one', 'signnet_people_already_several'],
     ];
 
     /** Of anyone else, the texts above say whether they are an administrator, or they were one before. */
     private const NEWCOMERS = [AddedPerson::CREATED, AddedPerson::PROMOTED, AddedPerson::RESTORED];
 
     private const PROBLEMS = [
-        AddedPerson::INVALID_EMAIL => 'is not an email address.',
-        AddedPerson::INVALID_NAME => 'needs a first and a last name, each of at most 50 characters.',
-        AddedPerson::DUPLICATE_EMAIL => 'was listed more than once.',
+        AddedPerson::INVALID_EMAIL => 'signnet_people_invalid_email',
+        AddedPerson::INVALID_NAME => 'signnet_people_invalid_name',
+        AddedPerson::DUPLICATE_EMAIL => 'signnet_people_listed_twice',
     ];
 
     /**
      * @return list<string>
      */
-    public static function done(AddedPeople $added): array
+    public static function done(AddedPeople $added, Texts $texts): array
     {
         $lines = [];
         foreach (self::TEXTS as $outcome => [$one, $several]) {
@@ -61,13 +44,13 @@ final class AddedPeopleNotice
             ));
             if ($people !== []) {
                 $lines[] = count($people) === 1
-                    ? sprintf($one, $people[0]->email)
-                    : sprintf($several, count($people));
+                    ? $texts->get($one, ['email' => $people[0]->email])
+                    : $texts->get($several, ['count' => count($people)]);
             }
         }
         foreach ($added->people as $person) {
             if ($person->isAdmin && in_array($person->outcome, self::NEWCOMERS, true)) {
-                $lines[] = $person->email . ' is one of the portal\'s administrators.';
+                $lines[] = $texts->get('signnet_people_is_admin', ['email' => $person->email]);
             }
         }
 
@@ -77,12 +60,13 @@ final class AddedPeopleNotice
     /**
      * @return list<string>
      */
-    public static function notDone(AddedPeople $added): array
+    public static function notDone(AddedPeople $added, Texts $texts): array
     {
         $lines = [];
         foreach ($added->people as $person) {
             if ($person->outcome === null) {
-                $lines[] = $person->email . ' ' . (self::PROBLEMS[$person->problem ?? ''] ?? 'could not be added.');
+                $problem = self::PROBLEMS[$person->problem ?? ''] ?? 'signnet_people_not_added';
+                $lines[] = $texts->get($problem, ['email' => $person->email]);
             }
         }
 

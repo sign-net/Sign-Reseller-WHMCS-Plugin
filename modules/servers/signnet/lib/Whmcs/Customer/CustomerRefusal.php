@@ -7,9 +7,9 @@ namespace SignNet\Whmcs\Customer;
 use SignNet\ResellerApi\Exception\ApiException;
 use SignNet\ResellerApi\Exception\ErrorCode;
 use SignNet\Whmcs\Db\ServiceLink;
-use SignNet\Whmcs\People\PeopleException;
 use SignNet\Whmcs\Support\ErrorText;
 use SignNet\Whmcs\Support\Notice;
+use SignNet\Whmcs\Support\Texts;
 
 /**
  * What to tell a customer whose change to their portal failed. A refusal they can do something about is explained
@@ -17,17 +17,13 @@ use SignNet\Whmcs\Support\Notice;
  */
 final class CustomerRefusal
 {
-    private const FAILED = 'We could not finish that right now. Check what is shown below before you try again.';
-
-    /** Error code => text. */
+    /** Error code => the text's key. */
     private const TEXTS = [
-        ErrorCode::SEAT_QUOTA_REACHED => PeopleException::NO_SEATS_FREE,
-        ErrorCode::USER_NOT_FOUND => PeopleException::NOT_ON_PORTAL,
-        ErrorCode::CANNOT_REMOVE_OWNER => 'The portal\'s administrators cannot be removed here.',
-        ErrorCode::TOO_FREQUENT => 'They were sent that email recently. Give it time to arrive before you send '
-            . 'another.',
-        ErrorCode::INVALID_IMAGE => 'That image could not be read, or it is larger than 4096 × 4096 pixels, so '
-            . 'nothing was changed. Choose another.',
+        ErrorCode::SEAT_QUOTA_REACHED => 'signnet_people_no_seats_free',
+        ErrorCode::USER_NOT_FOUND => 'signnet_people_gone',
+        ErrorCode::CANNOT_REMOVE_OWNER => 'signnet_people_admin_stays',
+        ErrorCode::TOO_FREQUENT => 'signnet_people_email_too_soon',
+        ErrorCode::INVALID_IMAGE => 'signnet_branding_unreadable_image',
     ];
 
     public static function notice(ApiException $exception, ServiceLink $link, int $clientId): Notice
@@ -41,6 +37,6 @@ final class CustomerRefusal
             ), $clientId);
         }
 
-        return Notice::notDone($text ?? self::FAILED);
+        return Notice::notDone(Texts::forCustomer()->get($text ?? 'signnet_change_failed'));
     }
 }

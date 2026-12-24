@@ -11,6 +11,7 @@ use SignNet\Whmcs\Db\WhmcsServices;
 use SignNet\Whmcs\Provisioning\DomainState;
 use SignNet\Whmcs\Provisioning\ProductSettings;
 use SignNet\Whmcs\Support\Notice;
+use SignNet\Whmcs\Support\Texts;
 
 /**
  * The pages a customer manages their portal on: which of them the service offers whoever is signed in, and the one
@@ -20,6 +21,11 @@ final class CustomerArea
 {
     public const PEOPLE = 'people';
     public const BRANDING = 'branding';
+
+    private const TITLES = [
+        self::PEOPLE => 'signnet_people_title',
+        self::BRANDING => 'signnet_branding_title',
+    ];
 
     /** So that one customer cannot use up the calls to Sign.net that every order shares. */
     private const CHANGES_A_MINUTE = 10;
@@ -95,11 +101,13 @@ final class CustomerArea
         }
         $refusal = $request->isPost() ? $this->refusal($request) : null;
         $view = $this->open($page)->render($request->isPost() && $refusal === null ? $request : null);
+        $texts = Texts::forCustomer();
 
         return [
             'tabOverviewReplacementTemplate' => 'templates/' . $page . '.tpl',
             'templateVariables' => ['signnet' => [
-                'portalName' => $this->link->portalName,
+                'text' => $texts->all(),
+                'title' => $texts->get(self::TITLES[$page], ['portal' => $this->link->portalName]),
                 'notices' => array_map(
                     static fn (Notice $notice): array => ['level' => $notice->level, 'lines' => $notice->lines],
                     $refusal === null ? $view->notices : [$refusal],
@@ -120,18 +128,14 @@ final class CustomerArea
 
     private function refusal(CustomerRequest $request): ?Notice
     {
-        if ($request->wasTooLarge()) {
-            return Notice::notDone('That was too large to receive, so nothing was changed. A logo can be at most '
-                . '1 MB.');
-        }
-        if (!$request->isFromThisSession()) {
-            return Notice::notDone('This page had been open too long, so nothing was changed. Try again.');
-        }
+        $reason = match (true) {
+            $request->wasTooLarge() => 'signnet_change_too_large',
+            !$request->isFromThisSession() => 'signnet_change_page_too_old',
+            !$this->mayChangeNow() => 'signnet_change_too_often',
+            default => null,
+        };
 
-        return $this->mayChangeNow()
-            ? null
-            : Notice::notDone('That is a lot of changes in a minute, so nothing was changed. Wait a little, then try '
-                . 'again.');
+        return $reason === null ? null : Notice::notDone(Texts::forCustomer()->get($reason));
     }
 
     private function mayChangeNow(): bool

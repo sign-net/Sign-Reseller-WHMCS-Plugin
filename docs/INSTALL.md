@@ -239,7 +239,59 @@ last reading is more than five minutes old. When the plugin cannot answer WHMCS,
 usage could not be given to WHMCS: …". Before you turn a metric on for a product that already has services, look at
 *Unbilled Usage* there: WHMCS may bill what it has collected so far.
 
+## 8. Your customers' language (optional)
+
+What your customers read from the plugin is in English: on their service's page, on its pages for people, colours and
+logos, and at checkout. You can translate it, or put it in your own words, in WHMCS's override files, which are in
+`lang/overrides`. No update touches those, and a text you leave out shows in English.
+
+1. Open `modules/servers/signnet/texts.php` and find the words you see on the page. It holds every text, each on a
+   line of its own. Do not change them there: an update replaces the file.
+2. Open WHMCS's override file for the language, such as `lang/overrides/french.php`, and keep a copy of it as it is.
+   If there is none, make a file with the same name as the language's file in WHMCS's `lang` folder, and with `<?php`
+   as its first line. Make the folder `overrides` too if it is missing. WHMCS must have the language first: one it does
+   not come with, such as Polish or Japanese, you add as
+   [Adding a Language](https://developers.whmcs.com/languages/adding-a-language) says.
+3. Copy the text's line to the end of your file, above the `?>` if it ends with one, and change what stands between
+   the double quotes:
+
+   ```php
+   $_LANG['signnet_overview_open'] = "Ouvrir le portail";
+   $_LANG['signnet_people_count'] = "Personnes sur votre portail : :count.";
+   ```
+
+4. Save it as UTF-8 without a byte order mark. Then sign in as a test client, not as a customer, and look at a
+   service's page in that language: add `&language=french` to its address. A quote or a semicolon left out can stop
+   your whole client area in that language. WHMCS may keep the language for the client you are signed in as, and write
+   to them in it: `&language=english` changes it back.
+
+To put the English in your own words, do the same in `lang/overrides/english.php`.
+
+- **Keep the words that start with a colon**, such as `:count`. The plugin puts a number, a name or an address there.
+  They can stand anywhere in your sentence.
+- **Write plain text.** A tag such as `<b>` shows as you typed it. Do not use `"`, `$` or `\`: they have a meaning in
+  PHP.
+- **If you put the English in other words**, copy those lines into your files for other languages too. A text that has
+  no line there can show in the plugin's own English.
+- **If an update of WHMCS gives a language's file another name**, give yours that name too.
+
+WHMCS, not the plugin, shows the rest, so you translate that in WHMCS:
+
+| What customers read | Where you translate it |
+|---|---|
+| **Portal address** and **Portal name** on the order form, and what stands under them | Tick **Dynamic Field Translations** (**System Settings → General Settings → Localisation**), then click **Translate** beside the field on the product's **Custom Fields** tab. In every language, keep the field's own name and a `\|` before yours, as in `Portal address\|Adresse du portail`: the plugin finds the field by it. Without them, an order in that language may be paid for and then fail. |
+| Your products' names and descriptions | The same way, on the product's **Details** tab |
+| The *Sign.net Portal Welcome* email | **System Settings → Email Templates**: add the language under **Manage Languages**, then open the email and write it in that language |
+| Add-ons on the order form | Nowhere: an option's name, the part after the `\|`, is the same in every language |
+| Dates | WHMCS's *Client Date Format* (**System Settings → General Settings → Localisation**), the same in every language |
+
+The names of packages and add-ons on the service's page are those they have in Sign.net. The names of the usage metrics
+stay in English, and so do your own pages in the admin area. The portal itself, and the emails Sign.net sends, do not
+change.
+
 ## What your customer sees
+
+The plugin's own words are in English until you [translate them](#8-your-customers-language-optional).
 
 On the service's Overview in the client area:
 
@@ -469,7 +521,8 @@ Otherwise change the service's portal address first.
   and the same id marks that call in the module log.
 - **“Sign.net says: "…"”**: where the plugin has no better words for a refusal, its message quotes
   Sign.net's. They may name a field as Sign.net's API does, such as `items.0.includedQty`.
-- **Activity log**: customers read only that something failed, and the activity log says why. For
+- **Activity log**: customers read only that something failed, and the activity log says why. They may read
+  [your own words](#8-your-customers-language-optional) in place of the English below. For
   “We could not load your portal's details right now. Please try again later.” on their service page,
   look for an entry that starts “Sign.net: the client area could not show the portal of service
   #<id>:”, written at most once an hour for each service. For “We could not check your portal's
@@ -553,6 +606,10 @@ the service is opened, or a command is run on it.
 Your customers see what they saw before. Usage, people, and colours and logos are off on every product until you
 turn them on in [the product's Module Settings](#the-products-module-settings), and nobody is charged for extra use
 until you also turn on a metric and give it a price.
+
+Your override files stay as they are, and a text that is new shows in English until you translate it. If you copied one
+of the plugin's templates into your theme, the copy keeps its own English words. To translate those, copy the new
+template instead, and make your changes in it again.
 
 Whoever may open the addon can now also manage the people, colours and logos of every portal. Check which admin roles
 have access to it, in the addon's **Configure**.

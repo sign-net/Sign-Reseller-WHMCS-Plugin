@@ -10,6 +10,7 @@ use SignNet\ResellerApi\ResellerClient;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Support\Notice;
 use SignNet\Whmcs\Support\Submitted;
+use SignNet\Whmcs\Support\Texts;
 
 /**
  * The forms that change how a portal looks, the same for a customer as for an administrator: its colours, and its
@@ -20,29 +21,41 @@ final class BrandingForm
     public const CHANGE_COLORS = 'colors';
     public const REPLACE_LOGOS = 'logos';
 
-    /** What the browser lets a colour's field hold, and what it says of anything else. */
+    /** What the browser lets a colour's field hold. */
     public const COLOR_PATTERN = '#([0-9A-Fa-f]{3}){1,2}';
-    public const COLOR_FORMAT = 'A colour in hex, such as #1976d2';
 
     /** Colour => what it is called, and where the portal uses it. */
-    public const COLORS = [
-        PortalColor::PRIMARY => ['Primary', 'Buttons and key highlights'],
-        PortalColor::PRIMARY_TEXT => ['Text on primary', 'Text on primary buttons'],
-        PortalColor::ACCENT => ['Accent', 'Hover background of secondary buttons'],
-        PortalColor::ACCENT_TEXT => ['Text on accent', 'Text on the accent background'],
-        PortalColor::TOP_BAR => ['Top bar', 'Background of the top navigation bar'],
-        PortalColor::FOOTER => ['Footer', 'Background of the footer. Leave it empty for your portal\'s own design.'],
+    private const COLORS = [
+        PortalColor::PRIMARY => ['signnet_colour_primary', 'signnet_colour_primary_hint'],
+        PortalColor::PRIMARY_TEXT => ['signnet_colour_primary_text', 'signnet_colour_primary_text_hint'],
+        PortalColor::ACCENT => ['signnet_colour_accent', 'signnet_colour_accent_hint'],
+        PortalColor::ACCENT_TEXT => ['signnet_colour_accent_text', 'signnet_colour_accent_text_hint'],
+        PortalColor::TOP_BAR => ['signnet_colour_top_bar', 'signnet_colour_top_bar_hint'],
+        PortalColor::FOOTER => ['signnet_colour_footer', 'signnet_colour_footer_hint'],
     ];
 
     /**
      * @param ResellerClient $client With the address logos are uploaded to.
      * @param int $clientId Whose service the portal is.
+     * @param Texts $texts What to say it in.
      */
     public function __construct(
         private readonly ResellerClient $client,
         private readonly ServiceLink $link,
         private readonly int $clientId,
+        private readonly Texts $texts = new Texts(),
     ) {
+    }
+
+    /**
+     * @return array<string, array{string, string}> Colour => what it is called, and where the portal uses it.
+     */
+    public static function colors(Texts $texts = new Texts()): array
+    {
+        return array_map(
+            static fn (array $keys): array => [$texts->get($keys[0]), $texts->get($keys[1])],
+            self::COLORS,
+        );
     }
 
     /**
@@ -60,7 +73,7 @@ final class BrandingForm
                 default => null,
             };
         } catch (BrandingException $refusal) {
-            return Notice::notDone($refusal->getMessage());
+            return Notice::notDone($refusal->in($this->texts));
         }
     }
 
@@ -75,7 +88,7 @@ final class BrandingForm
         $colors = Submitted::group($form, 'colors');
         $shown = Submitted::group($form, 'shown');
         $changed = [];
-        foreach (self::COLORS as $name => [$label]) {
+        foreach (self::colors($this->texts) as $name => [$label]) {
             $color = strtolower(Submitted::text($colors, $name));
             if ($color === strtolower(Submitted::text($shown, $name))) {
                 continue;
@@ -92,7 +105,7 @@ final class BrandingForm
         $this->client->updateColors($this->link->hostname, $changed);
         $this->log('colours');
 
-        return Notice::done('The colours were saved. The portal may take up to 5 minutes to show them.');
+        return Notice::done($this->texts->get('signnet_branding_colours_saved'));
     }
 
     /**
@@ -109,9 +122,9 @@ final class BrandingForm
         $this->log('logos');
 
         // A logo keeps its address, and browsers keep the image that was there.
-        return Notice::done($header !== null && $signIn !== null
-            ? 'The logos were saved. A browser that showed the old ones lately may go on showing them for a few hours.'
-            : 'The logo was saved. A browser that showed the old one lately may go on showing it for a few hours.');
+        return Notice::done($this->texts->get(
+            $header !== null && $signIn !== null ? 'signnet_branding_logos_saved' : 'signnet_branding_logo_saved',
+        ));
     }
 
     private function log(string $what): void

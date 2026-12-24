@@ -41,6 +41,12 @@ final class WhmcsFake
 
     public static bool $tokenValid = true;
 
+    /** @var array<string, mixed> Key => what WHMCS's language files say, or what asking for it throws. */
+    public static array $texts = [];
+
+    /** @var array<int, mixed> Product id => what WHMCS answers for its translated name, or what asking for it throws. */
+    public static array $productNames = [];
+
     /** Who is signed in to the client area. */
     public static ?User $user = null;
 
@@ -58,6 +64,8 @@ final class WhmcsFake
         self::$apiHandlers = [];
         self::$hooks = [];
         self::$tokenValid = true;
+        self::$texts = [];
+        self::$productNames = [];
         self::$user = null;
         self::$client = null;
         self::$isMasqueradingAdmin = false;

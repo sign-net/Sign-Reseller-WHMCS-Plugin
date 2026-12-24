@@ -100,12 +100,11 @@ final class OrderDetails
     public static function addonQuantitiesFrom(array $params): array
     {
         $quantities = [];
-        foreach (self::stringMap($params['configoptions'] ?? []) as $option => $value) {
-            $name = explode('|', $option, 2)[0];
-            if (stripos($name, self::ADDON_OPTION_PREFIX) !== 0) {
+        foreach (self::stringMap($params['configoptions'] ?? []) as $name => $value) {
+            if (stripos((string) $name, self::ADDON_OPTION_PREFIX) !== 0) {
                 continue;
             }
-            $code = strtoupper(trim(substr($name, strlen(self::ADDON_OPTION_PREFIX))));
+            $code = strtoupper(trim(substr((string) $name, strlen(self::ADDON_OPTION_PREFIX))));
             if ($code !== '') {
                 $quantities[$code] = max(0, (int) $value);
             }
@@ -140,9 +139,10 @@ final class OrderDetails
 
     /**
      * The scalar values of a parameter group, decoded: WHMCS stores what clients type HTML-encoded,
-     * and Sign.net should get "Tom & Jerry", not "Tom &amp; Jerry".
+     * and Sign.net should get "Tom & Jerry", not "Tom &amp; Jerry". Each is named by the part before
+     * any "|", which is the part a reseller keeps when they translate a field's name.
      *
-     * @return array<string, string>
+     * @return array<array-key, string>
      */
     private static function stringMap(mixed $values): array
     {
@@ -152,7 +152,11 @@ final class OrderDetails
         $map = [];
         foreach ($values as $key => $value) {
             if (is_scalar($value)) {
-                $map[(string) $key] = html_entity_decode((string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                $name = trim(explode('|', (string) $key, 2)[0]);
+                // A product may have a field twice: the first one filled in counts, as at checkout.
+                if (trim($map[$name] ?? '') === '') {
+                    $map[$name] = html_entity_decode((string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                }
             }
         }
 

@@ -23,6 +23,7 @@ use SignNet\Whmcs\Provisioning\ProductSettings;
 use SignNet\Whmcs\Support\ErrorText;
 use SignNet\Whmcs\Support\Notice;
 use SignNet\Whmcs\Support\Submitted;
+use SignNet\Whmcs\Support\Texts;
 
 /**
  * Where a customer sees who is on their portal, adds and removes people, and sends the set-password email again
@@ -30,7 +31,7 @@ use SignNet\Whmcs\Support\Submitted;
  */
 final class PeoplePage implements CustomerPage
 {
-    private const LOAD_FAILED = 'We could not load the people on your portal right now. Please try again later.';
+    private readonly Texts $texts;
 
     /**
      * @param array<string, mixed> $params WHMCS module parameters.
@@ -41,6 +42,7 @@ final class PeoplePage implements CustomerPage
         private readonly PrivateLabel $label,
         private readonly int $clientId,
     ) {
+        $this->texts = Texts::forCustomer();
     }
 
     public function render(?CustomerRequest $submitted): CustomerView
@@ -61,19 +63,22 @@ final class PeoplePage implements CustomerPage
                 $people = $portal->all();
             } catch (ApiException $exception) {
                 PageFailureLog::note('client area\'s People page', $this->params, ErrorText::describe($exception));
-                $notices[] = Notice::notDone(self::LOAD_FAILED);
+                $notices[] = Notice::notDone($this->texts->get('signnet_people_load_failed'));
             }
         }
 
         return new CustomerView($notices, [
-            'people' => $people === null ? null : array_map([self::class, 'row'], $people),
-            'peopleCount' => count($people ?? []),
-            'seats' => $this->seats(),
+            'people' => $people === null
+                ? null
+                : array_map(fn (PortalUser $person): array => $this->row($person), $people),
+            'summary' => $this->summary(count($people ?? [])),
             'upgradeUrl' => ClientAreaView::upgradeUrl($this->link->serviceId),
             'hasSeatFree' => !$this->keepsWithinSeats() || count($people ?? []) < $this->seats(),
-            'keepsWithinSeats' => $this->keepsWithinSeats(),
             'toConfirm' => array_map([self::class, 'listed'], $answer->toConfirm),
-            'toConfirmCount' => count($answer->toConfirm),
+            'confirmTitle' => $this->texts->get(
+                count($answer->toConfirm) === 1 ? 'signnet_people_confirm_one' : 'signnet_people_confirm_several',
+                ['count' => count($answer->toConfirm)],
+            ),
             'listToConfirm' => PastedPeople::write($answer->toConfirm),
             'form' => self::fields($answer->keepsForm ? $form : []),
         ]);
@@ -90,6 +95,7 @@ final class PeoplePage implements CustomerPage
             $this->keepsWithinSeats() ? $this->seats() : null,
             false,
             $this->clientId,
+            $this->texts,
         );
         try {
             return $peopleForm->submit($form);
@@ -115,16 +121,29 @@ final class PeoplePage implements CustomerPage
     }
 
     /**
+     * How many people there are, how many the package has seats for, and what more people cost.
+     */
+    private function summary(int $people): string
+    {
+        return implode(' ', [
+            $this->texts->get('signnet_people_count', ['count' => $people]),
+            ...($this->seats() > 0 ? [$this->texts->get('signnet_people_seats', ['count' => $this->seats()])] : []),
+            ...($this->keepsWithinSeats() ? [] : [$this->texts->get('signnet_people_past_seats')]),
+        ]);
+    }
+
+    /**
      * @return array<string, string|bool>
      */
-    private static function row(PortalUser $person): array
+    private function row(PortalUser $person): array
     {
         return [
             'id' => $person->userId,
             'name' => trim($person->firstName . ' ' . $person->lastName),
             'email' => $person->email,
-            'role' => RoleName::of($person),
+            'role' => RoleName::of($person, $this->texts),
             'canRemove' => $person->canBeRemoved(),
+            'removeQuestion' => $this->texts->get('signnet_people_remove_question', ['email' => $person->email]),
         ];
     }
 

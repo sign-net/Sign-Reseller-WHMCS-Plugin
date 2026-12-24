@@ -66,6 +66,30 @@ final class OrderDetailsTest extends TestCase
     }
 
     #[Test]
+    public function itFindsTheFieldsUnderATranslatedName(): void
+    {
+        $order = OrderDetails::fromParams(self::params(['customfields' => [
+            'Portal address|Adresse du portail' => 'sign.acme.test',
+            'Portal name | Nom du portail' => 'Acme Sign',
+        ]]));
+
+        self::assertSame('sign.acme.test', $order->hostname);
+        self::assertSame('Acme Sign', $order->portalName);
+    }
+
+    #[Test]
+    public function ofTwoFieldsWithOneNameItReadsTheFirstFilledIn(): void
+    {
+        $order = OrderDetails::fromParams(self::params(['customfields' => [
+            'Portal address|Adresse du portail' => '',
+            'Portal address' => 'sign.acme.test',
+            'Portal address | Adresse' => 'other.acme.test',
+        ]]));
+
+        self::assertSame('sign.acme.test', $order->hostname, 'Checkout checked this one.');
+    }
+
+    #[Test]
     public function itUsesTheClientsNameWithoutACompany(): void
     {
         $params = self::params(['customfields' => ['Portal address' => 'sign.acme.test']]);
@@ -120,6 +144,7 @@ final class OrderDetailsTest extends TestCase
             'addon_seats5' => '3',
             'addon_DOCS500|500 extra documents' => 0,
             'Support level' => 'Gold',
+            '365' => 'Yes',
             'addon_bad' => '-2',
         ]]));
 

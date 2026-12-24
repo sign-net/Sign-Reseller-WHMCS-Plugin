@@ -11,6 +11,7 @@ use SignNet\ResellerApi\Model\NewPerson;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Support\Notice;
 use SignNet\Whmcs\Support\Submitted;
+use SignNet\Whmcs\Support\Texts;
 
 /**
  * The forms that change who is on a portal, the same for a customer as for an administrator: add a person, check a
@@ -37,6 +38,7 @@ final class PeopleForm
      * @param int|null $seats How many people the portal may have in all; null leaves that to Sign.net.
      * @param bool $mayAddAdministrators Whether a person may be made an administrator of the portal.
      * @param int $clientId Whose service the portal is.
+     * @param Texts $texts What to say it in.
      */
     public function __construct(
         private readonly PortalPeople $people,
@@ -44,6 +46,7 @@ final class PeopleForm
         private readonly ?int $seats,
         private readonly bool $mayAddAdministrators,
         private readonly int $clientId,
+        private readonly Texts $texts = new Texts(),
     ) {
     }
 
@@ -64,7 +67,7 @@ final class PeopleForm
                 default => new PeopleAnswer(),
             };
         } catch (PeopleException $refusal) {
-            return new PeopleAnswer([Notice::notDone($refusal->getMessage())], keepsForm: true);
+            return new PeopleAnswer([Notice::notDone($refusal->in($this->texts))], keepsForm: true);
         }
     }
 
@@ -89,7 +92,7 @@ final class PeopleForm
         }
 
         return new PeopleAnswer(
-            $pasted->unreadable === [] ? [] : [self::leftOut($pasted->unreadable)],
+            $pasted->unreadable === [] ? [] : [$this->leftOut($pasted->unreadable)],
             $pasted->people,
         );
     }
@@ -97,15 +100,14 @@ final class PeopleForm
     /**
      * @param list<string> $lines
      */
-    private static function leftOut(array $lines): Notice
+    private function leftOut(array $lines): Notice
     {
         $more = count($lines) - self::UNREADABLE_LINES_SHOWN;
 
         return Notice::partly(
-            'These lines are left out. Each needs a first name, a last name, both at most 50 characters, and an email '
-                . 'address:',
+            $this->texts->get('signnet_people_left_out'),
             ...array_slice($lines, 0, self::UNREADABLE_LINES_SHOWN),
-            ...($more > 0 ? [sprintf('and %d more', $more)] : []),
+            ...($more > 0 ? [$this->texts->get('signnet_people_left_out_more', ['count' => $more])] : []),
         );
     }
 
@@ -117,8 +119,8 @@ final class PeopleForm
         self::requireSome($people);
         $added = $this->people->add($people, $this->seats);
         $this->logAdded($added);
-        $done = AddedPeopleNotice::done($added);
-        $notDone = AddedPeopleNotice::notDone($added);
+        $done = AddedPeopleNotice::done($added, $this->texts);
+        $notDone = AddedPeopleNotice::notDone($added, $this->texts);
 
         return new PeopleAnswer(
             [
@@ -135,8 +137,9 @@ final class PeopleForm
         $this->people->remove($person->userId);
         $this->log($person->email . ' removed from');
 
-        return new PeopleAnswer([Notice::done($person->email . ' was removed, and can no longer sign in. What they '
-            . 'signed and sent stays on the portal.')]);
+        return new PeopleAnswer([Notice::done(
+            $this->texts->get('signnet_people_removed', ['email' => $person->email]),
+        )]);
     }
 
     private function invite(string $userId): PeopleAnswer
@@ -145,8 +148,9 @@ final class PeopleForm
         $this->people->invite($person->userId);
         $this->log('set-password email sent again to ' . $person->email . ' of');
 
-        return new PeopleAnswer([Notice::done($person->email . ' is sent another email with a link to set a '
-            . 'password. The link works for a day.')]);
+        return new PeopleAnswer([Notice::done(
+            $this->texts->get('signnet_people_invited', ['email' => $person->email]),
+        )]);
     }
 
     /**

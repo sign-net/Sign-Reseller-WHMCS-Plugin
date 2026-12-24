@@ -128,6 +128,8 @@ final class CustomerAreaTest extends ModuleTestCase
                 'email' => 'member@acme.test',
                 'role' => 'Owner',
                 'canRemove' => false,
+                'removeQuestion' => 'Remove member@acme.test from your portal? They can no longer sign in. What they '
+                    . 'signed and sent stays.',
             ],
             [
                 'id' => 'u-1',
@@ -135,12 +137,14 @@ final class CustomerAreaTest extends ModuleTestCase
                 'email' => 'member@acme.test',
                 'role' => 'Member',
                 'canRemove' => true,
+                'removeQuestion' => 'Remove member@acme.test from your portal? They can no longer sign in. What they '
+                    . 'signed and sent stays.',
             ],
         ], $view['people']);
-        self::assertSame(20, $view['seats']);
+        self::assertSame('People on your portal: 2. Seats in your package: 20.', $view['summary']);
         self::assertTrue($view['hasSeatFree']);
         self::assertSame([], $view['notices']);
-        self::assertSame('Acme Sign', $view['portalName']);
+        self::assertSame('People on Acme Sign', $view['title']);
         self::assertSame(WhmcsFake::TOKEN, $view['csrfToken']);
         self::assertSame('clientarea.php?action=productdetails&id=101&customAction=people', $view['pageUrl']);
         self::assertSame('clientarea.php?action=productdetails&id=101', $view['overviewUrl']);
@@ -196,7 +200,11 @@ final class CustomerAreaTest extends ModuleTestCase
 
         self::assertSame('success', $view['notices'][0]['level'] ?? null);
         self::assertTrue($view['hasSeatFree']);
-        self::assertFalse($view['keepsWithinSeats']);
+        self::assertSame(
+            'People on your portal: 21. Seats in your package: 20. You can add more: each person past your package is '
+                . 'an extra seat, which you may be charged for.',
+            $view['summary'],
+        );
     }
 
     #[Test]
@@ -204,9 +212,14 @@ final class CustomerAreaTest extends ModuleTestCase
     {
         $this->peopleSetting = ProductSettings::PEOPLE_ANY_NUMBER;
 
-        $view = $this->submit(['do' => 'check_list', 'list' => 'Ada, Lovelace, ada@acme.test'] + self::ADA);
+        $one = 'Ada, Lovelace, ada@acme.test';
+
+        $view = $this->submit(['do' => 'check_list', 'list' => $one] + self::ADA);
+        $several = $this->submit(['do' => 'check_list', 'list' => $one . "\nBo, Chan, bo@acme.test"] + self::ADA);
 
         self::assertSame([['name' => 'Ada Lovelace', 'email' => 'ada@acme.test']], $view['toConfirm']);
+        self::assertSame('Add this person?', $view['confirmTitle']);
+        self::assertSame('Add these 2 people?', $several['confirmTitle']);
         self::assertSame([], $view['notices']);
         self::assertSame([], $this->transport->requests());
     }
@@ -373,7 +386,7 @@ final class CustomerAreaTest extends ModuleTestCase
         self::assertSame([
             [
                 'level' => 'danger',
-                'lines' => ['That image could not be read, or it is larger than 4096 × 4096 pixels, so nothing was '
+                'lines' => ['That image could not be read, or it is larger than 4096 by 4096 pixels, so nothing was '
                     . 'changed. Choose another.'],
             ],
             [

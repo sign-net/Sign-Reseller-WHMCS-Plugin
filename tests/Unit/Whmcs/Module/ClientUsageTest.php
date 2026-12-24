@@ -7,11 +7,17 @@ namespace SignNet\Tests\Unit\Whmcs\Module;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use SignNet\ResellerApi\Model\ItemCode;
+use SignNet\Tests\Support\WhmcsFake;
 use SignNet\Whmcs\Module\ClientUsage;
 use SignNet\Whmcs\Usage\UsageReading;
 
 final class ClientUsageTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        WhmcsFake::reset();
+    }
+
     #[Test]
     public function itListsWhatTheCustomerHasOrUsed(): void
     {
@@ -28,14 +34,37 @@ final class ClientUsageTest extends TestCase
 
         self::assertSame([
             'items' => [
-                self::item('Documents', used: 97, covered: 120, carried: 20, isRunningLow: true),
-                self::item('Seats', used: 6, covered: 5, past: 1, isRunningLow: true),
-                self::item('Notarisations', used: 3, covered: 0),
+                [
+                    'item' => 'Documents',
+                    'used' => 97,
+                    'covered' => 120,
+                    'carried' => 20,
+                    'text' => 'Documents: 97 of 120 used (20 of the 120 carried over)',
+                    'past' => '',
+                    'isRunningLow' => true,
+                ],
+                [
+                    'item' => 'Seats',
+                    'used' => 6,
+                    'covered' => 5,
+                    'carried' => 0,
+                    'text' => 'Seats: 6 of 5 used',
+                    'past' => '1 over',
+                    'isRunningLow' => true,
+                ],
+                [
+                    'item' => 'Notarisations',
+                    'used' => 3,
+                    'covered' => 0,
+                    'carried' => 0,
+                    'text' => 'Notarisations: 3 used; your package includes none',
+                    'past' => '',
+                    'isRunningLow' => false,
+                ],
             ],
             'isRunningLow' => true,
             'hasCarried' => true,
-            'countedFrom' => '1 December 2026',
-            'startsAgain' => '1 January 2027',
+            'counted' => 'Documents and notarisations are counted from 01/12/2026 and start again on 01/01/2027.',
         ], $variables);
     }
 
@@ -47,20 +76,6 @@ final class ClientUsageTest extends TestCase
         self::assertSame([], $variables['items']);
         self::assertFalse($variables['isRunningLow']);
         self::assertFalse($variables['hasCarried']);
-        self::assertNull($variables['startsAgain']);
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private static function item(
-        string $item,
-        int $used,
-        int $covered,
-        int $carried = 0,
-        int $past = 0,
-        bool $isRunningLow = false,
-    ): array {
-        return compact('item', 'used', 'covered', 'carried', 'past', 'isRunningLow');
+        self::assertSame('Documents and notarisations are counted from 01/12/2026.', $variables['counted']);
     }
 }
