@@ -249,7 +249,7 @@ does not bill it and may refuse it.
 A held order stays *Pending*. Its Create failed with a message that starts `[signnet:held]` and
 says by how much it goes past your allowance, and it appears in WHMCS's module queue and on the
 addon's dashboard. Approve it from the service page, or ask Sign.net to raise your allowance and
-run **Create** again.
+run **Create** again. A new portal always needs a seat, for its owner, even when its package gives none.
 
 An upgrade or a change of add-ons is held the same way, and the portal keeps the plan it has until you
 approve the change, or ask Sign.net to raise your allowance and click **Apply plan**.

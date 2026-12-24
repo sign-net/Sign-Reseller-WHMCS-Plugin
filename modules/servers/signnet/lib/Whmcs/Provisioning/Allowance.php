@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SignNet\Whmcs\Provisioning;
 
+use SignNet\ResellerApi\Model\ItemCode;
 use SignNet\ResellerApi\Model\Quota;
 use SignNet\ResellerApi\Model\Warning;
 
@@ -28,7 +29,7 @@ final class Allowance
      */
     public function __construct(
         private readonly Quota $quota,
-        string $tenantId = '',
+        private readonly string $tenantId = '',
         private readonly array $held = [],
     ) {
         if (!$quota->hasPlan()) {
@@ -52,7 +53,7 @@ final class Allowance
     public function shortfalls(array $planned, array $before = []): array
     {
         $shortfalls = [];
-        foreach ($planned as $itemCode => $quantity) {
+        foreach ($this->withOwnersSeat($planned) as $itemCode => $quantity) {
             $item = $this->quota->item($itemCode);
             $spare = $item === null ? 0 : $item->remaining - $item->overAllocatedBy;
             $used = $this->used[$itemCode] ?? 0;
@@ -65,6 +66,25 @@ final class Allowance
         }
 
         return $shortfalls;
+    }
+
+    /**
+     * What a portal still to be made takes: at the least a seat, which Sign.net gives its owner whatever the
+     * package gives. A plan that neither includes seats nor bills them leaves nothing to go past.
+     *
+     * @param array<string, int> $planned By item code.
+     *
+     * @return array<string, int>
+     */
+    private function withOwnersSeat(array $planned): array
+    {
+        $seats = $this->quota->item(ItemCode::SEATS);
+        $isCounted = $seats !== null && ($seats->includedQty > 0 || (int) $seats->overageBundleSize > 0);
+        if ($this->tenantId === '' && $isCounted) {
+            $planned[ItemCode::SEATS] = max(1, $planned[ItemCode::SEATS] ?? 0);
+        }
+
+        return $planned;
     }
 
     /**

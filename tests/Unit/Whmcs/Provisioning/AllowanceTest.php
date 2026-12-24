@@ -40,6 +40,34 @@ final class AllowanceTest extends TestCase
         }
     }
 
+    #[Test]
+    #[DataProvider('plansWithoutASeatLeft')]
+    public function aNewPortalTakesASeatForItsOwnerWhateverItsPackageGives(
+        int $includedQty,
+        ?int $overageBundleSize,
+        string $tenantId,
+        string $expected,
+    ): void {
+        $quota = R::quota(['documents' => 10, 'seats' => 0]);
+        $seats = ['includedQty' => $includedQty, 'overageBundleSize' => $overageBundleSize];
+        $quota['items'][1] = $seats + $quota['items'][1];
+        $allowance = new Allowance(Quota::fromArray($quota), $tenantId);
+
+        self::assertSame($expected, Allowance::describe($allowance->shortfalls(['documents' => 10])));
+    }
+
+    /**
+     * @return iterable<string, array{int, int|null, string, string}>
+     */
+    public static function plansWithoutASeatLeft(): iterable
+    {
+        yield 'every seat it includes is taken' => [20, 0, '', 'seats: 1 needed, 0 left (1 over)'];
+        yield 'it includes none and bills them' => [0, 5, '', 'seats: 1 needed, 0 left (1 over)'];
+        yield 'it does not count seats' => [0, 0, '', ''];
+        yield 'an older Sign.net API does not say' => [0, null, '', ''];
+        yield 'the portal exists, and its owner has a seat' => [20, 5, R::TENANT_ID, ''];
+    }
+
     /**
      * An allowance of 1000 documents. The portal holds 100, or what is said, and used some of them.
      *
