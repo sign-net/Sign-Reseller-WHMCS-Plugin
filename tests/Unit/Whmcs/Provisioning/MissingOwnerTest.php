@@ -131,6 +131,18 @@ final class MissingOwnerTest extends ModuleTestCase
     }
 
     #[Test]
+    public function theServicePageShowsTheNewOwnerStraightAway(): void
+    {
+        $this->queuePortalWithoutOwner();
+        $this->transport->queueData(R::userAdded());
+        $this->transport->queueData(R::labelCreatedAt(time(), 'ada@acme.test'));
+
+        signnet_linkPortal($this->params(['domain' => 'sign.acme.test']));
+
+        self::assertStringContainsString('ada@acme.test', signnet_AdminServicesTabFields($this->params())['Owner']);
+    }
+
+    #[Test]
     public function aPortalWhoseUsersIncludeNoOwnerIsLinkedAsItIs(): void
     {
         $this->transport->queueData(R::labels([R::TENANT_ID => 'sign.acme.test']));
