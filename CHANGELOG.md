@@ -45,6 +45,7 @@ Notable changes to the plugin, newest first. The format follows
 - An API key that may only be used from certain addresses is explained when this server's address is not
   one of them. The plugin waits five minutes before asking again, so it no longer uses up the limit on
   token requests and hides the reason.
+- An order past Sign.net's limit on live portals says so, instead of showing a code.
 - With several Sign.net servers, the dashboard compares each portal with its own server's list. It used
   to list every portal of the other servers as missing.
 - A portal Sign.net has moved to another reseller account is no longer reported as deleted.

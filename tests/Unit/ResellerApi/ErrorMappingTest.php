@@ -53,6 +53,12 @@ final class ErrorMappingTest extends ClientTestCase
             'owner_invalid_email',
         ];
         yield '400 HOST_TAKEN' => [400, $refusal('HOST_TAKEN'), ConflictException::class, 'host_taken'];
+        yield '400 PRIVATE_LABEL_LIMIT_REACHED' => [
+            400,
+            $refusal('PRIVATE_LABEL_LIMIT_REACHED'),
+            ConflictException::class,
+            'private_label_limit_reached',
+        ];
         yield '400 SUSPENDED_BY_PLATFORM' => [
             400,
             $refusal('SUSPENDED_BY_PLATFORM'),

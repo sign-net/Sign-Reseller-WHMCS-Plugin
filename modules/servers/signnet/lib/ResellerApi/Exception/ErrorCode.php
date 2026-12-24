@@ -33,6 +33,7 @@ final class ErrorCode
     public const HOST_RESERVED = 'host_reserved';
     public const HOST_TAKEN = 'host_taken';
     public const HOST_UNDER_BASE = 'host_under_base';
+    public const PRIVATE_LABEL_LIMIT_REACHED = 'private_label_limit_reached';
     public const INVALID_COLOR = 'invalid_color';
     public const INVALID_URL = 'invalid_url';
     public const TOO_MANY_SOCIAL_LINKS = 'too_many_social_links';

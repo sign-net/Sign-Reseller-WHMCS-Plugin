@@ -146,6 +146,11 @@ final class ErrorTextTest extends TestCase
             new ConflictException('x', 400, 'host_taken'),
             'That portal address is already in use on Sign.net.',
         ];
+        yield 'as many portals as Sign.net allows' => [
+            new ConflictException('x', 400, 'private_label_limit_reached'),
+            'Your reseller account has as many live portals as Sign.net allows it. Terminate portals that are no '
+                . 'longer needed, or ask Sign.net to raise the limit, then run Create again.',
+        ];
         yield 'seats used up' => [
             new ConflictException('x', 400, 'seat_quota_reached'),
             'The portal has taken every seat its package allows. Add seats to its package first.',

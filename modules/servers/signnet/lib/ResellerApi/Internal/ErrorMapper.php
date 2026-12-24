@@ -33,6 +33,7 @@ final class ErrorMapper
 {
     private const CONFLICT_CODES = [
         ErrorCode::HOST_TAKEN,
+        ErrorCode::PRIVATE_LABEL_LIMIT_REACHED,
         ErrorCode::SUSPENDED_BY_PLATFORM,
         ErrorCode::CODE_IN_USE,
         ErrorCode::CATALOGUE_FULL,

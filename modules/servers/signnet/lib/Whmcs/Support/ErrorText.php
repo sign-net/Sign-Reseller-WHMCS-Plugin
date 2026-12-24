@@ -184,6 +184,9 @@ final class ErrorText
     {
         return match ($error->errorCode) {
             ErrorCode::HOST_TAKEN => 'That portal address is already in use on Sign.net.',
+            ErrorCode::PRIVATE_LABEL_LIMIT_REACHED => 'Your reseller account has as many live portals as Sign.net '
+                . 'allows it. Terminate portals that are no longer needed, or ask Sign.net to raise the limit, then '
+                . 'run Create again.',
             ErrorCode::SUSPENDED_BY_PLATFORM => 'Sign.net suspended this portal, and only Sign.net can lift it.',
             ErrorCode::PACKAGE_INACTIVE => 'The Sign.net package set on this product is archived.',
             ErrorCode::ADDON_INACTIVE => 'An add-on this product sells is archived in Sign.net.',
