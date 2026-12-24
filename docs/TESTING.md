@@ -57,7 +57,7 @@ Use these values, so the messages you see match this guide.
 | What | Values |
 |---|---|
 | Your own packages | `QA1-START` “QA Starter”: Monthly, base price 19.00, Documents 100, Seats 5, Templates 3.<br>`QA1-PRO` “QA Pro”: Monthly, base price 49.00, Documents 500, Seats 20, Templates 10, Notarisations 20.<br>`QA1-YEAR` “QA Yearly”: Annually, base price 190.00, Documents 100, Seats 5 (B13). |
-| Add-ons | `QA1-SEATS` “5 extra seats”: Monthly, 5.00 per unit, grants Seats 5.<br>`QA1-TAGS`, named `<i>QA</i> & "tags" &amp;`: Monthly, 1.00 per unit, grants Seats 1 (B10).<br>`QA1.DOT` “QA dot”: Monthly, 1.00 per unit, grants Seats 1 (B11). |
+| Add-ons | `QA1-SEATS` “5 extra seats”: Monthly, 5.00 per unit, grants Seats 5.<br>`QA1-TAGS`, named `<i>QA</i> & "tags" &amp;`: Monthly, 1.00 per unit, grants Seats 1 (B10).<br>`QA1.DOT` “QA dot”: Monthly, 1.00 per unit, grants Seats 1 (B11).<br>`QA1-ONCE` “QA once”: One time, 20.00 per unit, grants Documents 50 (B14). |
 | Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p14.qa1.example.com`, as each case says. Only p01 needs DNS. |
 
 ### On Sign.net staging
@@ -304,6 +304,8 @@ On QA1-PRO, click “Archive”, then “WHMCS product”. Go back to packages a
    - Granted per unit: Seats 5.
 2. Click “Create add-on”.
 
+- [ ] Under “Billing cycle”, the form says “It cannot be changed later. WHMCS can sell a one-time add-on only on
+  one-time products, and any other only on recurring ones.”
 - [ ] Below the items, the form says that documents and notarisations are given “for each cycle of your own
   Sign.net plan, which is billed monthly, whatever billing cycle the add-on has”.
 - [ ] It says “Add-on QA1-SEATS was created in Sign.net.”, and the list shows “5.00 <currency>” and
@@ -385,6 +387,22 @@ On QA1-SEATS, click “Configurable option”, set “Maximum quantity” to 0, 
   annually, but your own Sign.net plan is billed monthly. A portal gets the package's documents and notarisations
   once for each cycle of your plan, so set how many it should have for that whole cycle.”
 - [ ] QA1-YEAR's edit form shows the same warning, and QA1-START's shows none.
+
+**B14 · high · A one-time add-on is offered on one-time products only**
+
+1. Create the add-on `QA1-ONCE` with the values from [Test data](#test-data).
+2. Click “Configurable option” on QA1-ONCE.
+3. In WHMCS, create a hidden product named “QA Lifetime” with the module “Sign.net Private Label”, Payment Type
+   “One Time” and a price of 1.00. Click “Configurable option” on QA1-ONCE again, then on QA1-SEATS.
+4. Delete QA Lifetime.
+
+- [ ] In step 2, the page says “priced at 20.00 <currency> per unit, one time.” Under “Offer it on” it names no
+  product: it says “No one-time WHMCS product uses the Sign.net module yet.” and “On a recurring product, WHMCS
+  would charge this add-on's price every month, or not at all. To sell it there, create an add-on with a
+  recurring billing cycle instead.”
+- [ ] In step 3, QA1-ONCE offers “QA Lifetime (#<id>)” and nothing else. QA1-SEATS offers QA Starter and QA Pro
+  but not QA Lifetime, and says “On a one-time product, WHMCS would charge this add-on for one month only, and on
+  a free one not at all.”
 
 ### C. The first order
 
@@ -1088,6 +1106,7 @@ fails, the assumption is probably what broke.
 | `check_token('WHMCS.admin.default')` refuses a stale token | I2 |
 | The columns of `tblcustomfields`, `tblemailtemplates`, `tblproductconfig*` and `tblpricing` | A1 (the template), B6 and B7 (fields and pricing), B9 (the option group) |
 | `-1.00` marks a billing cycle a product does not offer | B6: only Monthly is offered |
+| WHMCS keeps a product's payment type in `tblproducts.paytype`: `recurring`, `onetime` or `free` | B14 step 3: each add-on offers the right products |
 | A module call is an administrator's when WHMCS defines `ADMINAREA` outside the command line, so the cron and a client's payment are not | G7 (the cron's Terminate is refused), D6 (the Unsuspend after the client's payment is refused, an administrator's is not) |
 | WHMCS keeps the reason it suspended a service for in `tblhosting.suspendreason`, as it passed it to the module | D9 step 3: the Dashboard does not list the service |
 | Moving a service to another client keeps its `tblhosting.orderid` | G9 step 2: the refresh succeeds |

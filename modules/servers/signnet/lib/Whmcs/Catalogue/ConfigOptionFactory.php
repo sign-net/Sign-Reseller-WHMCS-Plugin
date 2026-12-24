@@ -55,7 +55,7 @@ final class ConfigOptionFactory
      * changes only its maximum, leaving its WHMCS prices as they are. Either way the option is
      * then linked to exactly the Sign.net products in $productIds; links to other products stay.
      *
-     * @param list<int> $productIds
+     * @param list<int> $productIds Those WHMCS bills another way than the add-on are linked only if they already were.
      *
      * @return AddonOption The option as it now stands.
      *
@@ -74,7 +74,7 @@ final class ConfigOptionFactory
                     ->where('id', $existing->optionId)
                     ->update(['qtymaximum' => $maxQuantity]);
             }
-            self::linkSignNetProducts($groupId, $productIds);
+            self::linkSignNetProducts($groupId, $productIds, $addon->billingCycle);
         });
 
         return $this->find($addon->code) ?? throw new \LogicException('The add-on option was not saved.');
@@ -125,15 +125,17 @@ final class ConfigOptionFactory
     /**
      * @param list<int> $productIds
      */
-    private static function linkSignNetProducts(int $groupId, array $productIds): void
+    private static function linkSignNetProducts(int $groupId, array $productIds, string $billingCycle): void
     {
+        $linked = self::linkedProductIds($groupId);
         $signNetProducts = array_keys(WhmcsCatalogue::signNetProducts());
-        $wanted = array_intersect($signNetProducts, $productIds);
+        $suited = array_keys(WhmcsCatalogue::signNetProductsBilledLike($billingCycle));
+        $wanted = array_intersect($signNetProducts, $productIds, [...$suited, ...$linked]);
         Capsule::table('tblproductconfiglinks')
             ->where('gid', $groupId)
             ->whereIn('pid', array_values(array_diff($signNetProducts, $wanted)))
             ->delete();
-        foreach (array_diff($wanted, self::linkedProductIds($groupId)) as $productId) {
+        foreach (array_diff($wanted, $linked) as $productId) {
             Capsule::table('tblproductconfiglinks')->insert(['gid' => $groupId, 'pid' => $productId]);
         }
     }

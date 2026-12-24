@@ -73,11 +73,11 @@ final class WhmcsCatalogueSchema
     }
 
     /**
-     * @param array<string, string> $moduleSettings configoption1..3 values.
+     * @param array<string, string> $columns More of its columns: configoption1..3, paytype.
      */
-    public static function insertProduct(string $name, string $module = '', array $moduleSettings = []): int
+    public static function insertProduct(string $name, string $module = '', array $columns = []): int
     {
-        return Capsule::table('tblproducts')->insertGetId($moduleSettings + [
+        return Capsule::table('tblproducts')->insertGetId($columns + [
             'name' => $name,
             'servertype' => $module,
             'configoption1' => '',

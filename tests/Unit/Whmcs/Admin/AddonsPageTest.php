@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace SignNet\Tests\Unit\Whmcs\Admin;
 
 use PHPUnit\Framework\Attributes\Test;
+use SignNet\ResellerApi\Model\Addon;
 use SignNet\Tests\Support\SignNetResponses;
 use SignNet\Tests\Support\WhmcsCatalogueSchema;
 use SignNet\Tests\Unit\ResellerApi\ApiFixtures;
 use SignNet\Whmcs\Catalogue\ConfigOptionFactory;
+use WHMCS\Database\Capsule;
 
 final class AddonsPageTest extends AdminPageTestCase
 {
@@ -40,6 +42,7 @@ final class AddonsPageTest extends AdminPageTestCase
             $html,
         );
         self::assertStringContainsString('How many of each item one unit grants.', $html);
+        self::assertStringContainsString('WHMCS can sell a one-time add-on only on one-time products', $html);
     }
 
     #[Test]
@@ -258,7 +261,11 @@ final class AddonsPageTest extends AdminPageTestCase
 
         $html = $this->get(['page' => 'addons', 'action' => 'option', 'id' => 'add-1']);
 
-        self::assertStringContainsString('a Quantity option named &quot;addon_SEATS5|5 seats&quot;', $html);
+        self::assertStringContainsString(
+            'a Quantity option named &quot;addon_SEATS5|5 seats&quot;, priced at 5.00 USD per unit, monthly, and the '
+            . 'same per month on products billed on other cycles.',
+            $html,
+        );
         self::assertStringContainsString(
             'type="number" class="form-control" min="1" name="max_quantity" value="100"',
             $html,
@@ -271,6 +278,60 @@ final class AddonsPageTest extends AdminPageTestCase
         );
         self::assertStringContainsString('Starter portal (#1)', $html);
         self::assertStringNotContainsString('Web hosting', $html);
+    }
+
+    #[Test]
+    public function itOffersAOneTimeAddonOnOneTimeProductsOnly(): void
+    {
+        WhmcsCatalogueSchema::insertProduct('Starter portal', 'signnet');
+        WhmcsCatalogueSchema::insertProduct('Lifetime portal', 'signnet', ['paytype' => 'onetime']);
+        $this->queueToken();
+        $this->transport->queueData(self::addonWith(['billingCycle' => 'OneTime']));
+
+        $html = $this->get(['page' => 'addons', 'action' => 'option', 'id' => 'add-1']);
+
+        self::assertStringContainsString('priced at 5.00 USD per unit, one time.', $html);
+        self::assertStringContainsString('Lifetime portal (#2)', $html);
+        self::assertStringNotContainsString('Starter portal', $html);
+        self::assertStringContainsString(
+            'On a recurring product, WHMCS would charge this add-on&#039;s price every month, or not at all. To sell '
+            . 'it there, create an add-on with a recurring billing cycle instead.',
+            $html,
+        );
+    }
+
+    #[Test]
+    public function itSaysWhenNoProductSuitsTheAddon(): void
+    {
+        WhmcsCatalogueSchema::insertProduct('Starter portal', 'signnet');
+        $this->queueToken();
+        $this->transport->queueData(self::addonWith(['billingCycle' => 'OneTime']));
+
+        $html = $this->get(['page' => 'addons', 'action' => 'option', 'id' => 'add-1']);
+
+        self::assertStringContainsString('No one-time WHMCS product uses the Sign.net module yet.', $html);
+    }
+
+    #[Test]
+    public function itAsksToUntickAProductBilledAnotherWayThatOffersTheAddonAlready(): void
+    {
+        $productId = WhmcsCatalogueSchema::insertProduct('Starter portal', 'signnet');
+        (new ConfigOptionFactory())->save(Addon::fromArray(ApiFixtures::addon()), 10, [$productId]);
+        Capsule::table('tblproducts')->where('id', $productId)->update(['paytype' => 'onetime']);
+        $this->queueToken();
+        $this->transport->queueData(ApiFixtures::addon());
+
+        $html = $this->get(['page' => 'addons', 'action' => 'option', 'id' => 'add-1']);
+
+        self::assertStringContainsString(
+            'value="1" checked> Starter portal (#1): WHMCS charges it wrongly here, so untick it</label>',
+            $html,
+        );
+        self::assertStringContainsString(
+            'Recurring products using the Sign.net module. On a one-time product, WHMCS would charge this add-on '
+            . 'for one month only, and on a free one not at all.',
+            $html,
+        );
     }
 
     #[Test]
@@ -294,6 +355,7 @@ final class AddonsPageTest extends AdminPageTestCase
             '<div class="alert alert-danger">Maximum quantity must be a whole number, 1 or more.</div>',
             $html,
         );
+        self::assertStringContainsString('value="1"> Starter portal (#1)', $html, 'Unticked, as it was posted.');
         $option = (new ConfigOptionFactory())->find('SEATS5');
         self::assertSame([10, [$productId]], [$option?->maxQuantity, $option?->linkedProductIds]);
     }
@@ -303,9 +365,7 @@ final class AddonsPageTest extends AdminPageTestCase
     {
         $productId = WhmcsCatalogueSchema::insertProduct('Starter portal', 'signnet');
         $this->queueToken();
-        $addon = ApiFixtures::addon();
-        $addon['addon'] = ['name' => '<b>Seats</b> & more'] + (array) $addon['addon'];
-        $this->transport->queueData($addon);
+        $this->transport->queueData(self::addonWith(['name' => '<b>Seats</b> & more']));
 
         $html = $this->post(['page' => 'addons', 'action' => 'option', 'id' => 'add-1'], [
             'max_quantity' => '25',
@@ -323,9 +383,7 @@ final class AddonsPageTest extends AdminPageTestCase
     {
         $productId = WhmcsCatalogueSchema::insertProduct('Starter portal', 'signnet');
         $this->queueToken();
-        $addon = ApiFixtures::addon();
-        $addon['addon'] = ['code' => 'QA1.SEATS'] + (array) $addon['addon'];
-        $this->transport->queueData($addon);
+        $this->transport->queueData(self::addonWith(['code' => 'QA1.SEATS']));
 
         $html = $this->post(['page' => 'addons', 'action' => 'option', 'id' => 'add-1'], [
             'max_quantity' => '25',
@@ -360,5 +418,17 @@ final class AddonsPageTest extends AdminPageTestCase
             'offered on 1 product(s). <a href="configproductoptions.php?action=managegroup&amp;id=' . $option->groupId,
             $html,
         );
+    }
+
+    /**
+     * @param array<string, mixed> $summary Overrides of the add-on's catalogue row.
+     *
+     * @return array<string, mixed>
+     */
+    private static function addonWith(array $summary): array
+    {
+        $data = ApiFixtures::addon();
+
+        return ['addon' => $summary + (array) $data['addon']] + $data;
     }
 }

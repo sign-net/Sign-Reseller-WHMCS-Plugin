@@ -39,6 +39,8 @@ final class AddonFormView
             . AdminHtml::field(
                 'Billing cycle',
                 AdminHtml::select('billing_cycle', CatalogueLabels::CYCLES, $values->billingCycle),
+                'It cannot be changed later. WHMCS can sell a one-time add-on only on one-time products, and any other '
+                    . 'only on recurring ones.',
             )
             . self::priceField($values)
             . self::grantsTable($values, false, $planCycle);

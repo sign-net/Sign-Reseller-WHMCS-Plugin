@@ -30,7 +30,18 @@ final class WhmcsCatalogue
      */
     public static function signNetProducts(): array
     {
-        return self::names(Capsule::table('tblproducts')->where('servertype', Version::MODULE));
+        return self::names(self::ofThisModule());
+    }
+
+    /**
+     * Those of them that suit a price on $billingCycle. WHMCS charges an option whenever it bills the product, so a
+     * one-time price suits one-time products, any other price recurring ones, and no price a free one.
+     *
+     * @return array<int, string>
+     */
+    public static function signNetProductsBilledLike(string $billingCycle): array
+    {
+        return self::names(self::ofThisModule()->where('paytype', PriceMapper::payType($billingCycle)));
     }
 
     /**
@@ -47,6 +58,11 @@ final class WhmcsCatalogue
     public static function serverGroups(): array
     {
         return self::names(Capsule::table('tblservergroups'));
+    }
+
+    private static function ofThisModule(): Builder
+    {
+        return Capsule::table('tblproducts')->where('servertype', Version::MODULE);
     }
 
     /**

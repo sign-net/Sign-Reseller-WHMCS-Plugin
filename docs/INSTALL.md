@@ -116,6 +116,11 @@ option**. The customer chooses a quantity when ordering or upgrading, and the mo
 many units to their portal. To stop selling an add-on, open its **Configurable option** again,
 untick every product, and click **Save**.
 
+WHMCS charges an option whenever it bills the product. So a one-time add-on is offered only on one-time
+products, and every other add-on only on recurring ones: on the wrong kind, the add-on would be charged
+again every month, for one month only, or not at all. An add-on's billing cycle cannot be changed, so
+choose it with that in mind.
+
 The configurable option is named `addon_<CODE>|<Name>`. Keep the part before the `|`: it is how the
 module finds the add-on, which is also why only an add-on whose code is made of the letters A to Z,
 digits, hyphens and underscores can be sold this way. Once an add-on has been attached to any

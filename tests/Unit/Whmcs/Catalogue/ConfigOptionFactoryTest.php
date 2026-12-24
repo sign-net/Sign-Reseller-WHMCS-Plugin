@@ -167,6 +167,36 @@ final class ConfigOptionFactoryTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function itOffersAnAddonOnlyOnProductsWhmcsBillsTheSameWay(): void
+    {
+        $lifetimeId = WhmcsCatalogueSchema::insertProduct('Lifetime portal', 'signnet', ['paytype' => 'onetime']);
+        $freeId = WhmcsCatalogueSchema::insertProduct('Trial portal', 'signnet', ['paytype' => 'free']);
+        $everything = [$this->starterId, $this->proId, $lifetimeId, $freeId];
+        $factory = new ConfigOptionFactory();
+
+        $recurring = $factory->save(self::addon(), 50, $everything);
+        $oneTime = $factory->save(self::addon(['code' => 'SETUP', 'billingCycle' => 'OneTime']), 50, $everything);
+
+        self::assertSame([$this->starterId, $this->proId], $recurring->linkedProductIds);
+        self::assertSame([$lifetimeId], $oneTime->linkedProductIds);
+    }
+
+    #[Test]
+    public function itTakesTheOptionOffAProductBilledAnotherWayOnlyWhenAsked(): void
+    {
+        $lifetimeId = WhmcsCatalogueSchema::insertProduct('Lifetime portal', 'signnet', ['paytype' => 'onetime']);
+        $factory = new ConfigOptionFactory();
+        $option = $factory->save(self::addon(), 50, [$this->starterId]);
+        Capsule::table('tblproductconfiglinks')->insert(['gid' => $option->groupId, 'pid' => $lifetimeId]);
+
+        $kept = $factory->save(self::addon(), 50, [$this->starterId, $lifetimeId]);
+        $unticked = $factory->save(self::addon(), 50, [$this->starterId]);
+
+        self::assertSame([$this->starterId, $lifetimeId], $kept->linkedProductIds);
+        self::assertSame([$this->starterId], $unticked->linkedProductIds);
+    }
+
+    #[Test]
     public function itFindsAnOptionWhoseCodeWasTypedInLowerCase(): void
     {
         $groupId = Capsule::table('tblproductconfiggroups')->insertGetId([
