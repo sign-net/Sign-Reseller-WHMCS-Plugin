@@ -53,7 +53,7 @@ committed, in the files or in any commit a change adds.
 | `modules/servers/signnet/signnet.php` | The `signnet_*` functions WHMCS calls. Thin: each hands over to `Module\ServerModule`. |
 | `modules/addons/signnet_reseller/` | The addon's `signnet_reseller_*` functions and `hooks.php`. Thin too. WHMCS loads both on its pages, so they must load without the server module's folder, which holds their classes. |
 | `modules/servers/signnet/lib/ResellerApi/` | `SignNet\ResellerApi`: the API client. **Never references WHMCS** (CI greps for it), because it is meant to become a standalone package. |
-| `modules/servers/signnet/lib/Whmcs/` | `SignNet\Whmcs`: `Db/` (the plugin's tables and WHMCS's `tblhosting`), `Support/` (settings, logging, error text, HTML), `Provisioning/` (create, plan, lifecycle), `Module/` (what the entry functions do), `Admin/`, `Catalogue/` and `Hooks/` (the addon). |
+| `modules/servers/signnet/lib/Whmcs/` | `SignNet\Whmcs`: `Db/` (the plugin's tables and WHMCS's `tblhosting`), `Support/` (settings, logging, error text, HTML), `Provisioning/` (create, plan, lifecycle), `Module/` (what the entry functions do), `Usage/` (what portals used, and what counts as extra), `Admin/`, `Catalogue/` and `Hooks/` (the addon). |
 | `modules/servers/signnet/templates/` | Client-area Smarty templates. |
 | `tests/` | PHPUnit. `tests/stubs/` fakes WHMCS; `tests/Support/` holds the base test cases and canned Sign.net answers. |
 
@@ -94,7 +94,11 @@ committed, in the files or in any commit a change adds.
 - **Pages wait briefly for Sign.net.** Whatever a page shows is read with a page's `Patience`, which
   gives up within seconds and never asks twice for what was too slow. Only a command waits longer: one
   given up too soon may have been carried out all the same.
-- **ConfigOptions are positional.** WHMCS stores them as `configoption1..N`: only ever append.
+- **What portals used is read for all of them at once**, by `Usage\UsageReader`, about once an hour. Pages and
+  WHMCS's usage billing read what it kept in the plugin's own table. Never read it portal by portal: that would
+  spend the rate limits, and Sign.net counts one portal's month differently.
+- **ConfigOptions are positional.** WHMCS stores them as `configoption1..N`: only ever append, and read a blank
+  one as the choice that changes nothing, which is what every product sold before has.
 - **The plugin's tables are never dropped.** `Db\Schema::install()` is idempotent and only adds.
 - **Read query rows through `Db\Rows`**; PHPStan rejects property access on the untyped objects the
   query builder returns.

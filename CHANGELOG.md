@@ -8,6 +8,11 @@ Notable changes to the plugin, newest first. The format follows
 
 ### Added
 
+- **Usage.** The service page shows how much of its package a portal has used. A product can show its customers
+  too, with a *Running low* note and a link to WHMCS's upgrade page when little is left. Off until you turn it on.
+- **Charging for extra use.** WHMCS's usage billing can bill customers for the documents, notarisations, seats and
+  templates their portals use past the package, at your own prices. Nothing is counted for charging until you set
+  the product to, and nobody is charged until you turn on a metric and price it.
 - The plugin runs on WHMCS 9.1, and on PHP 8.4.
 - **Allow deletion**, a new button on the service page, lets one **Terminate** within an hour delete a portal
   its product protects. The button deletes nothing itself.
@@ -108,9 +113,9 @@ Notable changes to the plugin, newest first. The format follows
   Sign.net's own sentence, which for an invalid request names the field at fault.
 - The module writes a portal's tenant id and address to its WHMCS service only when they are in the form
   Sign.net issues them. Otherwise the command says so and leaves the service's Username and Domain as they were.
-- Upgrading adds ten columns to the plugin's service table and one to its token table, and records the WHMCS
-  order of each existing link's service. WHMCS's database user needs the `ALTER`, `CREATE` and `INDEX` privileges
-  for it.
+- Upgrading adds a table, `mod_signnet_usage`, ten columns to the plugin's service table and one to its token
+  table, and records the WHMCS order of each existing link's service. WHMCS's database user needs the `ALTER`,
+  `CREATE` and `INDEX` privileges for it.
 
 ### Fixed
 

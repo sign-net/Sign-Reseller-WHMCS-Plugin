@@ -8,7 +8,7 @@ that the plugin works inside a real WHMCS. This run can. It also checks the WHMC
 assume: [What this run proves](#what-this-run-proves) lists them.
 
 Run it on WHMCS 9.1 first, the version WHMCS recommends. Then repeat the critical cases on WHMCS 8.13, the oldest
-the plugin supports ([J](#j-whmcs-813)).
+the plugin supports ([WHMCS 8.13](#on-whmcs-813)).
 
 ## Before you start
 
@@ -50,9 +50,9 @@ the plugin supports ([J](#j-whmcs-813)).
 | | |
 |---|---|
 | **WHMCS 9.1** | A licensed install you may test on. It needs PHP 8.2, 8.3 or 8.4 with the `curl` and `json` extensions, HTTPS access to the Sign.net staging API, and a working cron. |
-| **WHMCS 8.13** | A second install on PHP 8.1, 8.2 or 8.3, for [J](#j-whmcs-813). If one of the two can run on MariaDB and the other on MySQL, both databases are covered. |
+| **WHMCS 8.13** | A second install on PHP 8.1, 8.2 or 8.3, for [WHMCS 8.13](#on-whmcs-813). If one of the two can run on MariaDB and the other on MySQL, both databases are covered. |
 | **A test reseller on Sign.net staging** | Ask Sign.net for one, set up as [On Sign.net staging](#on-signnet-staging) says. Ask too for the staging API host, and for staging's own domain (production's is `sign.net`), which C14 needs. You use its reseller console and the portals this run creates. |
-| **A domain you control** | For the test portals' addresses. Each run adds one DNS record, in C8, and a second if you do C13. This guide writes `example.com`: use your own domain instead. |
+| **A domain you control** | For the test portals' addresses. Each run adds two DNS records, in C8 and J1, and a third if you do C13. This guide writes `example.com`: use your own domain instead. |
 | **Two mailboxes** | One for the test reseller's console owner. One for the WHMCS test client, who owns every test portal and so gets Sign.net's set-password emails. |
 
 ### Test data
@@ -61,9 +61,9 @@ Use these values, so the messages you see match this guide.
 
 | What | Values |
 |---|---|
-| Your own packages | `QA1-START` “QA Starter”: Monthly, base price 19.00, Documents 100, Seats 5, Templates 3.<br>`QA1-PRO` “QA Pro”: Monthly, base price 49.00, Documents 500, Seats 20, Templates 10, Notarisations 20.<br>`QA1-YEAR` “QA Yearly”: Annually, base price 190.00, Documents 100, Seats 5 (B13). |
+| Your own packages | `QA1-START` “QA Starter”: Monthly, base price 19.00, Documents 100, Seats 5, Templates 3.<br>`QA1-PRO` “QA Pro”: Monthly, base price 49.00, Documents 500, Seats 20, Templates 10, Notarisations 20.<br>`QA1-YEAR` “QA Yearly”: Annually, base price 190.00, Documents 100, Seats 5 (B13).<br>`QA1-MINI` “QA Mini”: Monthly, base price 9.00, Documents 2, Seats 2, Templates 1 (J1). |
 | Add-ons | `QA1-SEATS` “5 extra seats”: Monthly, 5.00 per unit, grants Seats 5.<br>`QA1-TAGS`, named `<i>QA</i> & "tags" &amp;`: Monthly, 1.00 per unit, grants Seats 1 (B10).<br>`QA1.DOT` “QA dot”: Monthly, 1.00 per unit, grants Seats 1 (B11).<br>`QA1-ONCE` “QA once”: One time, 20.00 per unit, grants Documents 50 (B14). |
-| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p24.qa1.example.com`, as each case says, and `late.qa1-dns.example.com` in C13. Only p01 needs DNS; from its fourth day the Dashboard lists an active portal without it (C13). |
+| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p24.qa1.example.com`, as each case says, `late.qa1-dns.example.com` in C13, and `p25.qa1-dns.example.com` (J1) and p26 (J5). Only p01 and p25 need DNS; from its fourth day the Dashboard lists an active portal without it (C13). |
 
 ### On Sign.net staging
 
@@ -192,9 +192,9 @@ Only on a WHMCS where version 1.1.0 or 1.0 of the plugin was installed and linke
 
 - [ ] The activity log has no new line that starts with “Sign.net”.
 - [ ] The Dashboard opens and shows “Plan and allowance”.
-- [ ] The service still shows its portal, with its status read from Sign.net, and its product's Module Settings tab
-  shows the choices it had.
-- [ ] The client's page shows the same portal and address as in the screenshot.
+- [ ] The service still shows its portal, with its status read from Sign.net. Its product's Module Settings tab
+  shows the choices it had, and the new “Usage” on “Not shown to customers”.
+- [ ] The client's page shows the same portal and address as in the screenshot, and no more than before.
 - [ ] In the module log, the first call after a new token is “GET /console/dashboard [<id>]”, and the calls
   after it name paths under “/console/<your reseller's host>/reseller/”. No entry after the upgrade names
   “/api/v1/reseller/”.
@@ -308,6 +308,7 @@ On QA1-PRO, click “Archive”, then “WHMCS product”. Go back to packages a
     selected.
   - “Orders over the allowance” reads “Hold for approval”.
   - “Automated termination” reads “Only after a cancellation request”.
+  - “Usage” reads “Not shown to customers”, as the form in step 2 offered it.
 - [ ] Pricing offers only Monthly, at 19.00, with no setup fee. Every other cycle is disabled.
 - [ ] Custom Fields lists:
   - “Portal address”: required, shown on the order form, described “Where your portal will live, e.g.
@@ -573,6 +574,7 @@ Open the service in the admin area.
 - [ ] “Owner” shows the client's name and email address.
 - [ ] “Package” reads “QA Starter (QA1-START)”, then “Add-ons: QA1-SEATS × 1”, then an “Allocated:” line that
   names each item, such as “Seats 10”. Notarisations, if listed, read “Notarisations from your allowance”.
+- [ ] “Usage” says “Not read yet. WHMCS's cron reads it about once an hour.”, or lists the four items once it has.
 - [ ] “Portal users” counts the portal's seats. For now that is 1: the owner.
 - [ ] “Domain” reads “DNS pending”, with a Type / Name / Value table. The table is usually one CNAME record for
   p01.qa1-dns.example.com, and never holds two CNAMEs for the same name.
@@ -1629,16 +1631,118 @@ secret).
   modules/addons/signnet_reseller.”
 - [ ] After step 4, the addon opens its Dashboard, and the settings from A5 are kept.
 
-### J. WHMCS 8.13
+### J. Usage, and charging for it
+
+**J1 · critical · What a portal has used**
+
+1. Create the package `QA1-MINI` with the values from [Test data](#test-data), then a WHMCS product from it, as B6
+   does. Keep “Usage” on “Not shown to customers”.
+2. As the test client, order and pay QA Mini on `p25.qa1-dns.example.com`. Create its DNS record, and once it
+   resolves click “Check again”.
+3. Open the link in Sign.net's email to set the owner's password, sign in to the portal, and send one document to
+   yourself to sign. Leave it unsigned: once a document is signed, Sign.net notarises it.
+4. In the admin area, open the service and click “Refresh from Sign.net”.
+
+- [ ] “Usage” has the columns “Item”, “Used”, “In the package”, “Carried over” and “Left”. Documents reads 1, 2, 0
+  and 1; Seats 1, 2, nothing and 1; Templates 0, 1, nothing and 1. Notarisations ends in “From your allowance”.
+- [ ] Under it: “Documents and notarisations are counted from <date> and start again on <date>; seats and templates
+  are those in use now. Read from Sign.net <date and time> UTC.” The first date is the Dashboard's “This cycle
+  began on”.
+- [ ] As the client, “Your package: QA Mini” lists “Documents: 2”, “Seats: 2” and “Templates: 1”, and nothing about
+  what was used.
+
+**J2 · high · Customers see it when the product says so**
+
+1. On QA Mini's Module Settings tab, set “Usage” to “Shown to customers” and save. As the client, reload the page.
+2. Send a second document from the portal, and leave it unsigned too. Click “Refresh from Sign.net” a minute later,
+   and reload the client's page.
+
+- [ ] After step 1, “Your package: QA Mini” lists “Documents: 1 of 2 used”, “Seats: 1 of 2 used” and “Templates: 0 of
+  1 used”, each with a bar. Notarisations is not listed: the package gives none, and none was used.
+- [ ] Under the list: “Documents and notarisations are counted from <date> and start again on <date>. These figures
+  are updated about once an hour.”
+- [ ] After step 2, Documents reads “2 of 2 used” with “Running low”, followed by “Need more? Please contact us.” If
+  you let QA Mini be upgraded, on its Upgrades tab, it links to “Change your package” instead.
+
+**J3 · critical · WHMCS bills what goes past the package**
+
+1. On QA Mini's Module Settings tab, set “Usage” to “Shown to customers, and extra use counted for charging”, and
+   save. Then toggle “Extra documents” and “Extra seats” to On. For each, click “Configure Pricing”, choose “Per
+   Unit”, enter 1.00 for documents and 2.00 for seats, and click “Save”. Click “Save Changes”.
+2. Check that “Enable Metric Usage Invoicing” is ticked, on the Invoices tab of System Settings → General Settings.
+3. On the service, click “Refresh from Sign.net”. Counting starts here.
+4. Send a third document from the portal, unsigned like the others. In the console, open the portal from the
+   Accounts list and add two people to it, so that it has three seats of its two.
+5. A minute later, click “Refresh from Sign.net” again, then “Refresh Now” beside WHMCS's metrics.
+6. Set the service's Next Due Date to today, save, and run WHMCS's cron, or wait for its daily run. Pay the invoice
+   it makes.
+
+- [ ] In step 1, the tab lists four metrics: “Extra documents”, “Extra notarisations”, “Extra seats” and “Extra
+  templates”.
+- [ ] After step 5, “Usage” reads “1 past the package” for Documents and for Seats, and “Metric Statistics” shows 1
+  for Extra documents and for Extra seats, and 0 for the other two.
+- [ ] The client's page shows “Documents: 3 of 2 used” and “Seats: 3 of 2 used”, each with “1 over”.
+- [ ] The invoice step 6 makes has one Extra seats at 2.00 beside the product's price. Extra documents is not on it
+  yet: WHMCS invoices a month once it is over. Until then its “Unbilled Usage” holds the charge.
+
+**J4 · normal · Use from before counting is never charged**
+
+1. On QA Mini, set “Usage” to “Shown to customers”, save, and click “Refresh from Sign.net” on the service, then
+   “Refresh Now”.
+2. Send a fourth document. Set “Usage” back to “Shown to customers, and extra use counted for charging”, save, and
+   a minute later click “Refresh from Sign.net”, then “Refresh Now”.
+3. Send a fifth document, and a minute later click both again.
+
+- [ ] After step 1, all four metrics read 0, although “Usage” says “1 past the package” for Documents and for Seats.
+- [ ] After step 2, Extra documents reads 0, although “Usage” says “2 past the package”. Extra seats reads 1 again.
+- [ ] After step 3, Extra documents reads 1.
+
+**J5 · high · The last invoice**
+
+1. Order and pay QA Mini on `p26.qa1.example.com`. In the console, add two people to its portal.
+2. Click “Refresh from Sign.net” on its service, then run “Terminate”. Leave “Refresh Now” alone.
+3. Click “Allow deletion”, then run “Terminate” again.
+
+- [ ] Step 2 is refused with “Not deleted: …”, and WHMCS makes no invoice.
+- [ ] After step 3, WHMCS invoices the client for one Extra seats, which it had not billed yet.
+
+**J6 · high · A portal that moves to another client's service**
+
+1. On p25's service, copy the Username, its tenant id. Note what “Unbilled Usage” holds, then click “Unlink (keeps
+   the portal)”.
+2. Add an order of QA Mini for a second client, and do not accept it. On its service, set the status to Active and
+   Username to p25's tenant id, empty Domain, save, then click “Link existing portal”.
+3. Click “Refresh from Sign.net”, then “Refresh Now”.
+4. Send a sixth document from the portal, unsigned like the others, and a minute later click both again.
+5. Click “Unlink (keeps the portal)” there, and link the portal to its first service in the same way. Delete the
+   second client's order.
+
+- [ ] After step 3, “Usage” says “3 past the package” for Documents, but Extra documents reads 0 and “Unbilled Usage”
+  holds none: the second client does not pay for what the first one used. Extra seats reads 1.
+- [ ] After step 4, Extra documents reads 1.
+
+**J7 · high · A portal deleted in the console**
+
+1. Order and pay QA Mini on `p26.qa1.example.com` again, whose first portal J5 deleted. In the console, add two people
+   to the new portal. Click “Refresh from Sign.net” on its service, then “Refresh Now”.
+2. On the console's Accounts list, click “Deprovision” on p26, and confirm. Click “Refresh from Sign.net”.
+3. Run `php -q <path to>/crons/cron.php do --TenantUsageMetrics`, and reload the service. Then run “Terminate”.
+
+- [ ] After step 1, “Metric Statistics” shows 1 for Extra seats.
+- [ ] After step 3 it shows 0, although the service was still Active.
+
+### On WHMCS 8.13
 
 1. On the WHMCS 8.13 install, do the [In WHMCS](#in-whmcs) setup steps.
 2. Run every **critical** case again, in order, with the next run number: codes `QA2-…`, and addresses
-   `p01.qa2-dns.example.com` and `p06.qa2.example.com`. The same test reseller and full key can be used.
-   - Add three cases the critical ones rely on: A5 step 2 (for C9's colour), B7 (for B9's second product) and
-     E3 (for G1's figures).
+   `p01.qa2-dns.example.com`, `p25.qa2-dns.example.com` and `p06.qa2.example.com`. The same test reseller and full
+   key can be used.
+   - Add four cases the critical ones rely on: A5 step 2 (for C9's colour), B7 (for B9's second product), E3 (for
+     G1's figures) and J2 step 2 (for J3's).
    - Run B10 too: it checks how WHMCS 8.13's order form shows an add-on's name.
-   - C8 needs the DNS record for `p01.qa2-dns.example.com`.
-3. Finish with H3, so the reseller's allowance is free again.
+   - C8 and J1 each need their DNS record.
+   - Run H3 right after H2: J1's order needs the allowance it frees.
+3. Finish with [Cleaning up](#cleaning-up).
 
 ## What this run proves
 
@@ -1672,6 +1776,11 @@ fails, the assumption is probably what broke.
 | WHMCS keeps the day of a cancellation request in `tblcancelrequests.date` | G6: the cron deletes p04 the day it was ordered. G13 step 2: it leaves p19 alone |
 | WHMCS keeps a cancellation request after it has acted on it | G16: p04's next portal is left alone |
 | WHMCS keeps an addon's settings while its configuration names none | I5: the settings from A5 are kept |
+| WHMCS finds a service's usage by its Username, the portal's tenant id | J3 step 5: “Metric Statistics” shows p25's |
+| WHMCS bills a monthly metric by the calendar month | J3 step 6 |
+| WHMCS asks once more what a portal used when its service ends, and bills what it had not, but not when the module refuses to end it | J5 |
+| WHMCS bills a client only for what a portal used on that client's service | J6 step 3 |
+| WHMCS charges for the last number of seats and templates it was given, so it must be given 0 once the portal is gone | J7 step 3 |
 
 It also checks what the plugin assumes of Sign.net's reseller console, which it calls with the API key:
 

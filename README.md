@@ -31,6 +31,8 @@ It has two parts:
   them into WHMCS products and configurable options.
 - **A client area that explains itself.** Customers see their portal's state, the DNS records to create,
   each with a Copy button, and what their package includes.
+- **Usage, and charging for it.** See how much of its package each portal has used, show it to customers if you
+  like, and have WHMCS bill them for what goes past it, at your own prices.
 - **A dashboard for you.** Your Sign.net plan and allowance, and a list of services that need attention.
 - **Secrets stay secret.** WHMCS stores the API key encrypted, and the module log masks keys and tokens.
 
@@ -63,6 +65,7 @@ What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 | **Suspend** / **Unsuspend** | Portal suspended with WHMCS's reason (you and Sign.net see it; the portal's own people never do), or unsuspended. A suspension Sign.net made can only be lifted by Sign.net. One made in your Sign.net console stays until you lift it there, or run Unsuspend on the service's page: WHMCS's automatic unsuspension after a client pays leaves it. |
 | **Change Package** (upgrade, downgrade, configurable options) | Package swapped and add-on quantities changed to match, at once. Sign.net bills you for the most the portal held in your plan's cycle: see [Plan changes](docs/INSTALL.md#plan-changes). |
 | **Terminate**, also run by **Cancel Order**, **Cancel & Refund** and **Set as Fraud** on an order | Portal deleted, when the product lets it: by default only after the client asked to cancel, whoever runs Terminate. **Allow deletion** on the service page lets one Terminate through. Deleting cannot be undone, and a hostname whose domain was connected can never be used again. |
+| The product's **usage metrics**, once the product counts extra use, and you turn them on and price them | What the portal used past its package: documents and notarisations by the month, seats and templates as they stand. See [Charge for extra use](docs/INSTALL.md#7-charge-for-extra-use-optional). |
 
 Creating is safe to repeat: a retried Create finishes what an earlier attempt started, and never
 makes a second portal. An order that would take you past your Sign.net allowance waits for your
