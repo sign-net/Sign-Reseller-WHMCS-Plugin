@@ -162,7 +162,7 @@ final class CartValidatorTest extends DatabaseTestCase
     public function itReadsTheAddressFieldGivenADisplayName(): void
     {
         $productId = WhmcsCatalogueSchema::insertProduct('Sign.net Pro', 'signnet');
-        $fieldId = WhmcsCatalogueSchema::insertCustomField($productId, 'Portal address|Adresse du portail');
+        $fieldId = WhmcsCatalogueSchema::insertCustomField($productId, 'Portal address | Adresse du portail');
 
         $errors = self::validate([
             ['pid' => $productId, 'domain' => 'ignored.acme.test', 'customfields' => [$fieldId => 'bad address']],

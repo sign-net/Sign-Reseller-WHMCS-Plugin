@@ -81,7 +81,7 @@ final class PortalFields
 
     private static function isField(string $fieldName, string $key): bool
     {
-        $name = explode('|', $fieldName, 2)[0];
+        $name = trim(explode('|', $fieldName, 2)[0]);
 
         return $name === self::FIELDS[$key]['fieldname'] || $name === $key;
     }
