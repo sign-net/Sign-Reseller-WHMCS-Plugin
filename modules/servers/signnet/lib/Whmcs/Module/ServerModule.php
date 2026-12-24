@@ -322,7 +322,7 @@ final class ServerModule
                 $error,
                 WhmcsServices::status((int) $params['serviceid']),
                 (string) ($params['clientsdetails']['email'] ?? ''),
-            );
+            ) + PortalLinks::field($link);
         } catch (\Throwable $exception) {
             $error = ErrorText::describe($exception);
             PageFailureLog::note('service page', $params, $error);

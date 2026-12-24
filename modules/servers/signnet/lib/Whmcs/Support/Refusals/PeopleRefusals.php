@@ -20,5 +20,7 @@ final class PeopleRefusals
         ErrorCode::SEAT_QUOTA_REACHED => 'The portal has taken every seat its package allows. Give it more seats '
             . 'first, with an add-on or a larger package.',
         ErrorCode::USER_NOT_FOUND => 'That person is not on the portal. They may have been removed.',
+        ErrorCode::CANNOT_REMOVE_OWNER => 'Sign.net does not remove a portal\'s owner or another of its '
+            . 'administrators.',
     ];
 }

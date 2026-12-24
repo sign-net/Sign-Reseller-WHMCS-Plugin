@@ -32,6 +32,7 @@ final class SignNetResponses
     public const CREATE_ADDON_CALL = 'POST ' . self::API . '/billing/addons';
     public const PROVISION_CALL = 'POST ' . self::LABELS;
     public const ADD_USER_CALL = 'POST ' . self::LABEL . '/users';
+    public const ADD_PEOPLE_CALL = 'POST /console/users/import';
 
     public static function packageCall(): string
     {

@@ -57,6 +57,14 @@ final class Settings
         return new self($values);
     }
 
+    /**
+     * Whether the addon has been activated, from when WHMCS holds settings for it.
+     */
+    public function isAddonActivated(): bool
+    {
+        return $this->values !== [];
+    }
+
     public function defaultServerId(): ?int
     {
         $serverId = (int) $this->value(self::DEFAULT_SERVER);

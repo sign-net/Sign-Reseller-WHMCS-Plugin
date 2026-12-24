@@ -916,6 +916,32 @@ final class ServerModuleTest extends ModuleTestCase
     }
 
     #[Test]
+    public function theServicePageLeadsToWhatTheAddonManagesOfThePortal(): void
+    {
+        $this->insertService(self::SERVICE_ID, 'Active');
+        $this->linkPortal();
+        $this->queueToken();
+        $this->transport->queueData(R::label());
+
+        self::assertArrayNotHasKey(
+            'Manage the portal',
+            signnet_AdminServicesTabFields($this->params()),
+            'The addon was never activated.',
+        );
+
+        WhmcsSchema::setAddonSettings(['access' => '1']);
+        $html = signnet_AdminServicesTabFields($this->params())['Manage the portal'];
+
+        self::assertStringContainsString(
+            'href="addonmodules.php?module=signnet_reseller&amp;page=portals&amp;action=people&amp;service=101"',
+            $html,
+        );
+
+        $this->links->save(new ServiceLink(self::SERVICE_ID, $this->serverId, state: ServiceLink::STATE_UNLINKED));
+        self::assertArrayNotHasKey('Manage the portal', signnet_AdminServicesTabFields($this->params()));
+    }
+
+    #[Test]
     public function unsuspendLeavesAConsoleSuspensionUnlessItIsRunFromTheServicePage(): void
     {
         $this->insertService(self::SERVICE_ID, 'Suspended');

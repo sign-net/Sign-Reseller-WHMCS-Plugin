@@ -28,6 +28,14 @@ final class AdminRequest
         return strtoupper($this->method) === 'POST';
     }
 
+    /**
+     * @return array<mixed> The submitted form, for a form that reads its own fields.
+     */
+    public function form(): array
+    {
+        return $this->post;
+    }
+
     public function page(): string
     {
         return $this->query('page');
