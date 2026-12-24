@@ -129,7 +129,7 @@ final class AdminTabTest extends TestCase
         );
         $label = PrivateLabel::fromArray(['domainSetup' => $setup] + ApiFixtures::privateLabel());
 
-        return AdminTab::fields($link, $label, null, 'Active', 'ada@acme.test')['Domain'];
+        return AdminTab::fields($link, $label, null, false, null, 'Active', 'ada@acme.test')['Domain'];
     }
 
     /**
@@ -141,6 +141,6 @@ final class AdminTabTest extends TestCase
         $owner = ['userId' => 'u-1', 'email' => $ownerEmail, 'firstName' => 'Ada', 'lastName' => 'Lovelace'];
         $label = PrivateLabel::fromArray(['owner' => $owner] + ApiFixtures::privateLabel());
 
-        return AdminTab::fields($link, $label, null, 'Active', $clientEmail)['Owner'];
+        return AdminTab::fields($link, $label, null, false, null, 'Active', $clientEmail)['Owner'];
     }
 }

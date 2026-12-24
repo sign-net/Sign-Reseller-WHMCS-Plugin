@@ -173,6 +173,16 @@ function signnet_AdminServicesTabFields(array $params): array
 }
 
 /**
+ * What WHMCS's usage billing can charge for.
+ *
+ * @param array<string, mixed> $params
+ */
+function signnet_MetricProvider(array $params): \SignNet\Whmcs\Usage\UsageMetrics
+{
+    return new \SignNet\Whmcs\Usage\UsageMetrics($params);
+}
+
+/**
  * @param array<string, mixed> $params
  *
  * @return array<string, mixed>

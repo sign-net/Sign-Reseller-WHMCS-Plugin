@@ -153,6 +153,7 @@ final class StoredDomainTest extends ModuleTestCase
     #[DataProvider('commandsThatAskAgain')]
     public function aCommandSavesWhatItLearnsOfTheDomain(string $command, array $answer): void
     {
+        $this->usageWasJustRead();
         $this->transport->queueData($answer);
 
         self::assertSame('success', $command($this->params()));

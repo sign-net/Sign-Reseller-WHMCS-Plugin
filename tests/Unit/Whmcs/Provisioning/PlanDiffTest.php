@@ -28,7 +28,7 @@ final class PlanDiffTest extends TestCase
     {
         $diff = PlanDiff::between(self::assignment('pkg-1', [self::addon('add-1', 2)]), 'pkg-1', ['add-1' => 2]);
 
-        self::assertEquals(PlanDiff::attaching([]), $diff);
+        self::assertTrue($diff->isEmpty());
     }
 
     #[Test]

@@ -17,24 +17,42 @@ final class ProductSettings
     public const TERMINATE_ALWAYS = 'always';
     public const TERMINATE_NEVER = 'never';
 
+    public const USAGE_HIDDEN = 'hidden';
+    public const USAGE_SHOWN = 'shown';
+    public const USAGE_CHARGED = 'charged';
+
+    /** The choices of each setting, as key => label. The first is what a product with nothing stored has. */
+    public const OVER_ALLOWANCE_CHOICES = [
+        self::OVER_ALLOWANCE_HOLD => 'Hold for approval',
+        self::OVER_ALLOWANCE_AUTO => 'Confirm automatically',
+    ];
+
+    public const TERMINATION_CHOICES = [
+        self::TERMINATE_ON_CANCELLATION_REQUEST => 'Only after a cancellation request',
+        self::TERMINATE_ALWAYS => 'Always',
+        self::TERMINATE_NEVER => 'Never',
+    ];
+
+    public const USAGE_CHOICES = [
+        self::USAGE_HIDDEN => 'Not shown to customers',
+        self::USAGE_SHOWN => 'Shown to customers',
+        self::USAGE_CHARGED => 'Shown to customers, and extra use counted for charging',
+    ];
+
     /**
      * @param string|null $packageId The Sign.net package the product sells; null when none is set.
      * @param string $overAllowance What happens to an order that would take the reseller past its allowance.
      * @param string $termination When Terminate may delete the portal, whoever runs it.
+     * @param string $usage Whether customers see what their portal used, and whether use past the package is counted
+     *     for WHMCS to charge.
      */
     public function __construct(
         public readonly ?string $packageId,
         public readonly string $overAllowance = self::OVER_ALLOWANCE_HOLD,
         public readonly string $termination = self::TERMINATE_ON_CANCELLATION_REQUEST,
+        public readonly string $usage = self::USAGE_HIDDEN,
     ) {
     }
-
-    /** The choice each dropdown label stands for, for a WHMCS that stores labels rather than keys. */
-    private const LABELS = [
-        'confirm automatically' => self::OVER_ALLOWANCE_AUTO,
-        'always' => self::TERMINATE_ALWAYS,
-        'never' => self::TERMINATE_NEVER,
-    ];
 
     /**
      * @param array<string, mixed> $params WHMCS module parameters.
@@ -42,29 +60,39 @@ final class ProductSettings
     public static function fromParams(array $params): self
     {
         $packageId = trim((string) ($params['configoption1'] ?? ''));
-        $overAllowance = self::choice($params['configoption2'] ?? '');
-        $termination = self::choice($params['configoption3'] ?? '');
+        $choice = static fn (int $position, array $choices): string
+            => self::choice($params['configoption' . $position] ?? '', $choices);
 
         return new self(
             $packageId === '' ? null : $packageId,
-            $overAllowance === self::OVER_ALLOWANCE_AUTO ? self::OVER_ALLOWANCE_AUTO : self::OVER_ALLOWANCE_HOLD,
-            in_array($termination, [self::TERMINATE_ALWAYS, self::TERMINATE_NEVER], true)
-                ? $termination
-                : self::TERMINATE_ON_CANCELLATION_REQUEST,
+            $choice(2, self::OVER_ALLOWANCE_CHOICES),
+            $choice(3, self::TERMINATION_CHOICES),
+            $choice(4, self::USAGE_CHOICES),
         );
     }
 
-    private static function choice(mixed $stored): string
+    /**
+     * @param array<string, string> $choices Key => label.
+     *
+     * @return string The key of the choice stored, which a WHMCS may store as its label; of the first when it is
+     *     none of them.
+     */
+    private static function choice(mixed $stored, array $choices): string
     {
         $value = strtolower(trim((string) $stored));
+        foreach ($choices as $key => $label) {
+            if ($value === $key || $value === strtolower($label)) {
+                return $key;
+            }
+        }
 
-        return self::LABELS[$value] ?? $value;
+        return (string) array_key_first($choices);
     }
 
     /**
      * The settings in the positions fromParams() reads them from, as a product stores them.
      *
-     * @return array{configoption1: string, configoption2: string, configoption3: string}
+     * @return array<string, string>
      */
     public function toConfigOptions(): array
     {
@@ -72,7 +100,18 @@ final class ProductSettings
             'configoption1' => $this->packageId ?? '',
             'configoption2' => $this->overAllowance,
             'configoption3' => $this->termination,
+            'configoption4' => $this->usage,
         ];
+    }
+
+    public function showsUsage(): bool
+    {
+        return $this->usage !== self::USAGE_HIDDEN;
+    }
+
+    public function chargesExtraUse(): bool
+    {
+        return $this->usage === self::USAGE_CHARGED;
     }
 
     public function confirmsOverAllowance(): bool

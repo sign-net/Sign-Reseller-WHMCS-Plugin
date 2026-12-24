@@ -8,6 +8,7 @@ use SignNet\ResellerApi\Http\Request;
 use SignNet\Tests\Unit\ResellerApi\Fake\FakeSleeper;
 use SignNet\Tests\Unit\ResellerApi\Fake\FakeTransport;
 use SignNet\Whmcs\ClientFactory;
+use SignNet\Whmcs\Db\Cache;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
 use WHMCS\Database\Capsule;
@@ -138,6 +139,14 @@ abstract class ModuleTestCase extends DatabaseTestCase
         Capsule::table('tblhosting')
             ->where('id', self::SERVICE_ID)
             ->update(['username' => SignNetResponses::TENANT_ID]);
+    }
+
+    /**
+     * Keeps "Refresh from Sign.net" to the portal alone: what the portals used was read a moment ago.
+     */
+    protected function usageWasJustRead(): void
+    {
+        Cache::put('usage-read:' . $this->serverId, ['retryAt' => 0, 'readAt' => time()], 60);
     }
 
     /**

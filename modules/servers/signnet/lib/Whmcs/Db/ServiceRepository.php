@@ -76,6 +76,38 @@ final class ServiceRepository
         );
     }
 
+    /** @return array<string, ServiceLink> The links to live portals whose services are on the server, by tenant id. */
+    public function liveOnServer(int $serverId): array
+    {
+        $services = Capsule::table('tblhosting')->where('server', $serverId)->select('id');
+        $live = [];
+        foreach (Rows::all(Capsule::table(Schema::SERVICES)->whereIn('service_id', $services)) as $row) {
+            $link = ServiceLink::fromRow($row);
+            if ($link->isLive()) {
+                $live[(string) $link->tenantId] = $link;
+            }
+        }
+
+        return $live;
+    }
+
+    /** @return list<string> The tenant ids of the deleted portals whose services, on the server, WHMCS still bills. */
+    public function deletedYetBilled(int $serverId): array
+    {
+        $services = Capsule::table('tblhosting')
+            ->where('server', $serverId)
+            ->whereIn('domainstatus', WhmcsServices::BILLED_STATUSES)
+            ->select('id');
+
+        return array_map(
+            static fn (array $row): string => (string) $row['tenant_id'],
+            Rows::all(Capsule::table(Schema::SERVICES)
+                ->whereIn('service_id', $services)
+                ->where('state', ServiceLink::STATE_TERMINATED)
+                ->whereNotNull('tenant_id')),
+        );
+    }
+
     /**
      * Saves the link. A link saved for the first time records the WHMCS order and registration date of its
      * service.

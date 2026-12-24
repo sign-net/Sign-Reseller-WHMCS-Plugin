@@ -19,6 +19,7 @@ final class Schema
     public const SERVICES = 'mod_signnet_services';
     public const TOKENS = 'mod_signnet_tokens';
     public const CACHE = 'mod_signnet_cache';
+    public const USAGE = 'mod_signnet_usage';
 
     private static bool $ensured = false;
 
@@ -36,6 +37,7 @@ final class Schema
         self::installServices();
         self::installTokens();
         self::installCache();
+        self::installUsage();
     }
 
     /** Each table is made as the first version made it; what later versions added is written once, below it. */
@@ -130,6 +132,17 @@ final class Schema
                 $table->string('cache_key', 191)->primary();
                 $table->mediumText('payload');
                 $table->unsignedInteger('expires_at');
+            });
+        }
+    }
+
+    private static function installUsage(): void
+    {
+        if (!Capsule::schema()->hasTable(self::USAGE)) {
+            self::createTable(self::USAGE, static function (Blueprint $table): void {
+                $table->string('tenant_id', 32)->primary();
+                $table->text('reading');
+                $table->text('extra');
             });
         }
     }

@@ -15,6 +15,16 @@ final class Html
     }
 
     /**
+     * A coloured label, as WHMCS's admin theme draws a status.
+     *
+     * @param string $level success, warning, danger or default.
+     */
+    public static function label(string $level, string $text): string
+    {
+        return '<span class="label label-' . self::escape($level) . '">' . self::escape($text) . '</span>';
+    }
+
+    /**
      * A table of already-escaped cells.
      *
      * @param list<string> $headings Plain text.

@@ -518,20 +518,19 @@ final class PackagesPageTest extends AdminPageTestCase
             'server_group_id' => '',
             'over_allowance' => 'auto',
             'termination' => 'never',
+            'usage' => 'charged',
         ]);
 
-        $values = WhmcsFake::$apiCalls[0]['values'];
-        self::assertSame(
-            [$groupId, 'Starter', 'pkg-1', 'auto', 'never', EmailTemplateInstaller::findId()],
-            [
-                $values['gid'],
-                $values['name'],
-                $values['configoption1'],
-                $values['configoption2'],
-                $values['configoption3'],
-                $values['welcomeemail'],
-            ],
-        );
+        $expected = [
+            'gid' => $groupId,
+            'name' => 'Starter',
+            'welcomeemail' => EmailTemplateInstaller::findId(),
+            'configoption1' => 'pkg-1',
+            'configoption2' => 'auto',
+            'configoption3' => 'never',
+            'configoption4' => 'charged',
+        ];
+        self::assertSame($expected, array_intersect_key(WhmcsFake::$apiCalls[0]['values'], $expected));
         self::assertStringContainsString('<a href="configproducts.php?action=edit&amp;id=42">', $html);
         self::assertStringNotContainsString('has no price in', $html);
         self::assertSame(2, Capsule::table('tblcustomfields')->where('relid', 42)->count());

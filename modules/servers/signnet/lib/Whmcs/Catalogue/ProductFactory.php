@@ -41,8 +41,8 @@ final class ProductFactory
     }
 
     /**
-     * Makes an existing product sell the package through this module. Its over-allowance and
-     * termination settings are kept when they are this module's, and default otherwise.
+     * Makes an existing product sell the package through this module. Its other settings are kept
+     * when they are this module's, and default otherwise.
      *
      * @throws CatalogueException When there is no such product, or another module provisions it.
      */
@@ -50,7 +50,7 @@ final class ProductFactory
     {
         $product = Rows::first(
             Capsule::table('tblproducts')
-                ->select('servertype', 'configoption2', 'configoption3')
+                ->select('servertype', ...array_keys((new ProductSettings(null))->toConfigOptions()))
                 ->where('id', $productId),
         );
         if ($product === null) {
@@ -88,7 +88,7 @@ final class ProductFactory
             'module' => Version::MODULE,
             'autosetup' => 'payment',
             'welcomeemail' => $spec->welcomeEmailId,
-        ] + (new ProductSettings($package->packageId, $spec->overAllowance, $spec->termination))->toConfigOptions();
+        ] + $spec->settings->toConfigOptions();
         if ($spec->serverGroupId !== null) {
             $values['servergroupid'] = $spec->serverGroupId;
         }

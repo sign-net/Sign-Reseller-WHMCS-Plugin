@@ -71,7 +71,8 @@ final class ProductForms
                 ),
                 'Optional: the group of Sign.net servers WHMCS picks from.',
             )
-            . self::policyFields($request);
+            . self::policyFields($request)
+            . self::customerFields($request);
         $intro = sprintf(
             'The product uses the Sign.net module, is priced at %s, is set up as soon as it is paid for, asks '
             . 'for the portal\'s address and name when ordered, and sends the "Sign.net Portal Welcome" email.',
@@ -97,6 +98,19 @@ final class ProductForms
                     . 'domain was connected can never be used again. "Allow deletion" on the service page lets one '
                     . 'Terminate through that this setting refuses.',
             );
+    }
+
+    /**
+     * What the product's customers see and do in the client area. None of it is on until the reseller chooses it.
+     */
+    private static function customerFields(AdminRequest $request): string
+    {
+        return AdminHtml::field(
+            'Usage',
+            AdminHtml::select('usage', ProductSettings::USAGE_CHOICES, $request->post('usage')),
+            'To charge for use past the package, turn on and price the metrics on the product\'s Module Settings tab '
+                . 'too.',
+        );
     }
 
     private static function linkForm(AdminRequest $request, Package $package): string

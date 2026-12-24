@@ -135,22 +135,17 @@ final class QuotaView
     private static function flag(QuotaItem $item, int $lowPercent): string
     {
         if ($item->overAllocatedBy > 0) {
-            return self::label('danger', sprintf('Over-allocated by %d', $item->overAllocatedBy));
+            return Html::label('danger', sprintf('Over-allocated by %d', $item->overAllocatedBy));
         }
         if ($item->includedQty === 0) {
             return '';
         }
         if ($item->remaining <= 0) {
-            return self::label('warning', 'None left');
+            return Html::label('warning', 'None left');
         }
 
         return $item->remaining * 100 < $item->includedQty * $lowPercent
-            ? self::label('warning', sprintf('Low: less than %d%% left', $lowPercent))
+            ? Html::label('warning', sprintf('Low: less than %d%% left', $lowPercent))
             : '';
-    }
-
-    private static function label(string $level, string $text): string
-    {
-        return '<span class="label label-' . $level . '">' . Html::escape($text) . '</span>';
     }
 }

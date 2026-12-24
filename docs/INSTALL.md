@@ -123,6 +123,10 @@ an archived package.
 | **Sign.net package** | Your active packages, read live from Sign.net, and any archived one a product still sells, marked *(archived)*. |
 | **Orders over the allowance** | *Hold for approval* (default): an order that would take you past your Sign.net allowance waits, and nothing is created until you approve it. *Confirm automatically*: it goes ahead, and the activity log says how far past the allowance it went. Sign.net bills you for the excess in whole bundles, for the items your plan sells extra of; see [Your allowance](#your-allowance). |
 | **Automated termination** | When **Terminate** may delete a portal, whoever runs it: the cron, WHMCS's module queue or you. *Only after a cancellation request* (default): when the client asked to cancel. *Always*: on any termination, overdue ones included. *Never*: not on its own. **Allow deletion** on the service page lets one Terminate through that the setting refuses (see [Terminating](#terminating)). |
+| **Usage** | Whether customers see how much of their package their portal has used. *Not shown to customers* (default). *Shown to customers*. *Shown to customers, and extra use counted for charging*: WHMCS can also bill them for what goes past the package; see [Charge for extra use](#7-charge-for-extra-use-optional). You see it yourself whichever you choose. |
+
+**Usage** is off until you choose otherwise, on the products you already sell too. A product you create from the
+Packages page asks for it on its form.
 
 ## 5. Sell add-ons (optional)
 
@@ -173,6 +177,58 @@ name. The link opens on the portal, so it works only once the DNS record is in p
 it was sent. If it has expired, or stops working, the owner can ask for a new password on the portal's sign-in
 page, or you can click **Resend owner invite** on the service.
 
+## 7. Charge for extra use (optional)
+
+WHMCS can bill customers for what their portals use past their package, with its own usage billing. The plugin
+counts; which extras you charge for, and at what price, is yours to choose. Until you do both steps below, nobody
+is charged.
+
+1. On the product's **Module Settings** tab, set **Usage** to *Shown to customers, and extra use counted for
+   charging*, then save.
+2. On the same tab, toggle each metric you want to charge for to **On**, click **Configure Pricing**, enter your
+   price in each currency, and save the product. Only use past the package is counted, so leave out WHMCS's own
+   included quantity.
+
+   | Metric | What it counts |
+   |---|---|
+   | **Extra documents**, **Extra notarisations** | How many were used past the package in each calendar month |
+   | **Extra seats**, **Extra templates** | How many the portal has past its package when WHMCS last read it |
+
+WHMCS puts them on the service's renewal invoices, as long as **Enable Metric Usage Invoicing** is on (**System
+Settings → General Settings → Invoices**). It invoices completed months at each renewal, so sell these products
+monthly: on a yearly one, the customer would wait up to a year for the charge. When a service ends, WHMCS writes a
+last invoice for what is not invoiced yet. Customers see the metrics you turned on, on the service's own page.
+
+Extra seats and templates are charged for how many there are when WHMCS makes the invoice. Sign.net bills you for
+the most seats a portal held at once in your cycle, so allow for that in your price.
+
+What counts as extra:
+
+- **Documents and notarisations** past what the package and its add-ons give for the cycle of *your own Sign.net
+  plan*, together with what the portal had left from earlier cycles. That counts once Sign.net has made up its bill
+  for the cycle it is from, which can be some days into the next. If a package gives no notarisations, every one is
+  extra: expect about one for each document. A smaller package counts from the next cycle, as it does on your
+  Sign.net bill.
+- Never what the portal still had when it was used. Another package ends what was left from earlier cycles, but your
+  customer does not pay for what that covered until then: it comes off your allowance.
+- **Seats and templates** past what the package and its add-ons give now, until the portal is deleted.
+- Nothing used before you set the product to count it: documents and notarisations count from the next time the
+  plugin reads Sign.net. Seats and templates a portal already has past its package then are extra from that
+  reading on.
+- Nothing while an order or a change of plan waits for your approval, or has failed. If you give a service another
+  product yourself, run **Change Package** at once: until then its portal counts against the package it still holds.
+  A package that gives nothing at all looks like no package, so give each at least one seat.
+
+When a bigger package covers what a customer was already charged for, nothing is refunded: that much of their later
+extra use is free instead.
+
+The plugin reads what your portals used about once an hour, when WHMCS's cron runs, and WHMCS collects it twice a
+day. What is used between the last reading of your cycle and its end is not counted, so keep the cron running.
+**Refresh Now**, beside the metrics on the service page, collects it at once, and asks Sign.net again if the
+last reading is more than five minutes old. When the plugin cannot answer WHMCS, the activity log says why: "Sign.net:
+usage could not be given to WHMCS: …". Before you turn a metric on for a product that already has services, look at
+*Unbilled Usage* there: WHMCS may bill what it has collected so far.
+
 ## What your customer sees
 
 On the service's Overview in the client area:
@@ -192,7 +248,11 @@ On the service's Overview in the client area:
 - the DNS records to create with their DNS provider, each with a Copy button, and **Check again**
   (at most once a minute). A check that fails only tells the customer it could not be done; the
   reason goes to the activity log;
-- their package and add-ons;
+- their package and add-ons. If the product shows usage, also how much of the package the portal has used:
+  documents and notarisations since your Sign.net cycle began, seats and templates in use now. When a fifth or
+  less is left of the first two, or no seat or template is free, it says *Running low* and links to WHMCS's
+  upgrade page. If the product has no upgrades, it says to contact you instead. Past the package, it says how many
+  over. A package's only seat never counts as running low, since the portal's owner has it from the start;
 - once the portal is live: **Open portal**, and a link to its Organisation page, where the portal's
   administrators change its colours and logos, and invite and remove people.
 
@@ -205,7 +265,8 @@ add-ons, users, and the domain with any DNS records still missing. They also lis
 needs you, for example a held order, a failed call, or WHMCS saying *Active* while the portal is
 suspended. The fields refresh at most once a minute. While Sign.net is rate limiting, failing or out
 of reach, this page and the client area wait before asking again: a minute, or as long as Sign.net
-asks, up to an hour. **Refresh from Sign.net** reads them now. Neither page waits long for an answer:
+asks, up to an hour. **Refresh from Sign.net** reads them now. *Usage* is read less often, for all your
+portals at once: about once an hour, and by **Refresh from Sign.net**. Neither page waits long for an answer:
 the client area gives up after ten seconds, and this page after 25. They then show what WHMCS knows of
 the portal.
 
@@ -225,7 +286,7 @@ place, then click **Retry domain attach**.
 | **Retry domain attach** | The domain shows *Not attached*, or a portal that was live no longer opens although its DNS records are in place. |
 | **Resend owner invite** | The owner's set-password link expired, or the dashboard says *The owner was not emailed*: Sign.net made the portal but could not send its owner the link. Sign.net limits how often it emails a person the link; a refusal says how long to wait. |
 | **Allow deletion** | You want to delete a portal its product protects. It deletes nothing itself: run **Terminate** within an hour (see [Terminating](#terminating)). |
-| **Link existing portal** | The portal already exists in Sign.net, for example one you made in the reseller console, or one whose WHMCS service was deleted. Put its tenant id in the service's *Username* field, or its address or custom domain in *Domain*, save, then click. The client area and the welcome email then show the portal's own name, owner and DNS records. The activity log names the owner too, so you can check it is the client's: linking does not change the owner. A portal with no users at all has none, so the client becomes its owner, and Sign.net emails them a link to set their password. If the service is still *Pending*, run **Create** next: the portal gets the package the service sells, and WHMCS activates the service and sends the welcome email. |
+| **Link existing portal** | The portal already exists in Sign.net, for example one you made in the reseller console, or one whose WHMCS service was deleted. Put its tenant id in the service's *Username* field, or its address or custom domain in *Domain*, save, then click. The client area and the welcome email then show the portal's own name, owner and DNS records. The activity log names the owner too, so you can check it is the client's: linking does not change the owner. A portal with no users at all has none, so the client becomes its owner, and Sign.net emails them a link to set their password. If the service is still *Pending*, run **Create** next: the portal gets the package the service sells, and WHMCS activates the service and sends the welcome email. If the product counts extra use for charging, that starts now if the portal holds what the service sells, and otherwise once **Create** or **Apply plan** has given it that. |
 | **Unlink (keeps the portal)** | This service should stop managing its portal, for example to manage another one. The portal itself is left as it is. The service's *Username* no longer holds its tenant id, which the activity log keeps. Sign.net is not asked, so this works after you revoke the API key or delete the server too, and so does **Terminate** once the service has no portal. |
 
 ### A service that changes hands
@@ -266,6 +327,9 @@ customer's upgrade order is paid, or when you run it yourself.
 Your Sign.net bill does not follow it down: it counts the most the portal held in each cycle of your own
 Sign.net plan (see [Your allowance](#your-allowance)). So a smaller package or fewer add-ons lowers it only from
 the next cycle, and moving between two packages counts the larger one, never both.
+
+Another package also ends the documents and notarisations the portal had left from earlier cycles, so even a larger
+one can leave it with less until the next cycle. An add-on keeps them.
 
 WHMCS works the other way: when a customer downgrades, it credits them for the unused time at the old
 price. To avoid paying Sign.net for a package you have already refunded:
@@ -435,6 +499,13 @@ versions stored plain, the way WHMCS stores text, so the order form shows them a
 without an order is known by its registration date instead, which the plugin records the next time
 the service is opened, or a command is run on it.
 
+Your customers see what they saw before. Usage is off on every product until you turn it on in
+[the product's Module Settings](#the-products-module-settings), and nobody is charged for extra use until you also turn
+on a metric and give it a price.
+
+Whoever may open the addon can now also manage the people, colours and logos of every portal. Check which admin roles
+have access to it, in the addon's **Configure**.
+
 Earlier versions did not record when WHMCS's own suspension of a portal began, which is how the
 plugin now tells it from a suspension made outside WHMCS. So the first time the plugin reads such a
 portal from Sign.net, it takes the portal's suspension as WHMCS's only if it carries the reason
@@ -487,9 +558,10 @@ billed for them, but WHMCS can no longer suspend or delete them. So first delete
 5. Revoke the server's API key in your Sign.net console (**API → Keys**), unless something else uses it.
 
 The plugin's tables stay in WHMCS's database: `mod_signnet_services`, which says which portal each
-service has, `mod_signnet_tokens` and `mod_signnet_cache`. So if you install the plugin again, your
-services still have their portals. Your products, the server and the "Sign.net Portal Welcome" email
-template stay too, until you delete them in WHMCS.
+service has, `mod_signnet_usage`, with what each has used, `mod_signnet_tokens` and
+`mod_signnet_cache`. So if you install the plugin again, your services still have their portals.
+Your products, the server and the "Sign.net Portal Welcome" email template stay too, until you
+delete them in WHMCS.
 
 ## WHMCS and PHP versions
 

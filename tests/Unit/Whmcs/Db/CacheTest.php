@@ -39,6 +39,31 @@ final class CacheTest extends DatabaseTestCase
         self::assertSame(['update'], $statements);
     }
 
+    #[Test]
+    public function pruningDeletesWhatExpiredAnHourAgo(): void
+    {
+        Schema::ensure();
+        Cache::put('people:1:t-1', ['members' => ['ada@acme.test']], -3_601);
+        Cache::put('people:1:t-2', ['members' => []], -1);
+        Cache::put('people:1:t-3', ['members' => []], 60);
+
+        Cache::prune();
+
+        self::assertSame(
+            ['people:1:t-2', 'people:1:t-3'],
+            Capsule::table(Schema::CACHE)->orderBy('cache_key')->pluck('cache_key')->all(),
+        );
+    }
+
+    #[Test]
+    public function pruningNeverFailsTheCronThatRunsIt(): void
+    {
+        $this->expectNotToPerformAssertions();
+        Capsule::schema()->dropIfExists(Schema::CACHE);
+
+        Cache::prune();
+    }
+
     private function claimsGivenOfThree(): int
     {
         return count(array_filter(

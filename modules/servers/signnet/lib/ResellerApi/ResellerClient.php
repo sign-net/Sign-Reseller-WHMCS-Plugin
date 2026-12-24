@@ -38,6 +38,7 @@ use SignNet\ResellerApi\Model\ProvisionResult;
 use SignNet\ResellerApi\Model\Quota;
 use SignNet\ResellerApi\Model\SuspensionState;
 use SignNet\ResellerApi\Model\Usage;
+use SignNet\ResellerApi\Model\Utilisation;
 use SignNet\ResellerApi\Support\Clock;
 use SignNet\ResellerApi\Support\RateLimitInfo;
 use SignNet\ResellerApi\Support\Sleeper;
@@ -55,9 +56,9 @@ final class ResellerClient
 {
     private const PERIOD_PATTERN = '/^\d{4}-(0[1-9]|1[0-2])$/D';
 
-    /** The console caps a catalogue at 100 entries, so one page holds it all; more are still read. */
-    private const SEARCH_PAGE_SIZE = 100;
-    private const MAX_SEARCH_PAGES = 50;
+    /** The most rows Sign.net answers on a page. It caps a catalogue at 100 entries, so one page holds it all. */
+    private const PAGE_SIZE = 100;
+    private const MAX_PAGES = 50;
 
     private readonly TokenProvider $tokens;
     private readonly AuthorizedSender $authorized;
@@ -418,6 +419,28 @@ final class ResellerClient
     }
 
     /**
+     * What every live private label used in the reseller's current cycle, against what it holds.
+     *
+     * @throws ApiException
+     */
+    public function getUtilisation(): Utilisation
+    {
+        $utilisation = $this->utilisationPage(1);
+        for ($page = 2; $page <= self::MAX_PAGES; $page++) {
+            if (count($utilisation->privateLabels) >= $utilisation->total) {
+                break;
+            }
+            $next = $this->utilisationPage($page);
+            if ($next->privateLabels === []) {
+                break;
+            }
+            $utilisation = $utilisation->withPage($next);
+        }
+
+        return $utilisation;
+    }
+
+    /**
      * @param string|null $period A calendar month, YYYY-MM (UTC); null for the current month.
      *
      * @throws ApiException
@@ -443,6 +466,12 @@ final class ResellerClient
         return $this->authorized->lastRateLimit();
     }
 
+    private function utilisationPage(int $page): Utilisation
+    {
+        return $this->call('GET', sprintf('/billing/utilisation?page=%d&pageSize=%d', $page, self::PAGE_SIZE))
+            ->data([Utilisation::class, 'fromArray']);
+    }
+
     /**
      * Every row of a catalogue, read page by page.
      *
@@ -457,8 +486,8 @@ final class ResellerClient
     private function search(string $path, string $listKey, callable $decoder): array
     {
         $rows = [];
-        for ($page = 1; $page <= self::MAX_SEARCH_PAGES; $page++) {
-            $query = ['query' => '', 'page' => $page, 'pageSize' => self::SEARCH_PAGE_SIZE];
+        for ($page = 1; $page <= self::MAX_PAGES; $page++) {
+            $query = ['query' => '', 'page' => $page, 'pageSize' => self::PAGE_SIZE];
             $exchange = $this->call('POST', $path, $query, isReadOnly: true);
             $found = $exchange->data(
                 static fn (array $data): array => Payload::of($data)->decodeList($listKey, $decoder),

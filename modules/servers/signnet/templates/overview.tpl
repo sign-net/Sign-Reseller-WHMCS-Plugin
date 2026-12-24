@@ -65,7 +65,7 @@
             {/if}
         {/if}
         {if $signnet.dnsRecords}
-            <table class="table table-striped">
+            <div class="table-responsive"><table class="table table-striped">
                 <thead>
                     <tr><th>Type</th><th>Name</th><th>Value</th><th></th></tr>
                 </thead>
@@ -81,9 +81,9 @@
                         </tr>
                     {/foreach}
                 </tbody>
-            </table>
+            </table></div>
         {/if}
-        <form method="post" action="{$signnet.checkAgainUrl|escape}">
+        <form method="post" action="{$signnet.checkAgainUrl|escape}" style="margin-bottom:1em">
             <input type="hidden" name="token" value="{$signnet.csrfToken|escape}">
             <button type="submit" class="btn btn-default">Check again</button>
         </form>
@@ -91,7 +91,35 @@
 
     {if $signnet.packageName}
         <h4>Your package: {$signnet.packageName|escape}</h4>
-        {if $signnet.allocated}
+        {if $signnet.usage}
+            <ul class="list-unstyled">
+                {foreach $signnet.usage.items as $item}
+                    <li>
+                        {if $item.covered}
+                            {$item.item|escape}: {$item.used|escape} of {$item.covered|escape} used{if $item.carried}
+                                ({$item.carried|escape} of the {$item.covered|escape} carried over){/if}
+                            {if $item.past}
+                                <span class="label label-danger badge badge-danger">{$item.past|escape} over</span>
+                            {elseif $item.isRunningLow}
+                                <span class="label label-warning badge badge-warning">Running low</span>
+                            {/if}
+                            <progress aria-label="{$item.item|escape}" max="{$item.covered|escape}" value="{$item.used|escape}" style="display:block;width:100%"></progress>
+                        {else}
+                            {$item.item|escape}: {$item.used|escape} used; your package includes none
+                        {/if}
+                    </li>
+                {/foreach}
+            </ul>
+            {if $signnet.usage.isRunningLow}
+                <p>
+                    Need more?
+                    {if !empty($packagesupgrade)}<a href="{$signnet.upgradeUrl|escape}">Change your package</a>{if $signnet.usage.hasCarried}.
+                        A new package does not keep what was carried over.{/if}{else}Please contact us.{/if}
+                </p>
+            {/if}
+            <p class="text-muted">Documents and notarisations are counted from {$signnet.usage.countedFrom|escape}{if $signnet.usage.startsAgain}
+                and start again on {$signnet.usage.startsAgain|escape}{/if}. These figures are updated about once an hour.</p>
+        {elseif $signnet.allocated}
             <ul>
                 {foreach $signnet.allocated as $item}
                     <li>{$item.item|escape}: {$item.quantity|escape}</li>

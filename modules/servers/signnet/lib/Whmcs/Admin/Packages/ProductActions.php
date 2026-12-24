@@ -88,17 +88,16 @@ final class ProductActions
             throw new \InvalidArgumentException('Choose the product group the new product goes in.');
         }
         $serverGroupId = (int) $request->post('server_group_id');
-        $policies = ProductSettings::fromParams([
-            'configoption2' => $request->post('over_allowance'),
-            'configoption3' => $request->post('termination'),
-        ]);
-
         return new ProductSpec(
             $groupId,
             $request->post('name') === '' ? $package->name : $request->post('name'),
             $serverGroupId > 0 ? $serverGroupId : null,
-            $policies->overAllowance,
-            $policies->termination,
+            ProductSettings::fromParams([
+                'configoption1' => $package->packageId,
+                'configoption2' => $request->post('over_allowance'),
+                'configoption3' => $request->post('termination'),
+                'configoption4' => $request->post('usage'),
+            ]),
             EmailTemplateInstaller::install(),
         );
     }

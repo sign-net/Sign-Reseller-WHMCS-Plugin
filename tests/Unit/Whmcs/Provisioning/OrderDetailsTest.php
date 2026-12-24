@@ -6,6 +6,7 @@ namespace SignNet\Tests\Unit\Whmcs\Provisioning;
 
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use SignNet\Whmcs\Module\ServerModule;
 use SignNet\Whmcs\Provisioning\InvalidOrderException;
 use SignNet\Whmcs\Provisioning\OrderDetails;
 use SignNet\Whmcs\Provisioning\ProductSettings;
@@ -151,27 +152,55 @@ final class OrderDetailsTest extends TestCase
             'configoption1' => ' pkg-1 ',
             'configoption2' => 'auto',
             'configoption3' => 'never',
+            'configoption4' => 'charged',
         ]);
 
         self::assertSame('pkg-1', $settings->packageId);
         self::assertTrue($settings->confirmsOverAllowance());
         self::assertSame(ProductSettings::TERMINATE_NEVER, $settings->termination);
+        self::assertTrue($settings->showsUsage());
+        self::assertTrue($settings->chargesExtraUse());
 
         $labels = ProductSettings::fromParams([
             'configoption2' => 'Confirm automatically',
             'configoption3' => 'Always',
+            'configoption4' => 'Shown to customers',
         ]);
         self::assertTrue($labels->confirmsOverAllowance());
         self::assertSame(ProductSettings::TERMINATE_ALWAYS, $labels->termination);
+        self::assertSame(ProductSettings::USAGE_SHOWN, $labels->usage);
 
-        self::assertSame(
-            ['configoption1' => 'pkg-1', 'configoption2' => 'auto', 'configoption3' => 'never'],
-            $settings->toConfigOptions(),
-        );
+        self::assertSame([
+            'configoption1' => 'pkg-1',
+            'configoption2' => 'auto',
+            'configoption3' => 'never',
+            'configoption4' => 'charged',
+        ], $settings->toConfigOptions());
 
         $defaults = ProductSettings::fromParams([]);
         self::assertNull($defaults->packageId);
         self::assertFalse($defaults->confirmsOverAllowance());
         self::assertSame(ProductSettings::TERMINATE_ON_CANCELLATION_REQUEST, $defaults->termination);
+        self::assertFalse($defaults->showsUsage());
+    }
+
+    #[Test]
+    public function itReadsEveryChoiceByItsKeyAndByTheLabelAWhmcsMayStore(): void
+    {
+        $position = 0;
+        foreach (ServerModule::configOptions() as $name => $option) {
+            $setting = 'configoption' . ++$position;
+            if ($option['Type'] !== 'dropdown') {
+                continue;
+            }
+            $read = static fn (string $stored): string
+                => ProductSettings::fromParams([$setting => $stored])->toConfigOptions()[$setting];
+            self::assertSame($option['Default'], $read(''), $name);
+            foreach ($option['Options'] as $key => $label) {
+                self::assertSame($key, $read($key), $name);
+                self::assertSame($key, $read($label), $name);
+            }
+        }
+        self::assertSame(4, $position);
     }
 }
