@@ -20,7 +20,7 @@ It has two parts:
 ## Features
 
 - **Hands-off provisioning.** A paid order creates the portal with its owner, package and add-ons, and
-  the owner gets Sign.net's set-password email.
+  Sign.net emails the owner a link to set a password.
 - **Safe to retry.** A retried Create finishes what an earlier attempt started, and never makes a second
   portal, even when Sign.net's answer was lost.
 - **Orders over your allowance wait for you.** Nothing is created in Sign.net until you approve one, unless
@@ -57,7 +57,7 @@ What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 | WHMCS | Sign.net |
 |---|---|
-| Order paid (auto-setup) or **Create** | Portal created on the "Portal address" custom field (or the domain), with its owner (the client), the product's package and the add-ons the customer chose. The owner gets Sign.net's set-password email. |
+| Order paid (auto-setup) or **Create** | Portal created on the "Portal address" custom field (or the domain), with its owner (the client), the product's package and the add-ons the customer chose. Sign.net emails the owner a link to set a password. |
 | **Suspend** / **Unsuspend** | Portal suspended with WHMCS's reason (you and Sign.net see it; the portal's own people never do), or unsuspended. A suspension Sign.net made can only be lifted by Sign.net. One made in your Sign.net console stays until you lift it there or from WHMCS's admin area: WHMCS's automatic unsuspension after a client pays leaves it. |
 | **Change Package** (upgrade, downgrade, configurable options) | Package swapped and add-on quantities changed to match. |
 | **Terminate** | Portal deleted: you ask for it, or the cron does when the product allows it. This cannot be undone, and a hostname whose domain was connected can never be used again. |

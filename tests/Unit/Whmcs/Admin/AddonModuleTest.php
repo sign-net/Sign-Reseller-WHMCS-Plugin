@@ -107,6 +107,21 @@ final class AddonModuleTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function theWelcomeEmailSaysWhatTheCustomerCanDoOnceTheOwnersLinkHasExpired(): void
+    {
+        signnet_reseller_activate();
+
+        $message = (string) preg_replace('/\s+/', ' ', (string) Capsule::table('tblemailtemplates')->value('message'));
+
+        self::assertStringContainsString(
+            'works for 24 hours after it was sent. If it has expired, or stops working, open the portal and choose '
+                . '"Forgot password?", or contact us.',
+            $message,
+        );
+        self::assertStringNotContainsString('resent from this service', $message, 'Only an administrator can resend.');
+    }
+
+    #[Test]
     public function itUpgradesWithoutDuplicatingTheWelcomeEmail(): void
     {
         signnet_reseller_activate();

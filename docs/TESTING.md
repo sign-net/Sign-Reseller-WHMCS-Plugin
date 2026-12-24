@@ -437,8 +437,9 @@ Check the test client's mailbox, or the client's Emails tab in WHMCS.
   first `&` is a plain ampersand, and the typed `&amp;` is still `&amp;`, not `&`. It also gives:
   - the address https://p01.qa1-dns.example.com;
   - the DNS record to create;
-  - that the owner's link expires after 24 hours.
-- [ ] Sign.net's own email with the set-password link has arrived too.
+  - that Sign.net emails the owner a link to set a password, which opens once the DNS records are in place and
+    works for 24 hours, and what to do once it has expired: open the portal and choose “Forgot password?”.
+- [ ] Sign.net's own email with the set-password link has arrived too, from the portal's name.
 
 **C6 · high · What Sign.net shows**
 

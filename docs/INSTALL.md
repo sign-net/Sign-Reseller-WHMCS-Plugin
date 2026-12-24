@@ -121,8 +121,10 @@ use these merge fields:
 | `{$signnet_dns_records}` | The DNS records the customer still has to create, one per line |
 | `{$signnet_domain_ready}` | `yes` once the address is served, otherwise `no` |
 
-Sign.net emails the owner a set-password link that expires after 24 hours. If it expires, use
-**Resend owner invite** on the service.
+Sign.net emails the portal's owner a link to set a password, in an email of its own from the portal's
+name. The link opens on the portal, so it works only once the DNS record is in place, and for 24 hours after
+it was sent. If it has expired, or stops working, the owner can open the portal and choose **Forgot
+password?**, or you can click **Resend owner invite** on the service.
 
 ## What your customer sees
 
@@ -252,6 +254,15 @@ plugin now tells it from a suspension made outside WHMCS. So the first time the 
 portal from Sign.net, it takes the portal's suspension as WHMCS's only if it carries the reason
 WHMCS recorded for suspending the service; otherwise the suspension was made outside WHMCS, and
 WHMCS no longer lifts it on its own.
+
+The upgrade never changes the *Sign.net Portal Welcome* email, because you may have edited it. The one
+earlier versions installed tells customers that an expired link "can be resent from this service", which only
+you can do. To take the new wording, open **System Settings → Email Templates → Sign.net Portal Welcome** and
+replace the paragraph that starts "Sign.net has emailed" with this one:
+
+> Sign.net emails {$signnet_owner_email}, the portal's owner, a link to set a password: look for an email from
+> {$signnet_portal_name}. The link opens once the DNS records are in place, and works for 24 hours after it
+> was sent. If it has expired, or stops working, open the portal and choose "Forgot password?", or contact us.
 
 ## WHMCS 8.13 and 9.0
 
