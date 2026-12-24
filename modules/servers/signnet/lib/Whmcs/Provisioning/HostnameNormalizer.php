@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SignNet\Whmcs\Provisioning;
 
 use SignNet\Whmcs\Support\Excerpt;
+use SignNet\Whmcs\Support\Texts;
 
 /**
  * Turns what a customer typed as their portal address into the hostname Sign.net stores, and
@@ -25,9 +26,11 @@ final class HostnameNormalizer
      * "https://Portal.Example.com:443/login" becomes "portal.example.com"; an internationalised
      * name becomes its xn-- form.
      *
+     * @param Texts $texts What to refuse it in.
+     *
      * @throws InvalidOrderException
      */
-    public static function normalize(string $input): string
+    public static function normalize(string $input, Texts $texts = new Texts()): string
     {
         $host = strtolower(trim($input));
         $host = (string) preg_replace('~^[a-z][a-z0-9+.-]*://~', '', $host);
@@ -35,17 +38,13 @@ final class HostnameNormalizer
         $host = (string) preg_replace('~:\d*$~', '', $host);
         $host = rtrim($host, '.');
         if ($host === '') {
-            throw new InvalidOrderException('Enter the portal address, for example sign.example.com.');
+            throw new InvalidOrderException($texts->get('signnet_address_missing'));
         }
         if (preg_match('/[^\x00-\x7F]/', $host) === 1) {
-            $host = self::toAscii($host, $input);
+            $host = self::toAscii($host, $input, $texts);
         }
         if (!self::isValid($host)) {
-            throw new InvalidOrderException(sprintf(
-                '"%s" is not a valid portal address. Use a hostname such as sign.example.com: letters, digits '
-                . 'and hyphens, with at least one dot.',
-                self::quotable($input),
-            ));
+            throw self::refusal('signnet_address_invalid', $input, $texts);
         }
 
         return $host;
@@ -69,30 +68,28 @@ final class HostnameNormalizer
         return preg_match(self::TOP_LEVEL_LABEL, $labels[count($labels) - 1]) === 1;
     }
 
-    private static function toAscii(string $host, string $input): string
+    private static function toAscii(string $host, string $input, Texts $texts): string
     {
         if (!function_exists('idn_to_ascii')) {
-            throw new InvalidOrderException(sprintf(
-                '"%s" contains non-ASCII characters. Enter its xn-- form instead.',
-                self::quotable($input),
-            ));
+            throw self::refusal('signnet_address_not_ascii', $input, $texts);
         }
         $ascii = idn_to_ascii($host, IDNA_NONTRANSITIONAL_TO_ASCII, INTL_IDNA_VARIANT_UTS46);
         if ($ascii === false) {
-            throw new InvalidOrderException(sprintf('"%s" is not a valid portal address.', self::quotable($input)));
+            throw self::refusal('signnet_address_invalid', $input, $texts);
         }
 
         return strtolower($ascii);
     }
 
     /**
-     * What was typed, fit to quote: only what an address can hold, and not too much of it.
+     * Quotes what was typed: only what an address can hold, and not too much of it.
      */
-    private static function quotable(string $input): string
+    private static function refusal(string $key, string $input, Texts $texts): InvalidOrderException
     {
-        return Excerpt::of(
-            preg_replace(self::FOREIGN_CHARACTERS, '?', trim($input)) ?? '?',
-            self::MAX_QUOTED_LENGTH,
+        $quoted = preg_replace(self::FOREIGN_CHARACTERS, '?', trim($input)) ?? '?';
+
+        return new InvalidOrderException(
+            $texts->get($key, ['address' => Excerpt::of($quoted, self::MAX_QUOTED_LENGTH)]),
         );
     }
 }

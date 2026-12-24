@@ -7,10 +7,13 @@ namespace SignNet\Tests\Unit\Whmcs\Customer;
 use PHPUnit\Framework\Attributes\Test;
 use SignNet\ResellerApi\Model\ItemCode;
 use SignNet\Tests\Support\SignNetResponses as R;
+use SignNet\Tests\Support\WhmcsCatalogueSchema;
 use SignNet\Tests\Support\WhmcsFake;
 use SignNet\Tests\Unit\ResellerApi\ApiFixtures;
 use SignNet\Tests\Unit\Whmcs\Admin\AdminPageTestCase;
 use SignNet\Whmcs\Branding\BrandingForm;
+use SignNet\Whmcs\Db\ServiceRepository;
+use SignNet\Whmcs\Hooks\CartValidator;
 use SignNet\Whmcs\Usage\ExtraCharges;
 use SignNet\Whmcs\Usage\PortalUse;
 use SignNet\Whmcs\Usage\UsageReading;
@@ -158,6 +161,38 @@ final class TranslatedPagesTest extends AdminPageTestCase
             signnet_checkDomain($this->params()),
         );
         self::assertSame('«You can check again in a minute.»', signnet_checkDomain($this->params()));
+    }
+
+    #[Test]
+    public function checkoutRefusesAnOrderInTheirLanguageAsHtml(): void
+    {
+        $productId = WhmcsCatalogueSchema::insertProduct('Starter', 'signnet');
+        $fieldId = WhmcsCatalogueSchema::insertCustomField($productId, 'Portal address');
+        $order = static fn (string $address): array => ['pid' => $productId, 'customfields' => [$fieldId => $address]];
+        WhmcsFake::$texts['signnet_checkout_address_taken'] = 'L\'adresse :address est <b>prise</b>.';
+
+        self::assertSame(
+            [
+                'L&#039;adresse sign.acme.test est &lt;b&gt;prise&lt;/b&gt;.',
+                'Starter: «&#039;acme&#039; is not a valid portal address. Use a hostname such as sign.example.com: '
+                    . 'letters, digits and hyphens, with at least one dot.»',
+            ],
+            (new CartValidator())->validate([$order('sign.acme.test'), $order('acme')], []),
+        );
+    }
+
+    #[Test]
+    public function whatCreateAnswersIsInEnglish(): void
+    {
+        $this->insertService(102);
+
+        $answer = signnet_CreateAccount($this->params([
+            'serviceid' => 102,
+            'customfields' => ['Portal address' => 'acme'],
+        ]));
+
+        self::assertStringStartsWith('\'acme\' is not a valid portal address.', $answer);
+        self::assertSame($answer, (new ServiceRepository())->find(102)?->lastError);
     }
 
     #[Test]

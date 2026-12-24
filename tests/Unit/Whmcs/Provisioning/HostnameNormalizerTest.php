@@ -81,7 +81,7 @@ final class HostnameNormalizerTest extends TestCase
             HostnameNormalizer::normalize($typed);
             self::fail('The address should have been refused.');
         } catch (InvalidOrderException $refusal) {
-            self::assertStringStartsWith('"' . $quoted . '" is not a valid portal address.', $refusal->getMessage());
+            self::assertStringStartsWith('\'' . $quoted . '\' is not a valid portal address.', $refusal->getMessage());
         }
     }
 }

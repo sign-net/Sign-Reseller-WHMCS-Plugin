@@ -12,7 +12,9 @@ use SignNet\Whmcs\Provisioning\HostnameClaims;
 use SignNet\Whmcs\Provisioning\HostnameNormalizer;
 use SignNet\Whmcs\Provisioning\InvalidOrderException;
 use SignNet\Whmcs\Provisioning\SignNetDomain;
+use SignNet\Whmcs\Support\Texts;
 use WHMCS\Database\Capsule;
+use WHMCS\Product\Product;
 
 /**
  * Stops a checkout (ShoppingCartValidateCheckout) whose Sign.net portals could not be created: an
@@ -32,27 +34,24 @@ final class CartValidator
      */
     public function validate(mixed $cartProducts, array $checkout): array
     {
+        $texts = Texts::forCustomer();
         $claims = new HostnameClaims(new ServiceRepository());
         $orders = $this->portalOrders(self::products($cartProducts));
-        $errors = $orders === [] || self::isNamed($checkout) ? [] : [
-            'Your first and last name are both needed to set up your portal. Add them to your details, then check out '
-                . 'again.',
-        ];
+        $errors = $orders === [] || self::isNamed($checkout) ? [] : [$texts->get('signnet_checkout_name_needed')];
         $seen = [];
         foreach ($orders as $order) {
             try {
-                $host = HostnameNormalizer::normalize($order['address']);
+                $host = HostnameNormalizer::normalize($order['address'], $texts);
             } catch (InvalidOrderException $invalid) {
                 $errors[] = $order['product'] . ': ' . $invalid->getMessage();
                 continue;
             }
             if (isset($seen[$host])) {
-                $errors[] = sprintf('%s is in your cart more than once. Each portal needs its own address.', $host);
+                $errors[] = $texts->get('signnet_checkout_address_twice', ['address' => $host]);
             } elseif (SignNetDomain::covers($host)) {
-                $errors[] = $order['product']
-                    . ': Choose an address on a domain of your own, such as sign.example.com.';
+                $errors[] = $order['product'] . ': ' . $texts->get('signnet_checkout_own_domain');
             } elseif ($claims->isTaken($host)) {
-                $errors[] = sprintf('%s is already in use. Choose another portal address.', $host);
+                $errors[] = $texts->get('signnet_checkout_address_taken', ['address' => $host]);
             }
             $seen[$host] = true;
         }
@@ -103,13 +102,27 @@ final class CartValidator
         foreach ($products as $product) {
             if (isset($names[$product['pid']])) {
                 $orders[] = [
-                    'product' => $names[$product['pid']],
+                    'product' => self::nameInTheirLanguage($product['pid'], $names[$product['pid']]),
                     'address' => self::address($product, $hostFields[$product['pid']] ?? []),
                 ];
             }
         }
 
         return $orders;
+    }
+
+    /**
+     * WHMCS translates its products' names, so the cart may show another one than it stores.
+     */
+    private static function nameInTheirLanguage(int $productId, string $storedName): string
+    {
+        try {
+            $name = htmlspecialchars_decode(Product::getProductName($productId), ENT_QUOTES);
+        } catch (\Throwable) {
+            return $storedName;
+        }
+
+        return $name === '' ? $storedName : $name;
     }
 
     /**

@@ -193,3 +193,13 @@ $_LANG['signnet_branding_logo_too_large'] = "A logo can be at most 1 MB, so noth
 $_LANG['signnet_branding_not_a_logo'] = "A logo must be a PNG, JPEG, GIF or SVG image, so nothing was changed.";
 $_LANG['signnet_branding_not_received'] = "The logo did not arrive whole, so nothing was changed. Try again.";
 $_LANG['signnet_branding_unreadable_image'] = "That image could not be read, or it is larger than 4096 by 4096 pixels, so nothing was changed. Choose another.";
+
+// Checkout. The product's name stands before the last four, as in: Starter: Enter the portal address.
+
+$_LANG['signnet_checkout_name_needed'] = "Your first and last name are both needed to set up your portal. Add them to your details, then check out again.";
+$_LANG['signnet_checkout_address_twice'] = ":address is in your cart more than once. Each portal needs its own address.";
+$_LANG['signnet_checkout_address_taken'] = ":address is already in use. Choose another portal address.";
+$_LANG['signnet_checkout_own_domain'] = "Choose an address on a domain of your own, such as sign.example.com.";
+$_LANG['signnet_address_missing'] = "Enter the portal address, for example sign.example.com.";
+$_LANG['signnet_address_invalid'] = "':address' is not a valid portal address. Use a hostname such as sign.example.com: letters, digits and hyphens, with at least one dot.";
+$_LANG['signnet_address_not_ascii'] = "':address' contains non-ASCII characters. Enter its xn-- form instead.";

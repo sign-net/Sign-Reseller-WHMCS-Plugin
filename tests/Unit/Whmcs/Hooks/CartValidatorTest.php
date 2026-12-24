@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\Test;
 use SignNet\Tests\Support\DatabaseTestCase;
 use SignNet\Tests\Support\VersionOneTables;
 use SignNet\Tests\Support\WhmcsCatalogueSchema;
+use SignNet\Tests\Support\WhmcsFake;
 use SignNet\Whmcs\Db\Schema;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
@@ -43,7 +44,7 @@ final class CartValidatorTest extends DatabaseTestCase
         $errors = self::validate([$this->portal('acme')]);
 
         self::assertCount(1, $errors);
-        self::assertStringStartsWith('Sign.net Starter: &quot;acme&quot; is not a valid portal address', $errors[0]);
+        self::assertStringStartsWith('Sign.net Starter: &#039;acme&#039; is not a valid portal address', $errors[0]);
     }
 
     #[Test]
@@ -179,8 +180,8 @@ final class CartValidatorTest extends DatabaseTestCase
             $this->portal('a&amp;b'),
         ]);
 
-        self::assertStringStartsWith('Sign.net Starter: &quot;?b?x?/b?&quot; is not a valid', $errors[0]);
-        self::assertStringStartsWith('Sign.net Starter: &quot;a?b&quot; is not a valid', $errors[1]);
+        self::assertStringStartsWith('Sign.net Starter: &#039;?b?x?/b?&#039; is not a valid', $errors[0]);
+        self::assertStringStartsWith('Sign.net Starter: &#039;a?b&#039; is not a valid', $errors[1]);
     }
 
     #[Test]
@@ -191,6 +192,21 @@ final class CartValidatorTest extends DatabaseTestCase
         $errors = self::validate([['pid' => $productId, 'domain' => 'acme']]);
 
         self::assertStringStartsWith('Sign &amp; &lt;b&gt;Go&lt;/b&gt;: ', $errors[0]);
+    }
+
+    #[Test]
+    public function itNamesTheProductAsTheCartDoes(): void
+    {
+        WhmcsFake::$productNames = [$this->portalProductId => 'Débutant &amp; Co'];
+        $translated = self::validate([$this->portal('')]);
+
+        self::assertStringStartsWith('Débutant &amp; Co: Enter the portal address', $translated[0] ?? '');
+        foreach ([new \Error('No such function'), null, ''] as $noName) {
+            WhmcsFake::$productNames = [$this->portalProductId => $noName];
+            $stored = self::validate([$this->portal('')]);
+
+            self::assertStringStartsWith('Sign.net Starter: Enter the portal address', $stored[0] ?? '');
+        }
     }
 
     #[Test]

@@ -544,11 +544,11 @@ On QA1-SEATS, click “Configurable option”, set “Maximum quantity” to 0, 
    address `p08.qa1.example.com`, and complete the order.
 6. Empty the cart, and put the last name back.
 
-- [ ] Step 1 is refused: “QA Starter: "not a host" is not a valid portal address. Use a hostname such as
+- [ ] Step 1 is refused: “QA Starter: “not a host” is not a valid portal address. Use a hostname such as
   sign.example.com: letters, digits and hyphens, with at least one dot.”
 - [ ] Step 2 is refused: “p08.qa1.example.com is in your cart more than once. Each portal needs its own
   address.”
-- [ ] Step 3 is refused as step 1 is, with “?” for what no address holds: “QA Starter: "?b?qa1?/b?" is not a
+- [ ] Step 3 is refused as step 1 is, with “?” for what no address holds: “QA Starter: “?b?qa1?/b?” is not a
   valid portal address. …”
 - [ ] Step 5 is refused: “Your first and last name are both needed to set up your portal. Add them to your
   details, then check out again.” Without a name for its owner, the portal could not be made once the order is

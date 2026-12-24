@@ -1500,7 +1500,7 @@ final class ProvisionServiceTest extends ModuleTestCase
         $order = $this->params(['customfields' => ['Portal address' => '&lt;acme&gt;']]);
 
         self::assertStringStartsWith(
-            '"?acme?" is not a valid portal address.',
+            '\'?acme?\' is not a valid portal address.',
             $this->service()->create($order),
         );
     }
