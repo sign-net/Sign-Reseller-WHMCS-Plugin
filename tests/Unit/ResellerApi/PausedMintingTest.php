@@ -29,7 +29,7 @@ final class PausedMintingTest extends ClientTestCase
     public function aRefusedTokenIsDroppedButNotReplacedWhileMintingIsPaused(): void
     {
         $this->storeUsableToken();
-        $this->store->block($this->fingerprint(), $this->clock->now() + 300, 'rate_limited');
+        $this->store->block($this->addressFingerprint(), $this->clock->now() + 300, 'rate_limited');
         $this->transport->queueError(401, 'unauthorized');
 
         try {

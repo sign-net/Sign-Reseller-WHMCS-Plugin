@@ -15,7 +15,7 @@ use WHMCS\Database\Capsule;
  * token lasts an hour, so minting per request would lock the reseller out
  * within minutes. One row per API key and Sign.net address (keyed by
  * ClientConfig::fingerprint(), so a changed key or address never reuses the
- * old one's token).
+ * old one's token), and one per Sign.net address that has made every key wait.
  */
 final class DbTokenStore implements TokenStore
 {
@@ -114,12 +114,17 @@ final class DbTokenStore implements TokenStore
         return Rows::first(Capsule::table(Schema::TOKENS)->where('fingerprint', $fingerprint));
     }
 
-    /** @param array<string, mixed> $values */
+    /**
+     * Of two requests that add the same row at the same moment, both succeed and one row is kept. That can happen
+     * to an address: a request that meets its limit holds the lock of its own key only.
+     *
+     * @param array<string, mixed> $values
+     */
     private function upsert(string $fingerprint, array $values): void
     {
-        Capsule::table(Schema::TOKENS)->updateOrInsert(
-            ['fingerprint' => $fingerprint],
-            $values + ['updated_at' => time()],
-        );
+        $values += ['updated_at' => time()];
+        if (Capsule::table(Schema::TOKENS)->where('fingerprint', $fingerprint)->update($values) === 0) {
+            Capsule::table(Schema::TOKENS)->insertOrIgnore(['fingerprint' => $fingerprint] + $values);
+        }
     }
 }

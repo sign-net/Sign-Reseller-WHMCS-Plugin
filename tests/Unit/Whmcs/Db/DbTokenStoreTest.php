@@ -89,6 +89,27 @@ final class DbTokenStoreTest extends DatabaseTestCase
         self::assertNull($store->blockReason(self::FINGERPRINT));
     }
 
+    /**
+     * Requests that use different keys take different locks, and any of them may meet the limit for the whole address.
+     */
+    #[Test]
+    public function twoRequestsMayBlockAnAddressAtTheSameMoment(): void
+    {
+        $store = new DbTokenStore();
+        $isFirst = true;
+        Capsule::connection()->beforeExecuting(static function (string $query) use ($store, &$isFirst): void {
+            if ($isFirst && str_starts_with($query, 'insert')) {
+                $isFirst = false;
+                $store->block(self::FINGERPRINT, 1_900_000_000, 'rate_limited');
+            }
+        });
+
+        $store->block(self::FINGERPRINT, 1_900_000_001, 'rate_limited');
+
+        self::assertFalse($isFirst, 'The other request got in between.');
+        self::assertSame(1_900_000_000, $store->blockedUntil(self::FINGERPRINT));
+    }
+
     #[Test]
     public function itRunsWorkUnderItsLockAndReturnsTheResult(): void
     {

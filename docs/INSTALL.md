@@ -235,11 +235,15 @@ Otherwise change the service's portal address first.
   addresses, and Sign.net saw your WHMCS server call from another. Add that address to the key's list,
   or use a key without one. A hosting provider may send your server's calls from an address other than
   your website's; they can tell you which.
-- **Token minting is paused**: Sign.net allows five tokens per fifteen minutes per address, and the
-  plugin shares one token across WHMCS. A refused key is paused for five minutes at that address:
-  correct the key or the hostname and run **Test Connection**, which tries a corrected one straight
-  away. A key refused because of your server's address is paused for five minutes too. A pause because
-  that limit was reached lasts until the time the message gives.
+- **Token minting is paused**: Sign.net refused the key, so the plugin waits five minutes before asking
+  about that key at that address again. Correct the key or the hostname and run **Test Connection**,
+  which tries a corrected one straight away. A key refused because of your server's address is paused for
+  five minutes too.
+- **"Sign.net limits how often one IP address may ask for access tokens…"**: Sign.net allows five such
+  requests per fifteen minutes from one address, whichever keys they are for, so another key does not help.
+  Wait until the time the message gives. The plugin shares one token per key across WHMCS and renews it
+  about hourly, so look for a server record whose key Sign.net keeps refusing, or for another WHMCS behind the
+  same address.
 
 ## Upgrading
 

@@ -85,7 +85,9 @@ These come from Sign.net's current API:
 - Sign.net allows five token requests per fifteen minutes per IP address, whichever keys they are
   for. The plugin shares each key's token across every WHMCS process, and once Sign.net refuses a
   key it waits five minutes before asking about that key at that address again, Test Connection
-  included. So this only matters when many different keys are tried.
+  included. Two keys that Sign.net keeps refusing, or several WHMCS installations behind one IP
+  address, can still use up the five. No key can then get a new token until the time Sign.net gives,
+  and the plugin asks for none.
 - Sign.net takes about 20 new portals a minute per reseller account, shared by all its API keys,
   and fewer when orders include add-ons, because each add-on is a write of its own. An order past
   that fails with "Sign.net is rate limiting these requests; try again in <n> seconds." Retry it

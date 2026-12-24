@@ -21,8 +21,9 @@ Run it on WHMCS 8.13 first. Then repeat the critical cases on WHMCS 9.0 ([J](#j-
   exists only for testing.
 - **Sign.net allows five token requests per IP address every 15 minutes.** The plugin keeps one token per
   key and renews it about hourly, so A2 to A4, which try three keys, use three of the five. If a message says
-  “Sign.net is rate limiting these requests; try again in <n> seconds.” or “Token minting for this Sign.net API
-  key is paused until …” where the case does not expect it, wait that long. A3 expects the second.
+  “Sign.net is rate limiting these requests; try again in <n> seconds.”, “Sign.net limits how often one IP address
+  may ask for access tokens, …” or “Token minting for this Sign.net API key is paused until …” where the case does
+  not expect it, wait that long. A3 expects the last, and A7 the other two.
 - **The service page's Sign.net fields can be up to a minute old.** While Sign.net is rate limiting, failing or
   out of reach, they wait a minute before asking again, or longer when Sign.net asks. After changing something
   outside WHMCS, click “Refresh from Sign.net”.
@@ -180,6 +181,24 @@ calls the API Sign.net has retired, so on staging its calls now fail.
 - [ ] In the module log, the first call after a new token is “GET /console/dashboard [<id>]”, and the calls
   after it name paths under “/console/<your reseller's host>/reseller/”. No entry after the upgrade names
   “/api/v1/reseller/”.
+
+**A7 · normal · Too many token requests**
+
+Sign.net gives this WHMCS no new token for up to 15 minutes after this. Do it when the full key's own token is
+fresh, soon after A2 or after a call that logged “POST /api/v1/auth/token”: a token lasts an hour, so the other
+cases can go on meanwhile.
+
+1. In the server's Password field, change the key's last character to a different letter or digit, and click
+   “Test Connection”. Do it again, with another character each time, until the message is no longer that Sign.net
+   refused the API key. The sixth click at the latest says so.
+2. Change the last character once more, and click “Test Connection”.
+3. Put the full key back, test, and save.
+
+- [ ] Step 1 ends with “Sign.net is rate limiting these requests; try again in <n> seconds. (request <id>)”.
+- [ ] Step 2 says “Sign.net limits how often one IP address may ask for access tokens, whichever API keys they are
+  for, and this server's has reached that limit. Try again after <date> <time> UTC.”, a time <n> seconds after
+  step 1, and the module log has no new “POST /api/v1/auth/token” entry for it.
+- [ ] Step 3 succeeds: the full key's own token still works.
 
 ### B. Packages and add-ons
 
