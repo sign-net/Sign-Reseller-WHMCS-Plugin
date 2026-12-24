@@ -45,9 +45,12 @@ final class HooksFileTest extends DatabaseTestCase
     }
 
     #[Test]
-    public function itRegistersTheCheckoutEmailAndDeletionHooks(): void
+    public function itRegistersEveryHook(): void
     {
-        self::assertSame(['ShoppingCartValidateCheckout', 'EmailPreSend', 'ServiceDelete'], array_keys(self::$hooks));
+        self::assertSame(
+            ['ShoppingCartValidateCheckout', 'EmailPreSend', 'ClientAreaPageProductDetails', 'ServiceDelete'],
+            array_keys(self::$hooks),
+        );
     }
 
     #[Test]
@@ -88,6 +91,27 @@ final class HooksFileTest extends DatabaseTestCase
             'was made for a WHMCS service since deleted',
             WhmcsFake::activityMessages()[0],
         );
+    }
+
+    #[Test]
+    public function aPortalsPageShowsNeitherItsTenantIdNorTheApiServer(): void
+    {
+        $productId = WhmcsCatalogueSchema::insertProduct('Sign.net Starter', 'signnet');
+        Capsule::table('tblhosting')->insert(['id' => 101, 'userid' => 7, 'packageid' => $productId]);
+
+        $replaced = self::$hooks['ClientAreaPageProductDetails'](['id' => 101, 'username' => 'tenant-1']);
+
+        self::assertSame(['username' => '', 'serverdata' => []], $replaced);
+    }
+
+    #[Test]
+    public function anotherProductsPageIsLeftAsItIs(): void
+    {
+        $productId = WhmcsCatalogueSchema::insertProduct('Web hosting', 'cpanel');
+        Capsule::table('tblhosting')->insert(['id' => 102, 'userid' => 7, 'packageid' => $productId]);
+
+        self::assertSame([], self::$hooks['ClientAreaPageProductDetails'](['id' => 102, 'username' => 'ada']));
+        self::assertSame([], self::$hooks['ClientAreaPageProductDetails']([]));
     }
 
     #[Test]

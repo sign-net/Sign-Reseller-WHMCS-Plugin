@@ -171,6 +171,8 @@ password?**, or you can click **Resend owner invite** on the service.
 
 On the service's Overview in the client area:
 
+- WHMCS's own line with the portal's address. The plugin hides the *Username* and *Server Name* lines that
+  WHMCS shows for other products: they would hold the portal's tenant id and Sign.net's API host;
 - the portal's name, address and state:
   - *Setting up*: there is no portal yet;
   - *No portal*: there is none, and none is on its way. You unlinked the portal, or the service ended without

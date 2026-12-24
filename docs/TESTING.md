@@ -601,6 +601,7 @@ As the test client, open the service.
 
 - [ ] The Overview is headed `Tom & Jerry's "QA" <1> &amp;` and shows Status “DNS pending”. The address shows
   as plain text, not a link.
+- [ ] Above that heading, WHMCS shows the portal's address as the Domain, and no Username, Server Name or IP address.
 - [ ] “Point your domain at your portal” lists the same record as the service page. Its “Copy” button changes to
   “Copied”.
 - [ ] “Your package: QA Starter” lists “Documents: 100”, “Seats: 10” and “Templates: 3”, with no Notarisations line
@@ -1583,6 +1584,7 @@ fails, the assumption is probably what broke.
 | WHMCS keeps whether a product is retired in `tblproducts.retired`, 1 or 0 | B16: the warning goes when QA Pro is retired |
 | WHMCS keeps the reason it suspended a service for in `tblhosting.suspendreason`, as it passed it to the module | D9 step 3: the Dashboard does not list the service |
 | Moving a service to another client keeps its `tblhosting.orderid` | G9 step 2: the refresh succeeds |
+| What the hook `ClientAreaPageProductDetails` answers replaces the page's own variables | C7: no Username or Server Name |
 | WHMCS passes the add-on's id, as `addonId`, when it runs the module for a product add-on | E10 step 3: each command is refused |
 | A module command is given the service's Username and Domain as the database holds them, also once the plugin has changed them | F4: after step 1 empties Username, steps 2, 3 and 5 find each portal by its address in Domain |
 | WHMCS keeps a service's Registration Date in `tblhosting.regdate` | G12 step 4: the refresh is refused |

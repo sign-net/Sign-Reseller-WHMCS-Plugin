@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SignNet\Whmcs\Db;
 
 use SignNet\Whmcs\Provisioning\HostnameNormalizer;
+use SignNet\Whmcs\Version;
 use WHMCS\Database\Capsule;
 
 /**
@@ -30,6 +31,16 @@ final class WhmcsServices
         $status = Capsule::table('tblhosting')->where('id', $serviceId)->value('domainstatus');
 
         return $status === null ? null : (string) $status;
+    }
+
+    /** Whether the service's product sells portals with this module. */
+    public static function isPortals(int $serviceId): bool
+    {
+        return Capsule::table('tblhosting')
+            ->join('tblproducts', 'tblproducts.id', '=', 'tblhosting.packageid')
+            ->where('tblhosting.id', $serviceId)
+            ->where('tblproducts.servertype', Version::MODULE)
+            ->exists();
     }
 
     /**

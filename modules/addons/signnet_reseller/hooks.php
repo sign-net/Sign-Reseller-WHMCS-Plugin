@@ -49,6 +49,19 @@ add_hook(
 );
 
 add_hook(
+    'ClientAreaPageProductDetails',
+    1,
+    /** @param array<string, mixed> $vars */
+    static function (array $vars): array {
+        return \SignNet\Whmcs\Hooks\HookGuard::run(
+            'ClientAreaPageProductDetails',
+            static fn (): array => (new \SignNet\Whmcs\Hooks\ProductPage())->variables($vars),
+            [],
+        );
+    },
+);
+
+add_hook(
     'ServiceDelete',
     1,
     /** @param array<string, mixed> $vars */
