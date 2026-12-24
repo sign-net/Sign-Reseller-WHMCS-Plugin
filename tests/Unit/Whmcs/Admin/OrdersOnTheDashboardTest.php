@@ -76,6 +76,47 @@ final class OrdersOnTheDashboardTest extends ModuleTestCase
         self::assertSame([], $this->problems());
     }
 
+    #[Test]
+    public function anOrderHeldEarlierIsListedWithWhatStopsItNow(): void
+    {
+        $this->insertService(self::SERVICE_ID, 'Pending');
+        $this->holdTheOrder();
+
+        signnet_CreateAccount($this->params(['configoption1' => '']));
+
+        self::assertSame(['Provisioning failed'], $this->problems());
+    }
+
+    #[Test]
+    public function anApprovedOrderIsNoLongerListedAsHeld(): void
+    {
+        $this->insertService(self::SERVICE_ID, 'Pending');
+        $this->holdTheOrder();
+        $this->transport->queueData(R::quota(['seats' => 4]));
+        $this->transport->queueData(R::package('pkg-1', ['seats' => 10]));
+        $this->transport->queueError(400, 'host_taken');
+
+        signnet_approveOverAllowance($this->params());
+        signnet_CreateAccount($this->params());
+
+        self::assertSame(['Provisioning failed'], $this->problems());
+    }
+
+    #[Test]
+    public function anOrderCanStillBeApprovedAfterARunThatFailed(): void
+    {
+        $this->insertService(self::SERVICE_ID, 'Pending');
+        $this->holdTheOrder();
+        signnet_CreateAccount($this->params(['configoption1' => '']));
+        $this->transport->queueData(R::quota(['seats' => 4]));
+        $this->transport->queueData(R::package('pkg-1', ['seats' => 10]));
+        $this->transport->queueData(R::provisioned(R::assigned()));
+
+        signnet_approveOverAllowance($this->params());
+
+        self::assertSame('success', signnet_CreateAccount($this->params()));
+    }
+
     /**
      * @param array<string, mixed> $params What is wrong with the order.
      */

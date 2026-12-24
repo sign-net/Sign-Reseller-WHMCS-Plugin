@@ -171,12 +171,16 @@ final class ServiceLink
         ]);
     }
 
-    /** The link of a service that is to be given a portal: it names none, not even a deleted one. */
+    /**
+     * The link of a service that is to be given a portal: it names none, not even a deleted one, and it is no
+     * longer held. How far a held order went past the allowance is kept, since an approval covers that much.
+     */
     public function forNewPortal(): self
     {
         return $this->with([
             'tenantId' => null,
             'state' => self::STATE_PENDING,
+            'packageState' => self::PACKAGE_NONE,
             'domainSetup' => null,
             'deletionAllowedAt' => null,
         ]);

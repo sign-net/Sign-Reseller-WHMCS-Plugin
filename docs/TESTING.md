@@ -1141,15 +1141,18 @@ On the p06 service, click “Allow deletion”, then run “Terminate”.
   made.
 - [ ] Step 4 succeeds, and the service is Active.
 
-**H9 · normal · A held order that is cancelled needs nothing more**
+**H9 · normal · A held order that fails, and is then cancelled**
 
 1. As the test client, order QA Huge on `p15.qa1.example.com` and pay. It is held, as in H1.
-2. On its service page, set Status to “Cancelled” and save.
-3. Open Addons → Sign.net Reseller → Dashboard.
+2. On its service page, empty “Portal address”, check that Domain is blank, and save. Run “Create”, and open
+   Addons → Sign.net Reseller → Dashboard.
+3. On the service page, set Status to “Cancelled” and save. Open the Dashboard again.
 
 - [ ] After step 1, the service page's “Needs attention” and the Dashboard both say that the order is held.
-- [ ] After step 2, the service page has no “Needs attention” any more. In step 3, the Dashboard no longer lists
-  the service.
+- [ ] Step 2 answers “Enter the portal address, for example sign.example.com.” “Needs attention” says so too, and
+  so does the Dashboard, under “Provisioning failed”. It no longer lists the order as held.
+- [ ] After step 3, the service page has no “Needs attention” any more, and the Dashboard no longer lists the
+  service.
 
 ### I. Logs and safety
 
