@@ -17,8 +17,8 @@ final class PeopleRefusals
             . 'ada@example.com.',
         ErrorCode::INVALID_NAME => 'Sign.net refused the name. Enter a first and a last name, each of at most 50 '
             . 'characters, without tabs or line breaks.',
-        ErrorCode::SEAT_QUOTA_REACHED => 'The portal has taken every seat its package allows. Add seats to its '
-            . 'package first.',
+        ErrorCode::SEAT_QUOTA_REACHED => 'The portal has taken every seat its package allows. Give it more seats '
+            . 'first, with an add-on or a larger package.',
         ErrorCode::USER_NOT_FOUND => 'That person is not on the portal. They may have been removed.',
     ];
 }

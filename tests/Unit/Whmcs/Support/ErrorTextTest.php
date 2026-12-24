@@ -167,7 +167,8 @@ final class ErrorTextTest extends TestCase
         ];
         yield 'seats used up' => [
             new ConflictException('x', 400, 'seat_quota_reached'),
-            'The portal has taken every seat its package allows. Add seats to its package first.',
+            'The portal has taken every seat its package allows. Give it more seats first, with an add-on or a '
+                . 'larger package.',
         ];
         yield 'nothing assigned' => [
             new NotFoundException('x', 400, 'not_assigned'),

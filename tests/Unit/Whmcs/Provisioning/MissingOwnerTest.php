@@ -160,7 +160,8 @@ final class MissingOwnerTest extends ModuleTestCase
         $this->transport->queueError(400, 'seat_quota_reached');
 
         self::assertStringContainsString(
-            'Details: The portal has taken every seat its package allows. Add seats to its package first.',
+            'Details: The portal has taken every seat its package allows. Give it more seats first, with an add-on or '
+                . 'a larger package.',
             signnet_linkPortal($this->params(['domain' => 'sign.acme.test'])),
         );
         self::assertNull($this->links->find(self::SERVICE_ID));
