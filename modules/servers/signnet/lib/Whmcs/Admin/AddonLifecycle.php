@@ -43,8 +43,8 @@ final class AddonLifecycle
     {
         return [
             'status' => 'success',
-            'description' => 'Sign.net Reseller is deactivated. Its portal links, data and settings are kept, so '
-                . 'activating it again carries on where it left off.',
+            'description' => 'Sign.net Reseller is deactivated. Its portal links and data are kept. If you activate '
+                . 'it again, check its settings: WHMCS may not have kept them.',
         ];
     }
 

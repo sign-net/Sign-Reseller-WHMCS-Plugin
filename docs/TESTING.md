@@ -1030,15 +1030,16 @@ secret).
 
 - [ ] WHMCS refuses the form, and no package is created.
 
-**I3 · normal · Deactivating keeps everything**
+**I3 · normal · Deactivating keeps the portals' links**
 
 1. Go to System Settings → Addon Modules → Sign.net Reseller → Deactivate.
 2. Activate it again.
 
-- [ ] Deactivating says “Sign.net Reseller is deactivated. Its portal links, data and settings are kept, so
-  activating it again carries on where it left off.”
-- [ ] After activating, the services keep their Sign.net fields (G1's still reads “Deleted”), and the
-  settings from A5 are kept.
+- [ ] Deactivating says “Sign.net Reseller is deactivated. Its portal links and data are kept. If you activate it
+  again, check its settings: WHMCS may not have kept them.”
+- [ ] After activating, the services keep their Sign.net fields (G1's still reads “Deleted”).
+- [ ] Note whether the settings from A5 are still there. That is up to WHMCS, which does not document it. If they are
+  gone, set them again.
 
 ### J. WHMCS 8.13
 

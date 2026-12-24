@@ -41,7 +41,8 @@ Nothing else is needed. The plugin loads its own classes and uses no Composer at
      dashboard warns you.
 
 Deactivating the addon never deletes the plugin's tables, so your links between services and
-portals survive a deactivate and reactivate.
+portals survive a deactivate and reactivate. The settings above are WHMCS's to keep: check them after
+you activate the addon again.
 
 ## 3. Add the Sign.net server
 
