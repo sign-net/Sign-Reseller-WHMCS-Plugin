@@ -34,6 +34,8 @@ Notable changes to the plugin, newest first. The format follows
 
 ### Fixed
 
+- With several Sign.net servers, the dashboard compares each portal with its own server's list. It used
+  to list every portal of the other servers as missing.
 - 1.1.0's notes said that after a lost answer a portal is adopted only when Sign.net says its
   hostname is taken, which was not what the plugin did. A portal is now adopted only when it fits
   the lost call: it is on the address the call asked for, it was created after the call was sent,

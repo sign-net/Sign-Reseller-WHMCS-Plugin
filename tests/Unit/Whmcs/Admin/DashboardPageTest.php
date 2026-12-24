@@ -131,7 +131,7 @@ final class DashboardPageTest extends AdminPageTestCase
 
         self::assertStringContainsString('Sign.net refused the API key.', $html);
         self::assertStringContainsString('Environment: Test', $html);
-        self::assertStringContainsString('Portals were not compared with Sign.net', $html);
+        self::assertStringContainsString('Portals on the server Sign.net were not compared with Sign.net: ', $html);
         self::assertStringContainsString('Order held: it would go over your Sign.net allowance', $html);
         self::assertSame([SignNetResponses::TOKEN_CALL], $this->calls());
     }

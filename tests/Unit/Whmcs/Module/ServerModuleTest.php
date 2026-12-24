@@ -385,7 +385,7 @@ final class ServerModuleTest extends ModuleTestCase
         self::assertNotNull($link?->suspendedOutsideAt, 'The console lifted WHMCS\'s and suspended again.');
         $problems = array_map(
             static fn (AttentionItem $item): string => $item->problem,
-            (new AttentionList())->build(null, []),
+            (new AttentionList())->build([], []),
         );
         self::assertSame(['Suspended outside WHMCS'], $problems);
     }

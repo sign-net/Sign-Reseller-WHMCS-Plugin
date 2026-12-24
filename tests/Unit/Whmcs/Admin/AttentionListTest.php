@@ -17,6 +17,7 @@ use WHMCS\Database\Capsule;
 final class AttentionListTest extends DatabaseTestCase
 {
     private const CLIENT_ID = 7;
+    private const SERVER_ID = 1;
 
     #[Test]
     public function itListsOrdersHeldOverTheAllowanceWithTheirWarnings(): void
@@ -53,7 +54,7 @@ final class AttentionListTest extends DatabaseTestCase
     {
         $this->service(107, 'Active', self::live('t-107', ['domainSetup' => ['attached' => false, 'records' => []]]));
 
-        $items = (new AttentionList())->build([self::label('t-107', TenantStatus::ACTIVE)], []);
+        $items = (new AttentionList())->build(self::listed(self::label('t-107', TenantStatus::ACTIVE)), []);
 
         self::assertSame(['#107 Portal address not attached yet'], self::summaries($items));
     }
@@ -65,10 +66,10 @@ final class AttentionListTest extends DatabaseTestCase
         $this->service(102, 'Suspended', self::live('t-102', ['state' => ServiceLink::STATE_SUSPENDED]));
         $this->service(103, 'Active', self::live('t-103'));
 
-        $items = (new AttentionList())->build([
+        $items = (new AttentionList())->build(self::listed(
             self::label('t-101', TenantStatus::SUSPENDED),
             self::label('t-102', TenantStatus::ACTIVE),
-        ], []);
+        ), []);
 
         self::assertSame([
             '#101 Suspended in Sign.net, Active in WHMCS',
@@ -78,17 +79,30 @@ final class AttentionListTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function itComparesAPortalOnlyWithItsOwnServersList(): void
+    {
+        $this->service(125, 'Active', self::live('t-125'));
+        Capsule::table('tblhosting')->where('id', 125)->update(['server' => 2]);
+
+        $otherServer = (new AttentionList())->build([self::SERVER_ID => []], []);
+        $itsServer = (new AttentionList())->build([self::SERVER_ID => [], 2 => []], []);
+
+        self::assertSame([], self::summaries($otherServer), 'Another server\'s list says nothing about it.');
+        self::assertSame(['#125 Portal missing from Sign.net'], self::summaries($itsServer));
+    }
+
+    #[Test]
     public function itListsLivePortalsWhoseServiceWhmcsHasEnded(): void
     {
         $this->service(112, 'Cancelled', self::live('t-112'));
         $this->service(113, 'Terminated', self::live('t-113', ['state' => ServiceLink::STATE_SUSPENDED]));
         $this->service(114, 'Fraud', self::live('t-114'));
 
-        $items = (new AttentionList())->build([
+        $items = (new AttentionList())->build(self::listed(
             self::label('t-112', TenantStatus::ACTIVE),
             self::label('t-113', TenantStatus::SUSPENDED),
             self::label('t-114', TenantStatus::ACTIVE),
-        ], []);
+        ), []);
 
         self::assertSame([
             '#112 Cancelled in WHMCS, live in Sign.net',
@@ -111,11 +125,11 @@ final class AttentionListTest extends DatabaseTestCase
         $this->service(116, 'Active', self::live('t-116', $outside));
         $this->service(117, 'Suspended', self::live('t-117', ['state' => ServiceLink::STATE_SUSPENDED]));
 
-        $items = (new AttentionList())->build([
+        $items = (new AttentionList())->build(self::listed(
             self::label('t-115', TenantStatus::SUSPENDED),
             self::label('t-116', TenantStatus::SUSPENDED),
             self::label('t-117', TenantStatus::SUSPENDED),
-        ], []);
+        ), []);
 
         self::assertSame([
             '#115 Suspended outside WHMCS',
@@ -135,8 +149,8 @@ final class AttentionListTest extends DatabaseTestCase
         $outside = ['state' => ServiceLink::STATE_SUSPENDED, 'suspendedOutsideAt' => 1_900_000_000];
         $this->service(120, 'Suspended', self::live('t-120', $outside));
 
-        $whileListed = (new AttentionList())->build([self::label('t-120', TenantStatus::ACTIVE)], []);
-        $unlisted = (new AttentionList())->build(null, []);
+        $whileListed = (new AttentionList())->build(self::listed(self::label('t-120', TenantStatus::ACTIVE)), []);
+        $unlisted = (new AttentionList())->build([], []);
 
         self::assertSame(['#120 Suspended in WHMCS, active in Sign.net'], self::summaries($whileListed));
         self::assertSame(['#120 Suspended outside WHMCS'], self::summaries($unlisted), 'Without the list, it stays.');
@@ -148,7 +162,7 @@ final class AttentionListTest extends DatabaseTestCase
         $this->service(108, null, self::live('t-108', ['lastError' => 'WHMCS service #108 was deleted, but ...']));
         $this->service(109, null, self::live('t-109'));
 
-        $items = (new AttentionList())->build([self::label('t-108', TenantStatus::ACTIVE)], []);
+        $items = (new AttentionList())->build(self::listed(self::label('t-108', TenantStatus::ACTIVE)), []);
 
         self::assertSame(['#108 WHMCS service deleted, portal still live'], self::summaries($items));
         self::assertSame(['WHMCS service #108 was deleted, but ...'], $items[0]->details);
@@ -162,7 +176,7 @@ final class AttentionListTest extends DatabaseTestCase
         $this->service(119, 'Active', ['tenantId' => 't-119', 'state' => ServiceLink::STATE_TERMINATED]);
         Capsule::table('tblhosting')->whereIn('id', [118, 119])->update(['orderid' => 640]);
 
-        $items = (new AttentionList())->build([self::label('t-118', TenantStatus::ACTIVE)], []);
+        $items = (new AttentionList())->build(self::listed(self::label('t-118', TenantStatus::ACTIVE)), []);
 
         self::assertSame(['#118 WHMCS service deleted, portal still live'], self::summaries($items));
         self::assertSame(
@@ -181,7 +195,7 @@ final class AttentionListTest extends DatabaseTestCase
         $this->service(101, 'Active', self::live('t-101'));
         $this->service(109, null, self::live('t-109'));
 
-        $items = (new AttentionList())->build(null, []);
+        $items = (new AttentionList())->build([], []);
 
         self::assertSame(['#109 WHMCS service deleted, portal still live'], self::summaries($items));
     }
@@ -196,7 +210,9 @@ final class AttentionListTest extends DatabaseTestCase
             'attemptState' => ServiceLink::ATTEMPT_FAILED,
         ]);
 
-        self::assertSame([], (new AttentionList())->build([self::label('t-110', TenantStatus::ACTIVE)], []));
+        $labels = self::listed(self::label('t-110', TenantStatus::ACTIVE));
+
+        self::assertSame([], (new AttentionList())->build($labels, []));
     }
 
     #[Test]
@@ -221,10 +237,11 @@ final class AttentionListTest extends DatabaseTestCase
             Capsule::table('tblhosting')->insert([
                 'id' => $serviceId,
                 'userid' => self::CLIENT_ID,
+                'server' => self::SERVER_ID,
                 'domainstatus' => $whmcsStatus,
             ]);
         }
-        (new ServiceRepository())->save((new ServiceLink($serviceId, 1))->with($link + [
+        (new ServiceRepository())->save((new ServiceLink($serviceId, self::SERVER_ID))->with($link + [
             'hostname' => 'portal' . $serviceId . '.acme.test',
         ]));
     }
@@ -237,6 +254,16 @@ final class AttentionListTest extends DatabaseTestCase
     private static function live(string $tenantId, array $more = []): array
     {
         return $more + ['tenantId' => $tenantId, 'state' => ServiceLink::STATE_ACTIVE];
+    }
+
+    /**
+     * Sign.net's list of the services' server.
+     *
+     * @return array<int, list<PrivateLabelSummary>>
+     */
+    private static function listed(PrivateLabelSummary ...$labels): array
+    {
+        return [self::SERVER_ID => array_values($labels)];
     }
 
     private static function label(string $tenantId, string $status): PrivateLabelSummary

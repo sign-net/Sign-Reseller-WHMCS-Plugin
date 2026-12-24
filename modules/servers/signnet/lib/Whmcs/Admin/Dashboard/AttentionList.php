@@ -27,17 +27,18 @@ use WHMCS\Database\Capsule;
 final class AttentionList
 {
     /**
-     * @param list<PrivateLabelSummary>|null $labels Sign.net's portals; null when they could not be
-     *     read, which skips the checks that compare against them.
+     * @param array<int, list<PrivateLabelSummary>> $labels Sign.net's portals by WHMCS server id. The
+     *     portals of a server that is missing here, because it could not be read, are not compared.
      * @param list<string> $invalidSettings As Settings::invalidSettings() names them.
      *
      * @return list<AttentionItem>
      */
-    public function build(?array $labels, array $invalidSettings): array
+    public function build(array $labels, array $invalidSettings): array
     {
-        $statuses = $labels === null ? null : self::statusByTenant($labels);
+        $statusesByServer = array_map(self::statusByTenant(...), $labels);
         $items = [];
         foreach (self::linksWithServices() as $row) {
+            $statuses = $statusesByServer[(int) ($row['hosting_server'] ?? $row['server_id'])] ?? null;
             $service = $row['hosting_id'] === null ? null : [
                 'clientId' => (int) $row['hosting_userid'],
                 'status' => (string) $row['hosting_status'],
@@ -275,6 +276,7 @@ final class AttentionList
                 ->leftJoin('tblhosting as hosting', 'hosting.id', '=', 'links.service_id')
                 ->select('links.*', 'hosting.id as hosting_id', 'hosting.userid as hosting_userid')
                 ->addSelect('hosting.domainstatus as hosting_status', 'hosting.orderid as hosting_orderid')
+                ->addSelect('hosting.server as hosting_server')
                 ->orderBy('links.service_id'),
         );
     }
