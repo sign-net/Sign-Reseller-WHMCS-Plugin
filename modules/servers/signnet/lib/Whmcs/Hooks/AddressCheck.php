@@ -13,7 +13,6 @@ use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
 use SignNet\Whmcs\Db\WhmcsServices;
 use SignNet\Whmcs\Module\PortalCache;
-use SignNet\Whmcs\Module\PortalUnavailableException;
 use SignNet\Whmcs\Patience;
 use SignNet\Whmcs\Provisioning\DomainState;
 use SignNet\Whmcs\Provisioning\PortalDeletion;
@@ -55,7 +54,7 @@ final class AddressCheck
             } catch (\InvalidArgumentException) {
                 // Its server was removed from WHMCS.
                 continue;
-            } catch (ApiException | PortalUnavailableException) {
+            } catch (ApiException) {
                 // The module log has the failed call. Sign.net may well refuse the others too, so they wait.
                 return;
             }
