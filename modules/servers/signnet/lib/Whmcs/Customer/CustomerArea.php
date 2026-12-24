@@ -19,6 +19,7 @@ use SignNet\Whmcs\Support\Notice;
 final class CustomerArea
 {
     public const PEOPLE = 'people';
+    public const BRANDING = 'branding';
 
     /** So that one customer cannot use up the calls to Sign.net that every order shares. */
     private const CHANGES_A_MINUTE = 10;
@@ -74,8 +75,13 @@ final class CustomerArea
      */
     public function offered(): array
     {
-        return $this->isLive && ProductSettings::fromParams($this->params)->letsCustomersManagePeople()
-            && CustomerAccess::mayManage($this->clientId()) ? [self::PEOPLE] : [];
+        $settings = ProductSettings::fromParams($this->params);
+        $pages = [
+            ...($this->isLive && $settings->letsCustomersManagePeople() ? [self::PEOPLE] : []),
+            ...($settings->letsCustomersChangeBranding() ? [self::BRANDING] : []),
+        ];
+
+        return $pages !== [] && CustomerAccess::mayManage($this->clientId()) ? $pages : [];
     }
 
     /**
@@ -88,8 +94,7 @@ final class CustomerArea
             return null;
         }
         $refusal = $request->isPost() ? $this->refusal($request) : null;
-        $view = (new PeoplePage($this->params, $this->link, $this->label, $this->clientId()))
-            ->render($request->isPost() && $refusal === null ? $request : null);
+        $view = $this->open($page)->render($request->isPost() && $refusal === null ? $request : null);
 
         return [
             'tabOverviewReplacementTemplate' => 'templates/' . $page . '.tpl',
@@ -106,8 +111,19 @@ final class CustomerArea
         ];
     }
 
+    private function open(string $page): CustomerPage
+    {
+        return $page === self::PEOPLE
+            ? new PeoplePage($this->params, $this->link, $this->label, $this->clientId())
+            : new BrandingPage($this->params, $this->link, $this->clientId());
+    }
+
     private function refusal(CustomerRequest $request): ?Notice
     {
+        if ($request->wasTooLarge()) {
+            return Notice::notDone('That was too large to receive, so nothing was changed. A logo can be at most '
+                . '1 MB.');
+        }
         if (!$request->isFromThisSession()) {
             return Notice::notDone('This page had been open too long, so nothing was changed. Try again.');
         }

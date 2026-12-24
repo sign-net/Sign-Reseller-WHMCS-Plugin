@@ -74,6 +74,7 @@ final class WhmcsSchema
             $table->text('configoption3');
             $table->text('configoption4')->default('');
             $table->text('configoption5')->default('');
+            $table->text('configoption6')->default('');
         });
     }
 

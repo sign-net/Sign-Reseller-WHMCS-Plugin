@@ -25,6 +25,9 @@ final class ProductSettings
     public const PEOPLE_WITHIN_SEATS = 'within_seats';
     public const PEOPLE_ANY_NUMBER = 'any_number';
 
+    public const BRANDING_HIDDEN = 'hidden';
+    public const BRANDING_SHOWN = 'shown';
+
     /** The choices of each setting, as key => label. The first is what a product with nothing stored has. */
     public const OVER_ALLOWANCE_CHOICES = [
         self::OVER_ALLOWANCE_HOLD => 'Hold for approval',
@@ -49,6 +52,11 @@ final class ProductSettings
         self::PEOPLE_ANY_NUMBER => 'Customers can add any number of people',
     ];
 
+    public const BRANDING_CHOICES = [
+        self::BRANDING_HIDDEN => 'Not shown to customers',
+        self::BRANDING_SHOWN => 'Customers can change them',
+    ];
+
     /**
      * @param string|null $packageId The Sign.net package the product sells; null when none is set.
      * @param string $overAllowance What happens to an order that would take the reseller past its allowance.
@@ -57,6 +65,7 @@ final class ProductSettings
      *     for WHMCS to charge.
      * @param string $people Whether customers manage the people on their portal in WHMCS, and whether they may add
      *     more than their package has seats for.
+     * @param string $branding Whether customers change their portal's colours and logos in WHMCS.
      */
     public function __construct(
         public readonly ?string $packageId,
@@ -64,6 +73,7 @@ final class ProductSettings
         public readonly string $termination = self::TERMINATE_ON_CANCELLATION_REQUEST,
         public readonly string $usage = self::USAGE_HIDDEN,
         public readonly string $people = self::PEOPLE_HIDDEN,
+        public readonly string $branding = self::BRANDING_HIDDEN,
     ) {
     }
 
@@ -82,6 +92,7 @@ final class ProductSettings
             $choice(3, self::TERMINATION_CHOICES),
             $choice(4, self::USAGE_CHOICES),
             $choice(5, self::PEOPLE_CHOICES),
+            $choice(6, self::BRANDING_CHOICES),
         );
     }
 
@@ -116,6 +127,7 @@ final class ProductSettings
             'configoption3' => $this->termination,
             'configoption4' => $this->usage,
             'configoption5' => $this->people,
+            'configoption6' => $this->branding,
         ];
     }
 
@@ -140,6 +152,11 @@ final class ProductSettings
     public function keepsPeopleWithinSeats(): bool
     {
         return $this->people !== self::PEOPLE_ANY_NUMBER;
+    }
+
+    public function letsCustomersChangeBranding(): bool
+    {
+        return $this->branding === self::BRANDING_SHOWN;
     }
 
     public function confirmsOverAllowance(): bool

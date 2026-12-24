@@ -26,6 +26,8 @@ final class CustomerRefusal
         ErrorCode::CANNOT_REMOVE_OWNER => 'The portal\'s administrators cannot be removed here.',
         ErrorCode::TOO_FREQUENT => 'They were sent that email recently. Give it time to arrive before you send '
             . 'another.',
+        ErrorCode::INVALID_IMAGE => 'That image could not be read, or it is larger than 4096 × 4096 pixels, so '
+            . 'nothing was changed. Choose another.',
     ];
 
     public static function notice(ApiException $exception, ServiceLink $link, int $clientId): Notice

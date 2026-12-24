@@ -58,6 +58,7 @@ final class ProductFactoryTest extends DatabaseTestCase
             'configoption3' => 'never',
             'configoption4' => 'hidden',
             'configoption5' => 'hidden',
+            'configoption6' => 'hidden',
             'servergroupid' => 3,
         ], array_diff_key($values, ['pricing' => true]));
         self::assertIsArray($values['pricing']);
@@ -140,6 +141,7 @@ final class ProductFactoryTest extends DatabaseTestCase
             'configoption3' => 'always',
             'configoption4' => 'charged',
             'configoption5' => 'any_number',
+            'configoption6' => 'shown',
         ]);
 
         (new ProductFactory())->link($productId, 'pkg-1');
@@ -153,6 +155,7 @@ final class ProductFactoryTest extends DatabaseTestCase
             'configoption3' => 'always',
             'configoption4' => 'charged',
             'configoption5' => 'any_number',
+            'configoption6' => 'shown',
         ];
         self::assertSame($expected, array_intersect_key($product, $expected));
     }

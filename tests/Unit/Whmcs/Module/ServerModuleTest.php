@@ -61,6 +61,7 @@ final class ServerModuleTest extends ModuleTestCase
                 'Automated termination',
                 'Usage',
                 'People on the portal',
+                'Colours and logos',
             ],
             array_keys(signnet_ConfigOptions()),
         );
