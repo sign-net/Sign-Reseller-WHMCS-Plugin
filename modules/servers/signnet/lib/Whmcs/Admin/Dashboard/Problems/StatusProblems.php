@@ -61,7 +61,9 @@ final class StatusProblems
             ),
             $case->status === WhmcsServices::COMPLETED => $case->item('Completed in WHMCS, live in Sign.net', [
                 'WHMCS will not invoice the client for this service again, and you are still billed for its package. '
-                    . 'To go on billing the client, set the service back to Active. To end the portal, run Terminate.',
+                    . 'To go on billing the client, set the product\'s Recurring Cycles Limit to 0, then the service '
+                    . 'back to Active. To end the portal, click "Allow deletion" on the service, then run Terminate '
+                    . 'within an hour.',
             ]),
             default => null,
         };

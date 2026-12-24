@@ -336,8 +336,9 @@ Otherwise change the service's portal address first.
   The dashboard lists the portal until the plan is applied.
 - **"Completed in WHMCS, live in Sign.net"** on the dashboard: WHMCS sets a service *Completed* once it has
   been invoiced as often as the product's *Recurring Cycles Limit* says. It invoices the client no more, but the
-  portal stays live and you are still billed for its package. Set the service back to *Active* to go on billing
-  it, or run **Terminate**. To avoid it, leave that limit at 0 on products that sell portals.
+  portal stays live and you are still billed for its package. To go on billing it, set that limit to 0, then the
+  service back to *Active*. Or delete the portal, as [Terminating](#terminating) says. To avoid it, leave the
+  limit at 0 on products that sell portals.
 - **A package changed in your Sign.net console**: the dashboard lists each *Active* or *Suspended* service
   whose portal holds no package there, or another than its product sells. **Apply plan** gives the portal what
   the service sells. It compares packages only: the service page shows a portal's add-ons.
@@ -458,10 +459,11 @@ and replace two paragraphs:
 ## Removing the plugin
 
 Removing the plugin deletes nothing in Sign.net. Your customers' portals stay live and you are still
-billed for them, but WHMCS can no longer suspend or delete them. So first run **Terminate** on the
-services whose portals should go, and look after the others in your Sign.net console.
+billed for them, but WHMCS can no longer suspend or delete them. So first delete the portals that should go, as
+[Terminating](#terminating) says, and look after the others in your Sign.net console.
 
-1. Hide the products that use the *Sign.net Private Label* module, so nobody orders one any more.
+1. Retire the products that use the *Sign.net Private Label* module: tick **Retired** on each one's **Details**
+   tab, so nobody orders one any more.
 2. Back up WHMCS's files and database.
 3. **System Settings → Addon Modules → Sign.net Reseller → Deactivate.** Do this before you delete any
    file.
