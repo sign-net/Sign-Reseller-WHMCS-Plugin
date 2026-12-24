@@ -44,7 +44,7 @@
     {if $signnet.showLinks}
         <p>
             <a class="btn btn-primary" href="{$signnet.portalUrl|escape}" target="_blank" rel="noopener noreferrer">Open portal</a>
-            <a class="btn btn-default" href="{$signnet.organisationUrl|escape}" target="_blank" rel="noopener noreferrer">Theme and people</a>
+            <a class="btn btn-default" href="{$signnet.organisationUrl|escape}" target="_blank" rel="noopener noreferrer">Colours, logos and people</a>
         </p>
         <p class="text-muted">Once signed in, the portal's administrators can change its colours and logos, and invite
             and remove people, on its Organisation page.</p>

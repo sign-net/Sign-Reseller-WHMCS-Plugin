@@ -632,7 +632,7 @@ As the test client, open the service.
 2. When it resolves, click “Check again” as the client. The browser may warn about the certificate for a few
    minutes while one is issued.
 
-- [ ] The Status is “Active”. The address is a link, and “Open portal” and “Theme and people” appear.
+- [ ] The Status is “Active”. The address is a link, and “Open portal” and “Colours, logos and people” appear.
 - [ ] The DNS table is gone.
 - [ ] In the admin area, “Domain” reads “Live”.
 
@@ -644,8 +644,8 @@ As the test client, open the service.
 - [ ] The portal opens, using the primary colour from A5.
 - [ ] The browser tab's title ends with `Tom & Jerry's "QA" <1> &amp;`, exactly as typed: the portal takes it from
   the name Sign.net holds.
-- [ ] “Theme and people” in the client area opens the portal's own page for its organisation. There the owner can do
-  what the line under the button says: change the portal's colours and logos, and invite and remove people.
+- [ ] “Colours, logos and people” in the client area opens the portal's own page for its organisation. There the owner
+  can do what the line under the button says: change the portal's colours and logos, and invite and remove people.
 
 **C10 · high · Create is safe to repeat**
 
@@ -705,7 +705,7 @@ As the test client, order QA Starter with Portal address `qa1.<staging's own dom
     check its DNS records, then use "Retry domain attach".” and the record you removed;
   - the addon's Dashboard does not list the service.
 - [ ] In step 2:
-  - the Status is still “Active”, and “Open portal” and “Theme and people” are still there;
+  - the Status is still “Active”, and “Open portal” and “Colours, logos and people” are still there;
   - “Your portal's DNS records” says “We could not confirm your portal's DNS records just now. If your portal does
     not open, check that these records are still in place.”, and lists the record with “Check again” under it.
 - [ ] After step 3 the DNS records are gone from the page, and “Domain” reads “Live”.
