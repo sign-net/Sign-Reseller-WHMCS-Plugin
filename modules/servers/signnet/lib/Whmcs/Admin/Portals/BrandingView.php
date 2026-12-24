@@ -9,6 +9,7 @@ use SignNet\ResellerApi\Model\PortalColor;
 use SignNet\Whmcs\Admin\AdminHtml;
 use SignNet\Whmcs\Branding\BrandingForm;
 use SignNet\Whmcs\Support\Html;
+use SignNet\Whmcs\Support\Texts;
 
 final class BrandingView
 {
@@ -70,7 +71,7 @@ final class BrandingView
     private static function colors(string $url, Branding $branding): string
     {
         $fields = '';
-        foreach (BrandingForm::COLORS as $name => [$label, $hint]) {
+        foreach (BrandingForm::colors() as $name => [$label, $hint]) {
             $color = $branding->colors[$name] ?? '';
             $fields .= AdminHtml::field($label, self::picker($name, $color, $label), $hint)
                 . AdminHtml::hidden('shown[' . $name . ']', $color);
@@ -92,7 +93,7 @@ final class BrandingView
             . AdminHtml::input('colors[' . $name . ']', $color, [
                 'maxlength' => '7',
                 'pattern' => BrandingForm::COLOR_PATTERN,
-                'title' => BrandingForm::COLOR_FORMAT,
+                'title' => (new Texts())->get('signnet_colour_format'),
                 'required' => $name !== PortalColor::FOOTER,
                 'style' => 'max-width:140px',
             ])

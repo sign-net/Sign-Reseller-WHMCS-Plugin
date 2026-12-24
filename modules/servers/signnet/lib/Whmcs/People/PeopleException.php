@@ -4,48 +4,37 @@ declare(strict_types=1);
 
 namespace SignNet\Whmcs\People;
 
-/**
- * A change to a portal's people that was not made. The message is fit for a customer to read.
- */
-final class PeopleException extends \RuntimeException
-{
-    /** Sign.net refuses the same with SEAT_QUOTA_REACHED, and USER_NOT_FOUND. */
-    public const NO_SEATS_FREE = 'The package has no seats free, so nobody was added. Add seats to it, or remove '
-        . 'someone first.';
-    public const NOT_ON_PORTAL = 'That person is not on the portal any more.';
+use SignNet\Whmcs\Support\TextException;
 
+/**
+ * A change to a portal's people that was not made.
+ */
+final class PeopleException extends TextException
+{
     public static function notEnoughSeats(int $needed, int $free): self
     {
-        if ($free === 0) {
-            return new self(self::NO_SEATS_FREE);
-        }
-
-        return new self(sprintf(
-            'These people need %d seats and the package has %d free, so nobody was added. Add seats to it, or list '
-            . 'fewer people.',
-            $needed,
-            $free,
-        ));
+        return $free === 0
+            ? new self('signnet_people_no_seats_free')
+            : new self('signnet_people_too_few_seats', ['needed' => $needed, 'free' => $free]);
     }
 
     public static function busy(): self
     {
-        return new self('Someone else is adding people to this portal. Try again in a moment.');
+        return new self('signnet_people_busy');
     }
 
     public static function noSuchPerson(): self
     {
-        return new self(self::NOT_ON_PORTAL);
+        return new self('signnet_people_gone');
     }
 
     public static function nobodyListed(): self
     {
-        return new self('List at least one person: a first name, a last name and an email address on each line, '
-            . 'separated by commas.');
+        return new self('signnet_people_nobody_listed');
     }
 
     public static function tooMany(int $most): self
     {
-        return new self(sprintf('List at most %d people at a time.', $most));
+        return new self('signnet_people_too_many', ['most' => $most]);
     }
 }

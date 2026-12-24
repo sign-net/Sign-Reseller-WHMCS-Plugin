@@ -44,4 +44,10 @@ final class BrandingTemplateTest extends TestCase
         self::assertStringContainsString(' pattern="{$signnet.branding.colorPattern|escape}"', $this->template);
         self::assertStringContainsString('{if $color.isRequired} required{/if}', $this->template);
     }
+
+    #[Test]
+    public function aColourKeepsItsHashInFrontOnAPageReadFromTheRight(): void
+    {
+        self::assertStringContainsString('<input type="text" dir="ltr" ', $this->template);
+    }
 }

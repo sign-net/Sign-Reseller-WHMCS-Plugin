@@ -102,13 +102,14 @@ final class CustomerTextsTest extends TestCase
     }
 
     /**
-     * @return array<string, string> File name => template, without its comments.
+     * @return array<string, string> Path => template, without its comments.
      */
     private static function templates(): array
     {
-        $template = (string) file_get_contents(self::MODULE . 'templates/overview.tpl');
-
-        return ['overview.tpl' => (string) preg_replace('/\{\*.*?\*\}/s', '', $template)];
+        return array_map(
+            static fn (string $template): string => (string) preg_replace('/\{\*.*?\*\}/s', '', $template),
+            self::files('templates', 'tpl'),
+        );
     }
 
     /**
@@ -126,15 +127,24 @@ final class CustomerTextsTest extends TestCase
      */
     private static function namedInCode(): array
     {
-        $names = [];
-        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(self::MODULE . 'lib/Whmcs'));
+        preg_match_all('/\'(signnet_[a-z_]+)\'/', implode('', self::files('lib/Whmcs', 'php')), $names);
+
+        return $names[1];
+    }
+
+    /**
+     * @return array<string, string> Path => what it holds, for each such file under the folder.
+     */
+    private static function files(string $folder, string $extension): array
+    {
+        $contents = [];
+        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(self::MODULE . $folder));
         foreach ($files as $file) {
-            if ($file instanceof \SplFileInfo && $file->getExtension() === 'php') {
-                preg_match_all('/\'(signnet_[a-z_]+)\'/', (string) file_get_contents($file->getPathname()), $found);
-                $names = [...$names, ...$found[1]];
+            if ($file instanceof \SplFileInfo && $file->getExtension() === $extension) {
+                $contents[$file->getPathname()] = (string) file_get_contents($file->getPathname());
             }
         }
 
-        return $names;
+        return $contents;
     }
 }

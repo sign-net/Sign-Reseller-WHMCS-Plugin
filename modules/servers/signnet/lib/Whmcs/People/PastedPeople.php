@@ -8,11 +8,21 @@ use SignNet\ResellerApi\Model\NewPerson;
 
 /**
  * A pasted list of people, one on each line: a first name, a last name and an email address, separated by commas,
- * semicolons or, as when copied from a spreadsheet, tabs. The address may also come first.
+ * semicolons or, as when copied from a spreadsheet, tabs. The address may also come first. Arabic, Chinese and Japanese
+ * have commas of their own, which their keyboards type.
  */
 final class PastedPeople
 {
     private const FIELDS_ON_A_LINE = 3;
+    private const AS_COMMAS = [
+        ';' => ',',
+        "\t" => ',',
+        '،' => ',',
+        '؛' => ',',
+        '、' => ',',
+        '，' => ',',
+        '；' => ',',
+    ];
 
     /**
      * What Sign.net takes for an address: one @, a dot somewhere after it, and nothing that separates, quotes or
@@ -66,7 +76,7 @@ final class PastedPeople
 
     private static function person(string $line): ?NewPerson
     {
-        $fields = array_map([self::class, 'trimmed'], explode(',', strtr($line, [';' => ',', "\t" => ','])));
+        $fields = array_map([self::class, 'trimmed'], explode(',', strtr($line, self::AS_COMMAS)));
         if (count($fields) !== self::FIELDS_ON_A_LINE || in_array('', $fields, true)) {
             return null;
         }

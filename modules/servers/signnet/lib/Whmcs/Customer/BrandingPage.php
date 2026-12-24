@@ -15,6 +15,7 @@ use SignNet\Whmcs\Patience;
 use SignNet\Whmcs\Support\ErrorText;
 use SignNet\Whmcs\Support\Notice;
 use SignNet\Whmcs\Support\Settings;
+use SignNet\Whmcs\Support\Texts;
 
 /**
  * Where a customer changes their portal's colours and logos (templates/branding.tpl).
@@ -22,8 +23,8 @@ use SignNet\Whmcs\Support\Settings;
 final class BrandingPage implements CustomerPage
 {
     private const PAGE = 'client area\'s Colours and logos page';
-    private const LOAD_FAILED = 'We could not load your portal\'s colours and logos right now. Please try again '
-        . 'later.';
+
+    private readonly Texts $texts;
 
     /**
      * @param array<string, mixed> $params WHMCS module parameters.
@@ -33,6 +34,7 @@ final class BrandingPage implements CustomerPage
         private readonly ServiceLink $link,
         private readonly int $clientId,
     ) {
+        $this->texts = Texts::forCustomer();
     }
 
     public function render(?CustomerRequest $submitted): CustomerView
@@ -44,17 +46,19 @@ final class BrandingPage implements CustomerPage
         } catch (ApiException $exception) {
             PageFailureLog::note(self::PAGE, $this->params, ErrorText::describe($exception));
 
-            return new CustomerView([...$notices, Notice::notDone(self::LOAD_FAILED)], ['branding' => null]);
+            $notices[] = Notice::notDone($this->texts->get('signnet_branding_load_failed'));
+
+            return new CustomerView($notices, ['branding' => null]);
         }
 
-        return new CustomerView($notices, ['branding' => self::shown($branding)]);
+        return new CustomerView($notices, ['branding' => $this->shown($branding)]);
     }
 
     private function submit(CustomerRequest $submitted): ?Notice
     {
         $client = ClientFactory::fromParams($this->params, Patience::Command, Settings::load()->logoUploadUrl());
         try {
-            return (new BrandingForm($client, $this->link, $this->clientId))
+            return (new BrandingForm($client, $this->link, $this->clientId, $this->texts))
                 ->submit($submitted->form, $submitted->files);
         } catch (ApiException $exception) {
             return CustomerRefusal::notice($exception, $this->link, $this->clientId);
@@ -64,10 +68,10 @@ final class BrandingPage implements CustomerPage
     /**
      * @return array<string, mixed>
      */
-    private static function shown(Branding $branding): array
+    private function shown(Branding $branding): array
     {
         $colors = [];
-        foreach (BrandingForm::COLORS as $name => [$label, $hint]) {
+        foreach (BrandingForm::colors($this->texts) as $name => [$label, $hint]) {
             $colors[] = [
                 'name' => $name,
                 'label' => $label,
