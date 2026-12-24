@@ -6,13 +6,17 @@ namespace SignNet\Tests\Unit\Whmcs\Module;
 
 use PHPUnit\Framework\Attributes\Test;
 use SignNet\ResellerApi\Exception\TransportException;
+use SignNet\ResellerApi\Model\PrivateLabelSummary;
 use SignNet\Tests\Support\ModuleTestCase;
 use SignNet\Tests\Support\SignNetResponses as R;
 use SignNet\Tests\Support\WhmcsFake;
+use SignNet\Whmcs\Admin\Dashboard\AttentionItem;
+use SignNet\Whmcs\Admin\Dashboard\AttentionList;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
 use SignNet\Whmcs\Provisioning\PortalDeletion;
 use SignNet\Whmcs\Provisioning\ProvisionService;
+use WHMCS\Database\Capsule;
 
 /**
  * What the module's commands do for a service whose portal was deleted in Sign.net: Sign.net never brings
@@ -112,6 +116,26 @@ final class DeletedPortalTest extends ModuleTestCase
         self::assertStringStartsWith('Sign.net is rate limiting', signnet_CreateAccount($this->params()));
         self::assertSame('success', signnet_CreateAccount($this->params()));
         self::assertSame(R::TENANT_ID, $this->link()->tenantId);
+    }
+
+    #[Test]
+    public function theNewPortalIsLookedForOnTheServerItWasMadeOn(): void
+    {
+        $this->saveDeletedPortal(['serverId' => $this->serverId + 1]);
+        $this->queueToken();
+        $this->transport->queueData(R::quota());
+        $this->transport->queueData(R::package());
+        $this->transport->queueData(R::provisioned(R::assigned()));
+        signnet_CreateAccount($this->params());
+        Capsule::table('tblhosting')->where('id', self::SERVICE_ID)->delete();
+
+        $portal = PrivateLabelSummary::fromArray(R::labels([R::TENANT_ID => 'sign.acme.test'])['privateLabels'][0]);
+        $items = (new AttentionList())->build([$this->serverId => [$portal], $this->serverId + 1 => []], []);
+
+        self::assertSame(
+            ['WHMCS service deleted, portal still live'],
+            array_map(static fn (AttentionItem $item): string => $item->problem, $items),
+        );
     }
 
     #[Test]

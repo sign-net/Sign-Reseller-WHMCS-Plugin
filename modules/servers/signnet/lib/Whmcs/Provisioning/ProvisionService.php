@@ -76,15 +76,19 @@ final class ProvisionService
                 return 'Choose a Sign.net package in the product\'s Module Settings.';
             }
             $order = OrderDetails::fromParams($params);
+            $serverId = (int) ($params['serverid'] ?? 0);
             $link = $this->links->forService((int) $params['serviceid'])
-                ?? new ServiceLink((int) $params['serviceid'], (int) ($params['serverid'] ?? 0));
+                ?? new ServiceLink((int) $params['serviceid'], $serverId);
             if ($link->isLive()) {
                 WhmcsServices::showPortal($link);
 
                 return $this->finish($link, $this->plan($product, $params), $product, $params);
             }
 
-            return $this->provision($link->forNewPortal(), $order, $product, $params);
+            // The service may have moved to another server since the link was made.
+            $link = $link->forNewPortal()->with(['serverId' => $serverId]);
+
+            return $this->provision($link, $order, $product, $params);
         });
     }
 
