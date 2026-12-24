@@ -850,10 +850,10 @@ You type the API key in again in step 5, so have it at hand.
   still lists p01.
 - [ ] After step 2, “Needs attention” lists “Termination refused, portal still live”, with the same message and
   “Its users can still sign in. Suspending the service stops that.”
-- [ ] Step 3 succeeds, and deletes nothing: the console still lists p01. The service's “Needs attention” reads
-  “Deletion is allowed for another <n> min. Run Terminate to delete the portal.” instead, and the activity log
-  has “Sign.net: deletion of the portal p01.qa1-dns.example.com (tenant <id>) was allowed for service #<id>. A
-  Terminate run within an hour deletes it.”
+- [ ] Step 3 succeeds, and deletes nothing: the console still lists p01. The service's “Needs attention” and the
+  Dashboard read “Deletion is allowed for another <n> min. Run Terminate to delete the portal.” in place of the
+  refusal, and the activity log has “Sign.net: deletion of the portal p01.qa1-dns.example.com (tenant <id>) was
+  allowed for service #<id>. A Terminate run within an hour deletes it.”
 - [ ] Step 4 succeeds. “Portal status” reads “Deleted”, with “The portal was deleted. If its domain was ever
   connected, its address can never be used again.”
 - [ ] The client area shows “Deleted” and “This portal has been deleted.”

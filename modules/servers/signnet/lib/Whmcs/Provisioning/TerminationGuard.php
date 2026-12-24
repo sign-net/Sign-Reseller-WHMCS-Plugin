@@ -40,16 +40,27 @@ final class TerminationGuard
     }
 
     /**
-     * How much longer an administrator's "Allow deletion" lets Terminate delete the portal; 0 when it does not.
+     * What to say while an administrator's "Allow deletion" holds, in place of a refusal saved before they clicked
+     * it. Null when it does not hold.
      */
-    public static function secondsAllowed(ServiceLink $link): int
+    public static function allowance(ServiceLink $link): ?string
     {
-        return max(0, (int) $link->deletionAllowedAt + self::ALLOWED_SECONDS - time());
+        $seconds = self::secondsAllowed($link);
+
+        return $seconds === 0 ? null : sprintf(
+            'Deletion is allowed for another %d min. Run Terminate to delete the portal.',
+            (int) ceil($seconds / 60),
+        );
     }
 
     public static function isRefusal(?string $message): bool
     {
         return $message !== null && str_starts_with($message, self::REFUSED);
+    }
+
+    private static function secondsAllowed(ServiceLink $link): int
+    {
+        return max(0, (int) $link->deletionAllowedAt + self::ALLOWED_SECONDS - time());
     }
 
     private static function hasCancellationRequest(int $serviceId): bool

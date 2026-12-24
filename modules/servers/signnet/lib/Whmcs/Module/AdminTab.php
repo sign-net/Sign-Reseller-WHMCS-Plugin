@@ -206,14 +206,11 @@ final class AdminTab
         if ($isInDoubt) {
             $items[] = 'A provisioning call was never answered, so a portal may exist. Run Create to find and link it.';
         }
-        $secondsAllowed = TerminationGuard::secondsAllowed($link);
-        if ($secondsAllowed > 0) {
-            $items[] = sprintf(
-                'Deletion is allowed for another %d min. Run Terminate to delete the portal.',
-                (int) ceil($secondsAllowed / 60),
-            );
+        $allowance = TerminationGuard::allowance($link);
+        if ($allowance !== null) {
+            $items[] = $allowance;
         }
-        if ($link->lastError !== null && ($secondsAllowed === 0 || !TerminationGuard::isRefusal($link->lastError))) {
+        if ($link->lastError !== null && ($allowance === null || !TerminationGuard::isRefusal($link->lastError))) {
             $items[] = $link->lastError;
         }
 

@@ -198,7 +198,8 @@ Retrying it there, **Retry All** included, is refused again. The portal's people
 suspend the service.
 
 - **To delete the portal**, click **Allow deletion** on the service page, then run **Terminate** within an
-  hour. During that hour any Terminate of that service deletes the portal, the cron's too.
+  hour. During that hour any Terminate of that service deletes the portal, the cron's too. The service page and
+  the dashboard say how much of it is left.
 - **To keep it**, click **Mark Resolved** in the module queue, then **Apply plan** on the service page, which
   takes the refusal off the dashboard. So does unsuspending the service. If an invoice for it is still unpaid,
   WHMCS's cron may run Terminate again the next day; **Override Auto-Suspend** on the service page holds that off

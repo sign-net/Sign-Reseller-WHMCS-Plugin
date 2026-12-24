@@ -415,6 +415,30 @@ final class AttentionListTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function onceDeletionIsAllowedItSaysSoInPlaceOfTheRefusal(): void
+    {
+        $refusal = 'Not deleted: deleting a portal is permanent, and this product …';
+        $allowedAgo = static fn (int $seconds): array => [
+            'lastError' => $refusal,
+            'deletionAllowedAt' => time() - $seconds,
+        ];
+        $this->service(147, 'Active', self::live('t-147', $allowedAgo(1200)));
+        $this->service(148, 'Active', self::live('t-148', $allowedAgo(3600)));
+
+        $items = (new AttentionList())->build([], []);
+
+        self::assertSame([
+            '#147 Termination refused, portal still live',
+            '#148 Termination refused, portal still live',
+        ], self::summaries($items));
+        self::assertSame([
+            'Deletion is allowed for another 40 min. Run Terminate to delete the portal.',
+            'Its users can still sign in. Suspending the service stops that.',
+        ], $items[0]->details);
+        self::assertSame($refusal, $items[1]->details[0], 'The hour is over.');
+    }
+
+    #[Test]
     public function itListsARefusedTerminationOnceWhenTheServiceEndedOrThePortalIsGone(): void
     {
         $refused = ['lastError' => 'Not deleted: deleting a portal is permanent, and this product …'];

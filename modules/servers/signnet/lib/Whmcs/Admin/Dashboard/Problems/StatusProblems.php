@@ -94,7 +94,7 @@ final class StatusProblems
         }
         if (TerminationGuard::isRefusal($error)) {
             return $case->item('Termination refused, portal still live', [
-                $error,
+                TerminationGuard::allowance($case->link) ?? $error,
                 ...($case->isSuspended() ? [] : ['Its users can still sign in. Suspending the service stops that.']),
             ]);
         }
