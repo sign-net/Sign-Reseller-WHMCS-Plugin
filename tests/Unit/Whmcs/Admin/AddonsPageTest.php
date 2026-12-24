@@ -65,7 +65,7 @@ final class AddonsPageTest extends AdminPageTestCase
     }
 
     #[Test]
-    public function itRefusesAGrantSignNetWouldRefuseWithoutNamingTheField(): void
+    public function itRefusesAGrantSignNetWouldRefuse(): void
     {
         $html = $this->post(['page' => 'addons', 'action' => 'create'], [
             'code' => 'DOCS100',

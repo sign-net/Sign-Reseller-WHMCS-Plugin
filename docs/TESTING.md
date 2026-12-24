@@ -360,6 +360,18 @@ On QA1-SEATS, click “Configurable option”, set “Maximum quantity” to 0, 
   page says “Maximum quantity must be a whole number, 1 or more.”
 - [ ] In WHMCS, the option `addon_QA1-SEATS|5 extra seats` still has maximum 10.
 
+**B13 · normal · What Sign.net says of a refusal**
+
+1. In WHMCS, go to System Settings → Currencies and add a currency with the code `QAXX`, one letter too many on
+   purpose. If WHMCS refuses it, skip this case.
+2. On the addon, go to Packages → “New package”. Fill in Code `QA1-WORDS`, Name “QA words”, Currency `QAXX`,
+   Base price `1.00` and Included Documents 1, and click “Create package”. Then click “Cancel”.
+3. Delete the currency from WHMCS.
+
+- [ ] Step 2 is refused: “Sign.net refused the request as invalid. Sign.net says: "Invalid request: Value at key
+  "currency": Currency must be a three-letter ISO code, such as SGD." (request <id>)”
+- [ ] The form keeps what you typed, and the list has no QA1-WORDS.
+
 ### C. The first order
 
 **C1 · high · Checkout checks the portal address**

@@ -201,6 +201,8 @@ Otherwise change the service's portal address first.
 - **Module log**: with module debug logging on (**System Logs → Module Log**), every call to
   Sign.net is logged, with the key and tokens masked. A failure's message ends with “(request <id>)”,
   and the same id marks that call in the module log.
+- **“Sign.net says: "…"”**: where the plugin has no better words for a refusal, its message quotes
+  Sign.net's. They may name a field as Sign.net's API does, such as `items.0.includedQty`.
 - **Activity log**: when a customer's **Check again** fails, they read only “We could not check your
   portal's address right now. Please try again later.” The reason is in the activity log, in an entry
   that starts “Sign.net: "Check again" on service #<id> failed:”.

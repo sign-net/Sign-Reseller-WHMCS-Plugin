@@ -206,6 +206,77 @@ final class ErrorTextTest extends TestCase
         self::assertSame($message, ErrorText::describe($failure));
     }
 
+    /**
+     * @return iterable<string, array{ApiException, string}>
+     */
+    public static function refusalsSignNetExplainsItself(): iterable
+    {
+        yield 'an invalid request' => [
+            new ValidationException('x', 400, 'invalid_request', serverMessage: 'Its own words.'),
+            'Sign.net refused the request as invalid. Sign.net says: "Its own words."',
+        ];
+        yield 'a validation code the plugin does not know' => [
+            new ValidationException('x', 400, 'something_new', serverMessage: 'Its own words.'),
+            'Sign.net refused the request (something_new). Sign.net says: "Its own words."',
+        ];
+        yield 'a conflict the plugin does not know' => [
+            new ConflictException('x', 409, 'something_new', serverMessage: 'Its own words.'),
+            'Sign.net refused this (something_new). Sign.net says: "Its own words."',
+        ];
+        yield 'a refusal of access the plugin does not know' => [
+            new ForbiddenException('x', 403, 'something_new', serverMessage: 'Its own words.'),
+            'Sign.net refused this (something_new). Sign.net says: "Its own words."',
+        ];
+        yield 'a missing thing the plugin does not know' => [
+            new NotFoundException('x', 404, 'something_new', serverMessage: 'Its own words.'),
+            'Sign.net could not find it (something_new). Sign.net says: "Its own words."',
+        ];
+        yield 'a refusal the plugin has better words for' => [
+            new ConflictException('x', 400, 'host_taken', serverMessage: 'Its own words.'),
+            'That portal address is already in use on Sign.net.',
+        ];
+        yield 'a failure of Sign.net itself' => [
+            new ServerException('x', 500, 'internal_server_error', serverMessage: 'Its own words.'),
+            'Sign.net could not complete the request (HTTP 500). Try again later.',
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('refusalsSignNetExplainsItself')]
+    public function itAddsWhatSignNetSaysOnlyWhereThePluginHasNoBetterWords(ApiException $refusal, string $text): void
+    {
+        self::assertSame($text, ErrorText::describe($refusal));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function sentences(): iterable
+    {
+        yield 'its line breaks and control characters' => [
+            "Two\r\n\t lines\x07 and\u{202E}\u{A0} more.\n",
+            'Two lines and more.',
+        ];
+        yield 'what a page could take for HTML' => [
+            'No <script>alert(1)</script> & "quotes".',
+            'No ‹script›alert(1)‹/script› & "quotes".',
+        ];
+        yield 'a sentence of 300 characters' => [str_repeat('é', 300), str_repeat('é', 300)];
+        yield 'a longer one' => [str_repeat('é', 301), str_repeat('é', 299) . '…'];
+    }
+
+    #[Test]
+    #[DataProvider('sentences')]
+    public function itMakesWhatSignNetSaysFitToShow(string $sentence, string $shown): void
+    {
+        $refusal = new ValidationException('x', 400, 'invalid_request', serverMessage: $sentence);
+
+        self::assertSame(
+            'Sign.net refused the request as invalid. Sign.net says: "' . $shown . '"',
+            ErrorText::describe($refusal),
+        );
+    }
+
     #[Test]
     public function itNamesTheRequestAsTheModuleLogDoes(): void
     {

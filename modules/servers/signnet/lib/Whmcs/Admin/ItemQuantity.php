@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace SignNet\Whmcs\Admin;
 
 /**
- * Reads how many of an item a package includes or an add-on grants. Sign.net refuses a quantity
- * above its ceiling without naming the field, so the form names it first.
+ * Reads how many of an item a package includes or an add-on grants. Sign.net's refusal of a quantity
+ * above its ceiling names the field as its API does ("items.0.includedQty"), so the form refuses it
+ * first and names the field by its label.
  */
 final class ItemQuantity
 {

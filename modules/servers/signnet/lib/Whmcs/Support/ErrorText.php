@@ -25,6 +25,7 @@ final class ErrorText
 {
     /** The plan is re-read on every run, so running again works from what the portal holds now. */
     private const RUN_AGAIN = 'Run the action again to bring the portal in line with its product.';
+    private const MAX_SENTENCE_LENGTH = 300;
 
     public static function describe(\Throwable $error): string
     {
@@ -116,7 +117,7 @@ final class ErrorText
                 . 'portal to another account, unlink it from its service.',
             ErrorCode::SESSION_REQUIRED => 'Sign.net accepts this only from someone signed in to its reseller '
                 . 'console, not from an API key.',
-            default => 'Sign.net refused this (' . self::code($error) . ').',
+            default => 'Sign.net refused this (' . self::code($error) . ').' . self::inSignNetsWords($error),
         };
     }
 
@@ -153,7 +154,7 @@ final class ErrorText
     private static function validation(ValidationException $error): string
     {
         return match ($error->errorCode) {
-            ErrorCode::INVALID_REQUEST => 'Sign.net refused the request as invalid.',
+            ErrorCode::INVALID_REQUEST => 'Sign.net refused the request as invalid.' . self::inSignNetsWords($error),
             ErrorCode::OWNER_INVALID_EMAIL => 'Sign.net refused the client\'s email address for the portal owner. '
                 . 'Correct it on the client\'s profile, then run Create again.',
             ErrorCode::OWNER_INVALID_NAME => 'Sign.net refused the client\'s name for the portal owner: it needs a '
@@ -178,7 +179,7 @@ final class ErrorText
                 . 'and the add-on may grant no more than 10,000,000 of any item in all.',
             ErrorCode::CONFIRMATION_INVALID, ErrorCode::CONFIRMATION_EXPIRED => 'Sign.net did not accept the '
                 . 'confirmation to go past the allowance, or it expired. Try again.',
-            default => 'Sign.net refused the request (' . self::code($error) . ').',
+            default => 'Sign.net refused the request (' . self::code($error) . ').' . self::inSignNetsWords($error),
         };
     }
 
@@ -189,7 +190,7 @@ final class ErrorText
             ErrorCode::ADDON_NOT_FOUND => 'An add-on this product sells no longer exists in Sign.net.',
             ErrorCode::USER_NOT_FOUND => 'That portal user no longer exists.',
             ErrorCode::NOT_ASSIGNED => 'The portal holds no package.',
-            default => 'Sign.net could not find it (' . self::code($error) . ').',
+            default => 'Sign.net could not find it (' . self::code($error) . ').' . self::inSignNetsWords($error),
         };
     }
 
@@ -219,8 +220,26 @@ final class ErrorText
                 . 'from the reseller account the portal was in before, and only Sign.net can end that one.',
             ErrorCode::ALREADY_ATTACHED => 'That add-on is already attached to the portal; it may have been '
                 . 'attached in your Sign.net console meanwhile. ' . self::RUN_AGAIN,
-            default => 'Sign.net refused this (' . self::code($error) . ').',
+            default => 'Sign.net refused this (' . self::code($error) . ').' . self::inSignNetsWords($error),
         };
+    }
+
+    /**
+     * What Sign.net itself said, for a refusal the plugin has no better words for: on one line, not too long, and
+     * with nothing a page could take for HTML, because WHMCS does not say whether it escapes a module's answer.
+     */
+    private static function inSignNetsWords(ApiException $error): string
+    {
+        $sentence = trim((string) preg_replace('/[\s\p{C}]+/u', ' ', $error->serverMessage ?? ''));
+        if ($sentence === '') {
+            return '';
+        }
+        $tooLong = sprintf('/^(.{%d}).{2,}$/u', self::MAX_SENTENCE_LENGTH - 1);
+
+        return sprintf(
+            ' Sign.net says: "%s"',
+            preg_replace($tooLong, '$1…', strtr($sentence, ['<' => '‹', '>' => '›'])),
+        );
     }
 
     private static function code(ApiException $error): string

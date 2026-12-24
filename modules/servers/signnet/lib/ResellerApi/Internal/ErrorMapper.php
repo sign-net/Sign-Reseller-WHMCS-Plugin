@@ -79,6 +79,8 @@ final class ErrorMapper
                 $error->code,
                 $requestId,
                 $rateLimit,
+                null,
+                $error->message,
             );
         }
         if (!$error->isRecognized) {
@@ -97,33 +99,29 @@ final class ErrorMapper
             $status,
             $error->code === null ? '' : ' (' . $error->code . ')',
         );
+        $class = self::exceptionClass($status, $error->code);
 
-        return match ($status) {
-            400 => self::refusal($message, $error->code, $requestId, $rateLimit),
-            401 => new AuthenticationException($message, $status, $error->code, $requestId, $rateLimit),
-            403 => new ForbiddenException($message, $status, $error->code, $requestId, $rateLimit),
-            404 => $error->code === ErrorCode::ACCOUNT_GONE
-                ? new PrivateLabelGoneException($message, $status, $error->code, $requestId, $rateLimit)
-                : new NotFoundException($message, $status, $error->code, $requestId, $rateLimit),
-            409 => new ConflictException($message, $status, $error->code, $requestId, $rateLimit),
-            default => new ServerException($message, $status, $error->code, $requestId, $rateLimit),
-        };
+        return new $class($message, $status, $error->code, $requestId, $rateLimit, null, $error->message);
     }
 
-    private static function refusal(
-        string $message,
-        ?string $code,
-        ?string $requestId,
-        ?RateLimitInfo $rateLimit,
-    ): ApiException {
-        if (in_array($code, self::CONFLICT_CODES, true)) {
-            return new ConflictException($message, 400, $code, $requestId, $rateLimit);
-        }
-        if (in_array($code, self::NOT_FOUND_CODES, true)) {
-            return new NotFoundException($message, 400, $code, $requestId, $rateLimit);
-        }
-
-        return new ValidationException($message, 400, $code, $requestId, $rateLimit);
+    /**
+     * @return class-string<ConflictException|NotFoundException|ValidationException|AuthenticationException
+     *     |ForbiddenException|PrivateLabelGoneException|ServerException>
+     */
+    private static function exceptionClass(int $status, ?string $code): string
+    {
+        return match ($status) {
+            400 => match (true) {
+                in_array($code, self::CONFLICT_CODES, true) => ConflictException::class,
+                in_array($code, self::NOT_FOUND_CODES, true) => NotFoundException::class,
+                default => ValidationException::class,
+            },
+            401 => AuthenticationException::class,
+            403 => ForbiddenException::class,
+            404 => $code === ErrorCode::ACCOUNT_GONE ? PrivateLabelGoneException::class : NotFoundException::class,
+            409 => ConflictException::class,
+            default => ServerException::class,
+        };
     }
 
     private function rateLimited(
@@ -145,6 +143,8 @@ final class ErrorMapper
             $error->code,
             $requestId,
             $rateLimit,
+            null,
+            $error->message,
         );
     }
 }

@@ -121,6 +121,28 @@ final class PackagesPageTest extends AdminPageTestCase
     }
 
     #[Test]
+    public function itShowsWhichFieldSignNetRefuses(): void
+    {
+        $this->queueToken();
+        $this->transport->queueError(
+            400,
+            'invalid_request',
+            message: 'Invalid request: Value at key "currency": Currency must be a three-letter ISO code, such as SGD.',
+        );
+
+        $html = $this->post(
+            ['page' => 'packages', 'action' => 'create'],
+            ['currency' => 'USDT'] + self::newPackage([]),
+        );
+
+        self::assertStringContainsString(
+            'Sign.net refused the request as invalid. Sign.net says: &quot;Invalid request: Value at key '
+                . '&quot;currency&quot;: Currency must be a three-letter ISO code, such as SGD.&quot;',
+            $html,
+        );
+    }
+
+    #[Test]
     public function itChecksTheNumbersBeforeAskingSignNet(): void
     {
         $html = $this->post(['page' => 'packages', 'action' => 'create'], self::newPackage([
@@ -141,7 +163,7 @@ final class PackagesPageTest extends AdminPageTestCase
     }
 
     #[Test]
-    public function itRefusesAQuantitySignNetWouldRefuseWithoutNamingTheField(): void
+    public function itRefusesAQuantitySignNetWouldRefuse(): void
     {
         $html = $this->post(['page' => 'packages', 'action' => 'create'], self::newPackage([
             'seats' => ['included' => '10000001', 'bundle_size' => '', 'bundle_price' => ''],
