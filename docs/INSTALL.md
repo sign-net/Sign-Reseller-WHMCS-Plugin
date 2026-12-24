@@ -302,6 +302,11 @@ Deleting a portal is permanent: Sign.net never brings one back. So **Terminate**
 *Automated termination* setting, whoever runs it. WHMCS's module queue reruns failed terminations, and WHMCS
 does not tell the plugin that apart from a Terminate you chose to run.
 
+WHMCS runs Terminate from an order too: **Cancel Order**, **Cancel & Refund** and **Set as Fraud** run it for
+every active service in the order. So with the setting on *Always* they delete the order's portals, and with
+the others they leave them as they are, unless the client asked to cancel. Choosing another status in the
+order's own status list runs no command at all.
+
 A Terminate the setting does not allow changes nothing, and answers with a message that starts “Not
 deleted:”. The service page and the dashboard repeat it, and WHMCS's module queue lists the failed Terminate.
 Retrying it there, **Retry All** included, is refused again. The portal's people can still sign in until you
