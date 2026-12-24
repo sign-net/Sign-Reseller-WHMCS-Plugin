@@ -59,7 +59,7 @@ What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 |---|---|
 | Order paid (auto-setup) or **Create** | Portal created on the "Portal address" custom field (or the domain), with its owner (the client), the product's package and the add-ons the customer chose. Sign.net emails the owner a link to set a password. |
 | **Suspend** / **Unsuspend** | Portal suspended with WHMCS's reason (you and Sign.net see it; the portal's own people never do), or unsuspended. A suspension Sign.net made can only be lifted by Sign.net. One made in your Sign.net console stays until you lift it there, or run Unsuspend on the service's page: WHMCS's automatic unsuspension after a client pays leaves it. |
-| **Change Package** (upgrade, downgrade, configurable options) | Package swapped and add-on quantities changed to match, at once. Sign.net bills you for the most the portal held in the billing period: see [Plan changes](docs/INSTALL.md#plan-changes). |
+| **Change Package** (upgrade, downgrade, configurable options) | Package swapped and add-on quantities changed to match, at once. Sign.net bills you for the most the portal held in your plan's cycle: see [Plan changes](docs/INSTALL.md#plan-changes). |
 | **Terminate**, also run by **Cancel Order**, **Cancel & Refund** and **Set as Fraud** on an order | Portal deleted, when the product lets it: by default only after the client asked to cancel, whoever runs Terminate. **Allow deletion** on the service page lets one Terminate through. Deleting cannot be undone, and a hostname whose domain was connected can never be used again. |
 
 Creating is safe to repeat: a retried Create finishes what an earlier attempt started, and never
@@ -79,8 +79,8 @@ come from Sign.net's current API:
   and checkout refuses one.
 - Sign.net limits how many live portals a reseller account can have. An order past the limit fails, and
   says so; Sign.net can raise it for you.
-- Your Sign.net bill counts the most a portal held at any one time in the billing period, so a downgrade, a
-  smaller add-on quantity or a deleted portal lowers it only from the next period. Do not offer downgrades,
+- Your Sign.net bill counts the most a portal held at any one time in your plan's cycle, so a downgrade, a
+  smaller add-on quantity or a deleted portal lowers it only from the next cycle. Do not offer downgrades,
   or credit for them, on these products: [Plan changes](docs/INSTALL.md#plan-changes) says how.
 - Swapping a portal's package is not atomic: for a moment it holds none, and the credit it carried
   is written off. The plugin first checks that the new package would fit your allowance, so a change

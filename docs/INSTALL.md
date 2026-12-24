@@ -259,11 +259,9 @@ approve the change, or ask Sign.net to raise your allowance and click **Apply pl
 A new package or add-on quantity reaches the portal as soon as WHMCS runs **Change Package**: when a
 customer's upgrade order is paid, or when you run it yourself.
 
-Your Sign.net bill does not follow it down. For each item, a billing period counts the most the portal
-held at any one time in it, its package and add-ons together, or what the portal used if that is more.
-So a smaller package, fewer add-ons or a deleted portal frees your allowance straight away, but lowers
-your bill only from the next period. Moving between two packages counts the larger one, never both. The
-period is that of your own Sign.net plan, which the dashboard shows, not the customer's billing cycle.
+Your Sign.net bill does not follow it down: it counts the most the portal held in each cycle of your own
+Sign.net plan (see [Your allowance](#your-allowance)). So a smaller package or fewer add-ons lowers it only from
+the next cycle, and moving between two packages counts the larger one, never both.
 
 WHMCS works the other way: when a customer downgrades, it credits them for the unused time at the old
 price. To avoid paying Sign.net for a package you have already refunded:

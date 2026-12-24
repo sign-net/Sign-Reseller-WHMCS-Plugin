@@ -480,6 +480,7 @@ final class PackagesPageTest extends AdminPageTestCase
         $html = $this->get(['page' => 'packages', 'action' => 'product', 'id' => 'pkg-1']);
 
         self::assertStringContainsString('Sell Starter (STARTER) in WHMCS', $html);
+        self::assertStringContainsString('offer only products with larger packages', $html);
         self::assertStringContainsString('priced at 19.00 USD, monthly', $html);
         self::assertStringContainsString('<option value="1">Portals</option>', $html);
         self::assertStringContainsString('Legacy plan (#1)', $html);

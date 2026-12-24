@@ -285,7 +285,8 @@ On QA1-PRO, click “Archive”, then “WHMCS product”. Go back to packages a
 
 **B6 · critical · Create a WHMCS product from a package**
 
-1. On QA1-START, click “WHMCS product”. The page is headed “Sell QA Starter (QA1-START) in WHMCS”.
+1. On QA1-START, click “WHMCS product”. The page is headed “Sell QA Starter (QA1-START) in WHMCS”, with “On the
+   product's Upgrades tab, offer only products with larger packages. …” under it.
 2. Under “Create a product”, set:
    - Product group: yours.
    - Product name: keep “QA Starter”.
@@ -936,7 +937,7 @@ Click “Apply plan”.
   100, Seats 10, Templates 3, Notarisations 0).
 - [ ] After step 2, it is back at E3's figures.
 
-Sign.net still counts QA Pro's quantities in this billing period's bill, as INSTALL.md's “Plan changes” says.
+Sign.net still counts QA Pro's quantities in this cycle's bill, as INSTALL.md's “Plan changes” says.
 
 **E8 · high · A package changed in the console**
 

@@ -30,6 +30,10 @@ final class ProductForms
         ProductSettings::TERMINATE_NEVER => 'Never, unless an administrator allows it',
     ];
 
+    private const ABOUT_UPGRADES = 'On the product\'s Upgrades tab, offer only products with larger packages. WHMCS '
+        . 'credits a customer who moves to a smaller one, but Sign.net bills you for the most their portal held in '
+        . 'your plan\'s cycle.';
+
     public static function render(AdminRequest $request, Package $package): string
     {
         $price = sprintf(
@@ -40,6 +44,7 @@ final class ProductForms
         );
 
         return '<h2>' . Html::escape(sprintf('Sell %s (%s) in WHMCS', $package->name, $package->code)) . '</h2>'
+            . '<p>' . Html::escape(self::ABOUT_UPGRADES) . '</p>'
             . self::createForm($request, $package, $price)
             . self::linkForm($request, $package)
             . '<p>' . AdminHtml::link($request->url('packages'), 'Back to packages', 'btn btn-default') . '</p>';
