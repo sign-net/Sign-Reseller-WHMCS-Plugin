@@ -19,6 +19,7 @@ use SignNet\ResellerApi\Internal\Payload;
 use SignNet\ResellerApi\Internal\RequestFactory;
 use SignNet\ResellerApi\Internal\RequestSender;
 use SignNet\ResellerApi\Model\AddUserResult;
+use SignNet\ResellerApi\Model\AddedPeople;
 use SignNet\ResellerApi\Model\Addon;
 use SignNet\ResellerApi\Model\AddonInput;
 use SignNet\ResellerApi\Model\AddonSummary;
@@ -26,6 +27,7 @@ use SignNet\ResellerApi\Model\AddonUpdate;
 use SignNet\ResellerApi\Model\AllocationOutcome;
 use SignNet\ResellerApi\Model\Assignment;
 use SignNet\ResellerApi\Model\DomainSetup;
+use SignNet\ResellerApi\Model\NewPerson;
 use SignNet\ResellerApi\Model\Package;
 use SignNet\ResellerApi\Model\PackageInput;
 use SignNet\ResellerApi\Model\PackageSummary;
@@ -55,6 +57,9 @@ use SignNet\ResellerApi\Support\SystemSleeper;
  */
 final class ResellerClient
 {
+    /** The most people Sign.net adds at once. */
+    public const MAX_PEOPLE = 500;
+
     private const PERIOD_PATTERN = '/^\d{4}-(0[1-9]|1[0-2])$/D';
 
     /** The most rows Sign.net answers on a page. It caps a catalogue at 100 entries, so one page holds it all. */
@@ -221,6 +226,29 @@ final class ResellerClient
             'lastName' => $lastName,
             'isAdmin' => $isAdmin,
         ])->data([AddUserResult::class, 'fromArray']);
+    }
+
+    /**
+     * Adds people to the private label, all under one check that its seats suffice. Someone who cannot be added is
+     * reported and does not hold up the others, and someone who has a seat already keeps it, so a list can be sent
+     * again after a lost answer.
+     *
+     * @param list<NewPerson> $people At most MAX_PEOPLE.
+     *
+     * @throws ApiException
+     * @throws \InvalidArgumentException When nobody, or too many people, are listed.
+     */
+    public function addPeople(string $hostname, array $people): AddedPeople
+    {
+        Assert::notBlank('hostname', $hostname);
+        if ($people === [] || count($people) > self::MAX_PEOPLE) {
+            throw new \InvalidArgumentException(sprintf('List between 1 and %d people.', self::MAX_PEOPLE));
+        }
+
+        return $this->authorized->send('POST', '/console/users/import', [
+            'domain' => $hostname,
+            'people' => array_map(static fn (NewPerson $person): array => $person->toArray(), $people),
+        ], $this->config->provisionTimeout)->data([AddedPeople::class, 'fromArray']);
     }
 
     /**

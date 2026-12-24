@@ -130,13 +130,41 @@ final class ApiFixtures
     }
 
     /**
-     * A row of a private label's members.
+     * What adding people answers.
+     *
+     * @param array<string, string> $outcomes Email address => what became of them, or, in capitals, why they could
+     *     not be added.
      *
      * @return array<string, mixed>
      */
-    public static function user(): array
+    public static function addedPeople(array $outcomes): array
     {
-        return [
+        $results = [];
+        foreach ($outcomes as $email => $outcome) {
+            $isProblem = $outcome === strtoupper($outcome);
+            $results[] = [
+                'email' => $email,
+                'outcome' => $isProblem ? null : $outcome,
+                'problem' => $isProblem ? $outcome : null,
+                'isAdmin' => $outcome === 'made_admin',
+                'emailed' => in_array($outcome, ['created', 'promoted'], true),
+                'userId' => null,
+            ];
+        }
+
+        return ['domain' => 'sign.acme.test', 'dryRun' => false, 'results' => $results, 'summary' => []];
+    }
+
+    /**
+     * A row of a private label's members.
+     *
+     * @param array<string, mixed> $changes
+     *
+     * @return array<string, mixed>
+     */
+    public static function user(array $changes = []): array
+    {
+        return $changes + [
             'id' => 'u-1',
             'firstName' => 'Bo',
             'lastName' => 'Chan',
