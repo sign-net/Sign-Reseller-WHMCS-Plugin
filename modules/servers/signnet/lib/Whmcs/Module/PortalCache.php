@@ -131,6 +131,10 @@ final class PortalCache
             'memberCount' => $label->memberCount,
             'assignment' => $label->package === null ? null : self::assignmentToArray($label->package),
             'domainSetup' => DomainState::toArray($label->domainSetup),
+            'branding' => $label->logos === null ? null : [
+                'logoUploadedAt' => $label->logos->headerAt,
+                'loginLogoUploadedAt' => $label->logos->signInAt,
+            ],
         ];
     }
 
