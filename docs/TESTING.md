@@ -50,7 +50,7 @@ the plugin supports ([J](#j-whmcs-813)).
 | | |
 |---|---|
 | **WHMCS 9.1** | A licensed install you may test on. It needs PHP 8.2, 8.3 or 8.4 with the `curl` and `json` extensions, HTTPS access to the Sign.net staging API, and a working cron. |
-| **WHMCS 8.13** | A second install on PHP 8.1, 8.2 or 8.3, for [J](#j-whmcs-813). |
+| **WHMCS 8.13** | A second install on PHP 8.1, 8.2 or 8.3, for [J](#j-whmcs-813). If one of the two can run on MariaDB and the other on MySQL, both databases are covered. |
 | **A test reseller on Sign.net staging** | Ask Sign.net for one, set up as [On Sign.net staging](#on-signnet-staging) says. Ask too for the staging API host, and for staging's own domain (production's is `sign.net`), which C14 needs. You use its reseller console and the portals this run creates. |
 | **A domain you control** | For the test portals' addresses. Each run adds one DNS record, in C8, and a second if you do C13. This guide writes `example.com`: use your own domain instead. |
 | **Two mailboxes** | One for the test reseller's console owner. One for the WHMCS test client, who owns every test portal and so gets Sign.net's set-password emails. |

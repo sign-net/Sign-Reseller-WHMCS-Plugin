@@ -48,6 +48,8 @@ What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 ## Requirements
 
 - WHMCS 8.13 (PHP 8.1 to 8.3), 9.0 (PHP 8.2 or 8.3) or 9.1 (PHP 8.2 to 8.4).
+- MySQL 5.7.5 or later, or MariaDB 10.0.2 or later. Older ones cannot hold two locks at once, which the plugin
+  needs to run a service's commands one at a time.
 - PHP extensions `curl` and `json`. `intl` is optional; it converts internationalised portal
   addresses (`bücher.example`) to their `xn--` form.
 - A Sign.net reseller account on a Sign.net plan, and an API key (`snk_live_…`) with the scopes
