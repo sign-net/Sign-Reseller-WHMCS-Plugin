@@ -46,8 +46,11 @@ final class ClientUsage
         ];
     }
 
+    /**
+     * The day as WHMCS writes dates for customers.
+     */
     private static function day(int $milliseconds): string
     {
-        return gmdate('j F Y', intdiv($milliseconds, 1_000));
+        return fromMySQLDate(gmdate('Y-m-d', intdiv($milliseconds, 1_000)), false, true);
     }
 }

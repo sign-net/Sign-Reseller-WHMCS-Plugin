@@ -74,3 +74,11 @@ function add_hook(string $hookPoint, int $priority, callable $function): void
 {
     WhmcsFake::$hooks[] = ['hook' => $hookPoint, 'priority' => $priority, 'callback' => $function];
 }
+
+/**
+ * A date as WHMCS writes it: for customers, in the Client Date Format.
+ */
+function fromMySQLDate(string $date, bool $includeTime = false, bool $applyClientDateFormat = false): string
+{
+    return gmdate($applyClientDateFormat ? 'd/m/Y' : 'Y-m-d', (int) strtotime($date . ' UTC'));
+}

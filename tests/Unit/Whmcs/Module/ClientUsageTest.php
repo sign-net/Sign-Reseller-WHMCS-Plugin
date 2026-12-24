@@ -34,8 +34,8 @@ final class ClientUsageTest extends TestCase
             ],
             'isRunningLow' => true,
             'hasCarried' => true,
-            'countedFrom' => '1 December 2026',
-            'startsAgain' => '1 January 2027',
+            'countedFrom' => '01/12/2026',
+            'startsAgain' => '01/01/2027',
         ], $variables);
     }
 

@@ -1669,7 +1669,7 @@ secret).
 - [ ] After step 1, “Your package: QA Mini” lists “Documents: 1 of 2 used”, “Seats: 1 of 2 used” and “Templates: 0 of
   1 used”, each with a bar. Notarisations is not listed: the package gives none, and none was used.
 - [ ] Under the list: “Documents and notarisations are counted from <date> and start again on <date>. These figures
-  are updated about once an hour.”
+  are updated about once an hour.” The dates are written in WHMCS's Client Date Format.
 - [ ] After step 2, Documents reads “2 of 2 used” with “Running low”, followed by “Need more? Please contact us.” If
   you let QA Mini be upgraded, on its Upgrades tab, it links to “Change your package” instead.
 
