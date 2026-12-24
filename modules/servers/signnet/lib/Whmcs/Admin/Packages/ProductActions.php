@@ -9,6 +9,7 @@ use SignNet\Whmcs\Admin\AdminHtml;
 use SignNet\Whmcs\Admin\AdminRequest;
 use SignNet\Whmcs\Admin\EmailTemplateInstaller;
 use SignNet\Whmcs\Admin\SignNetServer;
+use SignNet\Whmcs\Catalogue\Currencies;
 use SignNet\Whmcs\Catalogue\ProductFactory;
 use SignNet\Whmcs\Catalogue\ProductSpec;
 use SignNet\Whmcs\Provisioning\ProductSettings;
@@ -59,7 +60,7 @@ final class ProductActions
         return self::success(
             sprintf('WHMCS product #%d was created to sell package %s.', $productId, $package->code),
             $productId,
-        );
+        ) . self::missingPrices($package);
     }
 
     private function link(AdminRequest $request, Package $package): string
@@ -100,6 +101,20 @@ final class ProductActions
             $policies->termination,
             EmailTemplateInstaller::install(),
         );
+    }
+
+    /**
+     * A new product is priced in the package's currency alone. No rate is guessed for the others.
+     */
+    private static function missingPrices(Package $package): string
+    {
+        $currencies = Currencies::codesExcept([Currencies::idForCode($package->currency)]);
+
+        return $currencies === [] ? '' : AdminHtml::alert('warning', sprintf(
+            'The product has no price in %s. Enter it on the Pricing tab: Sign.net prices the package in %s only.',
+            implode(', ', $currencies),
+            $package->currency,
+        ));
     }
 
     private static function success(string $text, int $productId): string

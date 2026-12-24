@@ -395,6 +395,7 @@ final class ResponseParsingTest extends ClientTestCase
         self::assertSame(2, $seats->usedOutsideAllocations());
         self::assertSame(18, $seats->remaining);
         self::assertSame(0, $seats->overAllocatedBy);
+        self::assertSame(5, $seats->overageBundleSize);
         self::assertNull($quota->item(ItemCode::DOCUMENTS));
         self::assertSame(640, $quota->privateLabels[0]->billed['documents']);
         self::assertSame(500, $quota->privateLabels[0]->allocatedInPeriod['documents']);
@@ -435,6 +436,7 @@ final class ResponseParsingTest extends ClientTestCase
         self::assertNotNull($notarisations);
         self::assertSame(100, $notarisations->remaining);
         self::assertSame(0, $notarisations->usedOutsideAllocations(), 'An older backend reports no outside use.');
+        self::assertNull($notarisations->overageBundleSize, 'Nor what it does past the allowance.');
     }
 
     #[Test]

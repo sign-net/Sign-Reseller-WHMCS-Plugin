@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use SignNet\Tests\Support\ModuleTestCase;
 use SignNet\Tests\Support\SignNetResponses as R;
+use SignNet\Tests\Support\WhmcsCatalogueSchema;
 use SignNet\Tests\Support\WhmcsFake;
 use SignNet\Tests\Unit\ResellerApi\ApiFixtures;
 use SignNet\Whmcs\Admin\Dashboard\AttentionItem;
@@ -948,6 +949,7 @@ final class ServerModuleTest extends ModuleTestCase
     #[Test]
     public function thePackageLoaderListsActivePackagesFromTheDefaultServer(): void
     {
+        WhmcsCatalogueSchema::insertProduct('Web hosting', 'cpanel', ['configoption1' => 'pkg-2']);
         $this->queueToken();
         $this->transport->queueData(R::packageList([
             ['id' => 'pkg-1', 'code' => 'STARTER', 'name' => 'Starter', 'isActive' => true]
@@ -961,6 +963,25 @@ final class ServerModuleTest extends ModuleTestCase
         self::assertSame(
             'https://' . self::API_HOST . R::API . '/billing/packages/search',
             $this->transport->lastRequest()->url,
+        );
+    }
+
+    #[Test]
+    public function thePackageLoaderKeepsAnArchivedPackageThatAProductSells(): void
+    {
+        WhmcsCatalogueSchema::insertProduct('Old portal', 'signnet', ['configoption1' => 'pkg-2']);
+        $this->queueToken();
+        $this->transport->queueData(R::packageList([
+            ['id' => 'pkg-2', 'code' => 'OLD', 'name' => 'Old', 'isActive' => false] + ApiFixtures::packageSummary(),
+            ['id' => 'pkg-3', 'code' => 'OLDER', 'name' => 'Older', 'isActive' => false]
+                + ApiFixtures::packageSummary(),
+            ['id' => 'pkg-1', 'code' => 'STARTER', 'name' => 'Starter', 'isActive' => true]
+                + ApiFixtures::packageSummary(),
+        ]));
+
+        self::assertSame(
+            ['pkg-1' => 'Starter (STARTER)', 'pkg-2' => 'Old (OLD) (archived)'],
+            signnet_PackageLoader($this->params()),
         );
     }
 

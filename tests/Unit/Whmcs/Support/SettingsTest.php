@@ -19,20 +19,20 @@ final class SettingsTest extends DatabaseTestCase
             'website_url' => '',
             'color_primary' => '#0055AA',
             'color_accent' => '',
-            'feature_stamps' => 'off',
-            'feature_sign_up_page' => 'on',
-            'feature_points_system' => 'default',
         ]);
 
         self::assertSame(
-            [
-                'supportUrl' => 'https://help.reseller.test',
-                'colorPrimary' => '#0055aa',
-                'featureSignUpPage' => true,
-                'featureStamps' => false,
-            ],
+            ['supportUrl' => 'https://help.reseller.test', 'colorPrimary' => '#0055aa'],
             Settings::load()->branding(),
         );
+    }
+
+    #[Test]
+    public function itIgnoresAFeatureChoiceAnEarlierVersionSaved(): void
+    {
+        WhmcsSchema::setAddonSettings(['feature_sign_up_page' => 'on', 'feature_stamps' => 'off']);
+
+        self::assertSame([], Settings::load()->branding());
     }
 
     #[Test]

@@ -34,9 +34,12 @@ Nothing else is needed. The plugin loads its own classes and uses no Composer at
 2. **Configure**: give your admin roles access, then set:
    - **Sign.net server**: the server the addon's pages use. Leave it on the first Sign.net server
      unless you have several.
-   - **Portal defaults**: the support and website URLs, colours (`#rrggbb`) and features every new
-     portal starts with. Anything left blank or on *Sign.net default* keeps Sign.net's own default.
-     Customers can change their portal's look later from its Organisation page.
+   - **Portal defaults**: the support and website URLs and the colours (`#rrggbb`) every new portal
+     starts with. Without a support URL, portals link to Sign.net's help centre or show no help link;
+     without a website URL, their emails link to the portal's own address. Set both before you sell:
+     they count only for portals made afterwards, and cannot be changed for a portal later. A colour
+     left blank keeps Sign.net's own. Customers can change their portal's look later from its
+     Organisation page.
    - **Low allowance warning (%)**: below this percentage of an allowance item left, the
      dashboard warns you.
 
@@ -66,10 +69,21 @@ server group for your products.
 Open **Addons → Sign.net Reseller → Packages**.
 
 1. **New package**: a code (permanent: a code can never be reused, even after the package is
-   archived), a name, the billing cycle and price you sell it at, and what it includes (documents,
-   seats, templates, notarisations). A portal given no notarisations notarises from your own pool, and
-   you are billed what it uses. Changing a package's quantities later only affects portals that get it
-   afterwards.
+   archived), a name, the billing cycle and price you sell it at, and what it includes:
+   - **Documents and notarisations** are given for each cycle of *your own Sign.net plan*, whatever
+     billing cycle you choose for the package. On an annual plan, a package billed monthly gives its
+     documents once a year, not every month. The addon warns you when the two cycles differ. If your
+     plan is billed once, they are given once and never renew.
+   - **Seats and templates** are how many a portal may have at once. The portal's owner takes one
+     seat. Without templates, nobody on the portal can make one.
+   - A portal may notarise every document unless its sender chooses not to, so expect about one
+     notarisation per document. A portal given no notarisations notarises from your own allowance.
+   - **Overage bundles** are a note for yourself. Neither Sign.net nor WHMCS charges your customers
+     for them.
+
+   Changing a package's quantities later only affects portals that get it afterwards. Those that hold
+   it already keep what they were given, from cycle to cycle; the package's edit page says how many
+   there are. To change what they hold, move their services to a product that sells another package.
 2. On the package's row, click **WHMCS product**, choose a product group, then **Create product**.
    The addon creates a product that:
    - uses the Sign.net Private Label module with this package;
@@ -78,20 +92,33 @@ Open **Addons → Sign.net Reseller → Packages**.
    - is priced from the package;
    - asks the customer for **Portal address** (required) and **Portal name** on the order form.
 
-   Or choose one of your existing products and click **Link product** to turn it into a Sign.net
-   product.
+   Or choose one of your existing products and click **Link product** to make it sell the package.
+   The list holds your products with no module, and those already on this one. Linking replaces a
+   product's module and its settings, so take a product off any other module in WHMCS first.
 
 To set a product up by hand instead, open its **Module Settings** tab, choose *Sign.net Private
 Label*, and add two text custom fields: `Portal address` (required, shown on the order form) and
 `Portal name` (optional). To show customers other wording, keep the name before a `|`, as in
 `Portal address|Your portal's address`.
 
+Sign.net prices each package and add-on in one currency, and the addon prices the products and options
+it creates in that currency only. If your WHMCS has more, it names those without a price: enter them
+yourself, on the product's **Pricing** tab or in the option group. The addon never guesses an exchange
+rate, but WHMCS can work out products' prices from those in its default currency (**System Settings →
+Currencies → Update Product Prices**).
+
+To stop selling a package, retire its product: tick **Retired** on the product's **Details** tab.
+WHMCS then takes no new orders for it, except through WHMCS's own API, and your customers who have it
+keep it. Archiving the package in the addon also leaves it with the portals that hold it, but WHMCS
+goes on selling the product and its orders fail. The Packages page names each product that still sells
+an archived package.
+
 ### The product's Module Settings
 
 | Setting | Choices |
 |---|---|
-| **Sign.net package** | Your active packages, read live from Sign.net. |
-| **Orders over the allowance** | *Hold for approval* (default): an order that would take you past your Sign.net allowance waits, and nothing is created until you approve it. *Confirm automatically*: it goes ahead, you are billed for the excess, and the activity log says how far past the allowance it went. |
+| **Sign.net package** | Your active packages, read live from Sign.net, and any archived one a product still sells, marked *(archived)*. |
+| **Orders over the allowance** | *Hold for approval* (default): an order that would take you past your Sign.net allowance waits, and nothing is created until you approve it. *Confirm automatically*: it goes ahead, and the activity log says how far past the allowance it went. Sign.net bills you for the excess in whole bundles, for the items your plan sells extra of; see [Your allowance](#your-allowance). |
 | **Automated termination** | When **Terminate** may delete a portal, whoever runs it: the cron, WHMCS's module queue or you. *Only after a cancellation request* (default): when the client asked to cancel. *Always*: on any termination, overdue ones included. *Never*: not on its own. **Allow deletion** on the service page lets one Terminate through that the setting refuses (see [Terminating](#terminating)). |
 
 ## 5. Sell add-ons (optional)
@@ -101,12 +128,21 @@ seats). Then click **Configurable option** on its row, set the most units one or
 more: WHMCS reads 0 as no limit), tick the products that offer it, and click **Create configurable
 option**. The customer chooses a quantity when ordering, or later if you allow it (see
 [Plan changes](#plan-changes)), and the module attaches that many units to their portal. To stop selling
-an add-on, open its **Configurable option** again, untick every product, and click **Save**.
+an add-on, open its **Configurable option** again, untick every product, and click **Save**. If customers
+already have it, hide the option in its option group instead: WHMCS then stops offering it, but keeps it
+for them. Archiving an add-on does neither, and orders for an archived one fail: the Add-ons page names
+the products that still offer it. It also points out an option without a maximum.
+
+WHMCS charges an option whenever it bills the product. So a one-time add-on is offered only on one-time
+products, and every other add-on only on recurring ones: on the wrong kind, the add-on would be charged
+again every month, for one month only, or not at all. An add-on's billing cycle cannot be changed, so
+choose it with that in mind.
 
 The configurable option is named `addon_<CODE>|<Name>`. Keep the part before the `|`: it is how the
 module finds the add-on, which is also why only an add-on whose code is made of the letters A to Z,
 digits, hyphens and underscores can be sold this way. Once an add-on has been attached to any
-portal, what it grants is fixed; its price can still change.
+portal, what it grants is fixed; its price can still change. The documents and notarisations it
+grants are given for each cycle of your own Sign.net plan, as a package's are.
 
 ## 6. The welcome email
 
@@ -158,6 +194,16 @@ asks, up to an hour. **Refresh from Sign.net** reads them now.
 | **Link existing portal** | The portal already exists in Sign.net, for example one you made in the reseller console, or one whose WHMCS service was deleted. Put its tenant id in the service's *Username* field, or its address in *Domain*, save, then click. The activity log names the portal's owner, so you can check it is the client's: linking does not change the owner. |
 | **Unlink (keeps the portal)** | This service should stop managing its portal. The portal itself is left as it is. Sign.net is not asked, so this works after you revoke the API key or delete the server too, and so does **Terminate** once the service has no portal. |
 
+### Your allowance
+
+The addon's dashboard shows what your Sign.net plan includes and what is left of it. **Remaining** is
+what you can still promise to portals now. Your Sign.net bill is worked out differently: for each
+portal it counts the most the portal was given in the cycle, or what it used if that is more, deleted
+portals included. So deleting a portal, or moving it to a smaller package, frees allowance at once but
+lowers your bill only from the next cycle, or not at all if your plan is billed once. **Past the
+allowance** says what happens to more than your plan includes: Sign.net bills it in whole bundles, or
+does not bill it and may refuse it.
+
 ### Held orders
 
 A held order stays *Pending*. Its Create failed with a message that starts `[signnet:held]` and
@@ -193,8 +239,8 @@ You can still move a customer to a smaller package yourself, on the service page
 ### Suspensions
 
 Suspending signs everyone on the portal out and blocks sign-in. Their documents and the package are
-kept, so you are still billed for the portal; terminating ends that, from your next Sign.net billing
-period. WHMCS's suspension reason is passed to Sign.net, where you and Sign.net staff can see it; the
+kept, so the package still counts on your Sign.net bill; terminating ends that, from your plan's next
+cycle. WHMCS's suspension reason is passed to Sign.net, where you and Sign.net staff can see it; the
 portal's people never do. If Sign.net itself suspended a portal, Unsuspend explains that only Sign.net
 can lift it.
 

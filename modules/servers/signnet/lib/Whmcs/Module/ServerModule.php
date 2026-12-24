@@ -9,6 +9,7 @@ use SignNet\ResellerApi\Exception\ApiException;
 use SignNet\ResellerApi\Exception\PrivateLabelGoneException;
 use SignNet\ResellerApi\Model\PrivateLabel;
 use SignNet\ResellerApi\ResellerClient;
+use SignNet\Whmcs\Catalogue\WhmcsCatalogue;
 use SignNet\Whmcs\ClientFactory;
 use SignNet\Whmcs\Db\OrphanedLinkException;
 use SignNet\Whmcs\Db\Rows;
@@ -95,7 +96,8 @@ final class ServerModule
     }
 
     /**
-     * The package choices for the first Module Setting.
+     * The package choices for the first Module Setting: the active packages, then the archived ones a product still
+     * sells. Without its own package in the list, that product might show another, and be given it when saved.
      *
      * @param array<string, mixed> $params
      *
@@ -107,12 +109,17 @@ final class ServerModule
     {
         try {
             Schema::ensure();
-            $options = [];
+            $active = [];
+            $archived = [];
             foreach (self::catalogueClient($params)->listPackages() as $package) {
+                $label = sprintf('%s (%s)', $package->name, $package->code);
                 if ($package->isActive) {
-                    $options[$package->packageId] = sprintf('%s (%s)', $package->name, $package->code);
+                    $active[$package->packageId] = $label;
+                } elseif (WhmcsCatalogue::signNetProductsSelling($package->packageId) !== []) {
+                    $archived[$package->packageId] = $label . ' (archived)';
                 }
             }
+            $options = $active + $archived;
         } catch (ApiException | \InvalidArgumentException $exception) {
             throw new \RuntimeException(ErrorText::describe($exception), 0, $exception);
         }

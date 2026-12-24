@@ -17,10 +17,23 @@ final class Currencies
      */
     public static function codes(): array
     {
-        return array_map(
-            static fn (array $row): string => (string) $row['code'],
-            Rows::all(Capsule::table('tblcurrencies')->select('code')->orderByDesc('default')->orderBy('id')),
-        );
+        return self::codesExcept([]);
+    }
+
+    /**
+     * @param list<int> $currencyIds
+     *
+     * @return list<string> The codes of the other currencies, in the same order.
+     */
+    public static function codesExcept(array $currencyIds): array
+    {
+        $currencies = Capsule::table('tblcurrencies')
+            ->select('code')
+            ->whereNotIn('id', $currencyIds)
+            ->orderByDesc('default')
+            ->orderBy('id');
+
+        return array_map(static fn (array $row): string => (string) $row['code'], Rows::all($currencies));
     }
 
     /**

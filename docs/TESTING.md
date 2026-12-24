@@ -60,8 +60,8 @@ Use these values, so the messages you see match this guide.
 
 | What | Values |
 |---|---|
-| Your own packages | `QA1-START` “QA Starter”: Monthly, base price 19.00, Documents 100, Seats 5, Templates 3.<br>`QA1-PRO` “QA Pro”: Monthly, base price 49.00, Documents 500, Seats 20, Templates 10, Notarisations 20. |
-| Add-ons | `QA1-SEATS` “5 extra seats”: Monthly, 5.00 per unit, grants Seats 5.<br>`QA1-TAGS`, named `<i>QA</i> & "tags" &amp;`: Monthly, 1.00 per unit, grants Seats 1 (B10).<br>`QA1.DOT` “QA dot”: Monthly, 1.00 per unit, grants Seats 1 (B11). |
+| Your own packages | `QA1-START` “QA Starter”: Monthly, base price 19.00, Documents 100, Seats 5, Templates 3.<br>`QA1-PRO` “QA Pro”: Monthly, base price 49.00, Documents 500, Seats 20, Templates 10, Notarisations 20.<br>`QA1-YEAR` “QA Yearly”: Annually, base price 190.00, Documents 100, Seats 5 (B13). |
+| Add-ons | `QA1-SEATS` “5 extra seats”: Monthly, 5.00 per unit, grants Seats 5.<br>`QA1-TAGS`, named `<i>QA</i> & "tags" &amp;`: Monthly, 1.00 per unit, grants Seats 1 (B10).<br>`QA1.DOT` “QA dot”: Monthly, 1.00 per unit, grants Seats 1 (B11).<br>`QA1-ONCE` “QA once”: One time, 20.00 per unit, grants Documents 50 (B14). |
 | Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p17.qa1.example.com`, as each case says. Only p01 needs DNS; from its fourth day the Dashboard lists an active portal without it (C13). |
 
 ### On Sign.net staging
@@ -171,6 +171,10 @@ Use these values, so the messages you see match this guide.
 - [ ] After step 1, “Needs attention” lists “Addon setting "Primary colour" is not valid”, with “It must be a
   colour (#rrggbb). New portals ignore it until it is fixed under System Settings > Addon Modules.”
 - [ ] After step 2, the entry is gone.
+- [ ] Configure lists “Sign.net server”, “Portal support URL”, “Portal website URL”, six colours and “Low
+  allowance warning (%)”. It has no switches for a portal's features.
+- [ ] “Portal support URL” says “Left blank, they link to Sign.net's help centre or show no help link.”, and
+  “Portal website URL” says “Left blank, the emails link to the portal's own address.”
 
 **A6 · normal · Upgrading from 1.0**
 
@@ -193,12 +197,17 @@ calls the API Sign.net has retired, so on staging its calls now fail.
 
 Open Addons → Sign.net Reseller → Dashboard.
 
-- [ ] “Plan and allowance” shows “Plan: <your plan's name> (Monthly).”, then “The Used column counts” and the
-  dates from one month ago to today (UTC).
+- [ ] “Plan and allowance” shows “Plan: <your plan's name> (Monthly). This cycle began on <date> (UTC).” The
+  date is less than a month ago.
 - [ ] A table lists Documents, Seats, Templates and Notarisations under “Included”, “Allocated now”, “Used
-  outside packages”, “Remaining” and “Used”.
+  outside packages”, “Remaining”, “Used” and “Past the allowance”.
   The figures match the quota card on the console, which calls Documents “Documents sent”. “Used outside
   packages” is the card's “Also taken from your allowance” figures added together, or 0 where it shows none.
+- [ ] “Past the allowance” reads “Billed in bundles of <n>”, or “Not billed; Sign.net may refuse it”, as your
+  plan has it for each item.
+- [ ] Below the table, three notes start “Remaining is what you can still promise to portals now.”, “Used
+  outside packages is what your own team used” and “Used counts documents and notarisations since the cycle
+  began.”
 - [ ] “API key” shows “Environment: Test”, since a staging key starts `snk_test_`, and all three scopes read
   “Granted”.
 - [ ] “Needs attention” says “Nothing needs your attention.”
@@ -214,8 +223,10 @@ Open Addons → Sign.net Reseller → Dashboard.
 2. Click “Create package”.
 3. Create `QA1-PRO` the same way, with the values from [Test data](#test-data).
 
-- [ ] Below the items, the form says “Leave Included blank to leave an item out. A portal given no
-  notarisations notarises from your own pool instead, and you are billed what it uses.”
+- [ ] Below the items, the form says that documents and notarisations are given “for each cycle of your own
+  Sign.net plan, which is billed monthly, whatever billing cycle the package has”. It also says that the
+  portal's owner takes one seat, to “expect about one notarisation per document”, and that the overage bundles
+  “are a note for yourself”.
 - [ ] Each shows “Package QA1-START was created in Sign.net.” (or QA1-PRO).
 - [ ] The list shows the codes in upper case, “Monthly”, the base price with its currency, and “Active”.
 - [ ] Above the list, “<n> of 100 packages used, <m> of them archived. Archived packages still count, and
@@ -231,11 +242,14 @@ Create another package with code `QA1-START`.
 
 **B4 · high · Edit a package**
 
-1. On QA1-START, click “Edit”, change the Description, and click “Save changes”.
+1. On QA1-START, click “Edit”, change the Description to two lines of text that fill the field (it takes 1,024
+   characters), and click “Save changes”.
 2. Click “Edit” again, and click “Save changes” without changing anything.
 3. Click “Edit” again, set Included Seats to `10000001`, and click “Save changes”. Then click “Cancel”.
 
 - [ ] The edit form says “Code QA1-START, priced in <currency>, billed monthly. These cannot change.”
+- [ ] It also says “No portal holds this package now. New quantities only reach portals given the package
+  afterwards: a portal that already holds it keeps the ones it was given, from cycle to cycle.”
 - [ ] Step 1 says “Package QA1-START was saved.”
 - [ ] Step 2 says “Nothing was changed.”
 - [ ] Step 3 says “Included seats can be at most 10,000,000.”, and QA1-START still includes 5 seats.
@@ -277,11 +291,14 @@ On QA1-PRO, click “Archive”, then “WHMCS product”. Go back to packages a
 
 **B7 · high · Link an existing product**
 
-1. Create a product by hand in your product group, named “QA Pro”, with no module and a Monthly price of 49.00.
+1. Create two products by hand in your product group: “QA Pro”, with no module and a Monthly price of 49.00, and
+   “QA Other”, with the module “Auto Release”.
 2. On QA1-PRO, click “WHMCS product”. Under “Or link an existing product”, choose “QA Pro (#<id>)” and
    click “Link product”.
 3. Open the product. Set its server group to the one from A2 (linking leaves this alone), and save.
+4. Delete QA Other.
 
+- [ ] The list in step 2 offers QA Starter and QA Pro, but not QA Other.
 - [ ] It says “WHMCS product #<id> now sells package QA1-PRO through Sign.net.”
 - [ ] The product now uses “Sign.net Private Label” with “QA Pro (QA1-PRO)” selected. It has gained the
   “Portal address” and “Portal name” fields, and its price is unchanged.
@@ -296,6 +313,10 @@ On QA1-PRO, click “Archive”, then “WHMCS product”. Go back to packages a
    - Granted per unit: Seats 5.
 2. Click “Create add-on”.
 
+- [ ] Under “Billing cycle”, the form says “It cannot be changed later. WHMCS can sell a one-time add-on only on
+  one-time products, and any other only on recurring ones.”
+- [ ] Below the items, the form says that documents and notarisations are given “for each cycle of your own
+  Sign.net plan, which is billed monthly, whatever billing cycle the add-on has”.
 - [ ] It says “Add-on QA1-SEATS was created in Sign.net.”, and the list shows “5.00 <currency>” and
   “Active”.
 
@@ -366,7 +387,93 @@ On QA1-SEATS, click “Configurable option”, set “Maximum quantity” to 0, 
   page says “Maximum quantity must be a whole number, 1 or more.”
 - [ ] In WHMCS, the option `addon_QA1-SEATS|5 extra seats` still has maximum 10.
 
-**B13 · normal · The Dashboard without Sign.net**
+**B13 · high · A package billed on another cycle than your plan**
+
+1. Go to Packages → “New package”, and create `QA1-YEAR` with the values from [Test data](#test-data).
+2. Click “Edit” on QA1-YEAR, then “Cancel”. Do the same on QA1-START.
+
+- [ ] Step 1 says “Package QA1-YEAR was created in Sign.net.” and, as a warning, “This package is billed
+  annually, but your own Sign.net plan is billed monthly. A portal gets the package's documents and notarisations
+  once for each cycle of your plan, so set how many it should have for that whole cycle.”
+- [ ] QA1-YEAR's edit form shows the same warning, and QA1-START's shows none.
+
+**B14 · high · A one-time add-on is offered on one-time products only**
+
+1. Create the add-on `QA1-ONCE` with the values from [Test data](#test-data).
+2. Click “Configurable option” on QA1-ONCE.
+3. In WHMCS, create a hidden product named “QA Lifetime” with the module “Sign.net Private Label”, Payment Type
+   “One Time” and a price of 1.00. Click “Configurable option” on QA1-ONCE again, then on QA1-SEATS.
+4. In WHMCS, change QA Lifetime's Payment Type to “Recurring”, with a monthly price of 1.00. Click
+   “Configurable option” on QA1-SEATS, tick QA Lifetime as well, and click “Save”. Then change its Payment Type to
+   “Free”, and reload the addon's Add-ons page.
+5. Delete QA Lifetime.
+
+- [ ] In step 2, the page says “priced at 20.00 <currency> per unit, one time.” Under “Offer it on” it names no
+  product: it says “No one-time WHMCS product uses the Sign.net module yet.” and “On a recurring product, WHMCS
+  would charge this add-on's price every month, or not at all. To sell it there, create an add-on with a
+  recurring billing cycle instead.”
+- [ ] In step 3, QA1-ONCE offers “QA Lifetime (#<id>)” and nothing else. QA1-SEATS offers QA Starter and QA Pro
+  but not QA Lifetime, and says “On a one-time product, WHMCS would charge this add-on for one month only, and on
+  a free one not at all.”
+- [ ] In step 4, the Add-ons page says “WHMCS charges add-on QA1-SEATS wrongly on QA Lifetime (#<id>): an add-on
+  and its product must both be recurring, or both one-time. Untick it there.”
+
+**B15 · high · An archived add-on is not sold**
+
+1. On the addon's Add-ons page, click “Archive” on QA1-ONCE, then “Configurable option”.
+2. Go back to add-ons. Click “Archive” on QA1-SEATS, then “Configurable option”.
+3. Go back to add-ons, and click “Activate” on QA1-SEATS.
+4. In WHMCS, set the maximum of the option `addon_QA1-SEATS|5 extra seats` to 0 and save. Reload the add-ons page,
+   then click “Open its configurable option”, enter 10 and click “Save”.
+
+- [ ] Archiving says “The add-on is archived. It still counts towards your 100, and its code stays taken.”
+- [ ] In step 1, “Configurable option” offers no form, and says “Add-on QA1-ONCE is archived in Sign.net, so
+  orders for it would fail. Activate it to sell it in WHMCS.”
+- [ ] In step 2, archiving also says “Add-on QA1-SEATS is archived in Sign.net, but WHMCS still offers it on QA
+  Pro (#<id>), QA Starter (#<id>), and orders for it fail. Untick every product, or activate the add-on.” Step 3
+  takes this away.
+- [ ] In step 2, the form is there, since the option exists already. It says “This add-on is archived in
+  Sign.net, so orders for it fail. Untick every product to stop selling it, or activate the add-on.”
+- [ ] In step 4, the add-ons page says “One order can take any number of add-on QA1-SEATS: its maximum is 0, which
+  WHMCS reads as no limit. Enter a maximum and save.” After saving, it no longer does.
+
+**B16 · high · A product whose package is archived**
+
+1. On the addon's Packages page, click “Archive” on QA1-PRO, and on QA1-YEAR, which no product sells.
+2. Click “Open the product” in the warning. On Module Settings, change nothing, and save.
+3. On the product's Details tab, tick “Retired” and save. Reload the Packages page.
+4. Untick “Retired” and save. On the Packages page, click “Activate” on QA1-PRO.
+
+- [ ] Step 1 says “QA Pro (#<id>) sells package QA1-PRO, which is archived in Sign.net, so orders for it fail.
+  Retire the product on its Details tab, choose another package on its Module Settings tab, or activate the
+  package.” Nothing is said about QA1-YEAR.
+- [ ] In step 2, “Sign.net package” has “QA Pro (QA1-PRO) (archived)” selected, the last in its list, before and
+  after you save. QA1-YEAR is not in the list.
+- [ ] After step 3, the Packages page no longer warns about QA Pro.
+- [ ] After step 4, the setting reads “QA Pro (QA1-PRO)”.
+
+**B17 · high · A currency without a price**
+
+1. In WHMCS, add a second currency under System Settings → Currencies, for example EUR, and a client who pays in it.
+2. On the addon's Add-ons page, click “Configurable option” on QA1-SEATS.
+3. On its Packages page, click “WHMCS product” on QA1-PRO, and create the product “QA Currency” in your product
+   group.
+4. As the new client, open the order form of QA Starter, then of QA Currency. Do not order.
+5. On the addon, click “Open the option group” in step 2's warning. Open the option there, leave its prices in EUR
+   as they are, and save. Reload the Add-ons page. Then enter a price in EUR, save, and reload the page again.
+6. Delete QA Currency, the client and the currency.
+
+- [ ] Step 2 says “The option has no price in EUR. Enter it in the option group: Sign.net prices the add-on in
+  <currency> only.” The Add-ons page says “WHMCS has no price for add-on QA1-SEATS in EUR. Enter it in the option
+  group.”
+- [ ] Step 3 says “The product has no price in EUR. Enter it on the Pricing tab: Sign.net prices the package in
+  <currency> only.”
+- [ ] In step 4, write down what WHMCS charges for each product and for one unit of the option: its documentation
+  does not say. Report it if anything is free.
+- [ ] In step 5, the Add-ons page still names EUR after the first save. After the second, neither page of the addon
+  says that QA1-SEATS has no price.
+
+**B18 · normal · The Dashboard without Sign.net**
 
 1. Replace the server's key with `hello` and save. Open Addons → Sign.net Reseller → Dashboard.
 2. Put the full key back, save, and open the Dashboard again.
@@ -458,7 +565,8 @@ As the test client, open the service.
   as plain text, not a link.
 - [ ] “Point your domain at your portal” lists the record. Its “Copy” button changes to “Copied”.
 - [ ] “Your package: QA Starter” lists “Documents: 100”, “Seats: 10” and “Templates: 3”, with no Notarisations line
-  (QA Starter gives none, so the portal notarises from your pool), and under “Add-ons:” shows “5 extra seats × 1”.
+  (QA Starter gives none, so the portal notarises from your own allowance), and under “Add-ons:” shows “5 extra
+  seats × 1”.
 - [ ] There is no “Open portal” button.
 - [ ] Clicking “Check again” twice within a minute gives “You can check again in a minute.” the second time.
   A check that fails gives only “We could not check your portal's address right now. Please try again later.”,
@@ -769,6 +877,16 @@ p01 holds QA Pro, as its product sells.
   with QA Starter (QA1-START). Run Apply plan on the service to give it the package its product sells, or change
   the service's product.”
 - [ ] After step 5, the Dashboard no longer lists the service.
+
+**E9 · high · An edited package leaves the portals that hold it as they are**
+
+1. On the addon's Packages page, click “Edit” on QA1-PRO, set Included Documents to 600, and click “Save
+   changes”.
+2. On the p01 service, click “Apply plan”, then “Refresh from Sign.net”.
+3. Click “Edit” on QA1-PRO again, set Documents back to 500, and click “Save changes”.
+
+- [ ] In step 1, the edit form says “1 portal(s) hold this package now.”
+- [ ] After step 2, “Package” still shows “Documents 500” under “Allocated:”.
 
 ### F. Existing portals
 
@@ -1147,8 +1265,8 @@ On the p06 service, click “Allow deletion”, then run “Terminate”.
 4. On its service, change the product to QA Last 2 and save. Run “Change Package”.
 5. Terminate p13.
 
-- [ ] In step 3 the service goes Active with no hold, and Seats' “Remaining” is 0, though the portal's owner
-  has a seat already.
+- [ ] In step 3 the service goes Active with no hold, and Seats' “Remaining” is 0 with “None left” at the end of
+  its row, though the portal's owner has a seat already.
 - [ ] Step 4 succeeds, and “Refresh from Sign.net” then shows “QA Last 2 (QA1-LAST2)”.
 - [ ] After step 5, Seats' “Remaining” is S again.
 
@@ -1233,12 +1351,15 @@ fails, the assumption is probably what broke.
 | Custom fields reach the module HTML-encoded, so it decodes them | C5 and C9: the typed `&amp;` survives. If WHMCS does not encode, it arrives as `&`. |
 | WHMCS keeps configurable option names HTML-encoded, and its order form and cart print them as stored | B10: the name shows exactly as typed. If WHMCS escaped what it prints, it would show `&lt;i&gt;` and `&amp;amp;`. |
 | Cart custom fields are keyed by field id | C1: the typed address is the one checked |
+| WHMCS keeps no value in `tblproducts.servertype` for a product with no module | B7: the list offers QA Pro |
 | `check_token('WHMCS.admin.default')` refuses a stale token | I2 |
 | The columns of `tblcustomfields`, `tblemailtemplates`, `tblproductconfig*` and `tblpricing` | A1 (the template), B6 and B7 (fields and pricing), B9 (the option group) |
 | `tblhosting.packageid` names the service's product, which keeps its Sign.net package in `tblproducts.configoption1` | E8 step 4: the Dashboard sees that p01 holds another package than its product sells |
 | `-1.00` marks a billing cycle a product does not offer | B6: only Monthly is offered |
 | The service page runs its module commands through `clientsservices.php` in the admin area, where WHMCS defines `ADMINAREA`, and the module queue, the cron and a payment run them from elsewhere | D6: only step 6, on the service's page, lifts the suspension |
 | WHMCS's module queue lists a Terminate the module refused, and its “Retry” runs the module's Terminate again | G7 step 3: it is refused again |
+| WHMCS keeps a product's payment type in `tblproducts.paytype`: `recurring`, `onetime` or `free` | B14 step 3: each add-on offers the right products |
+| WHMCS keeps whether a product is retired in `tblproducts.retired`, 1 or 0 | B16: the warning goes when QA Pro is retired |
 | WHMCS keeps the reason it suspended a service for in `tblhosting.suspendreason`, as it passed it to the module | D9 step 3: the Dashboard does not list the service |
 | Moving a service to another client keeps its `tblhosting.orderid` | G9 step 2: the refresh succeeds |
 
@@ -1250,7 +1371,7 @@ It also checks what the plugin assumes of Sign.net's reseller console, which it 
 | A deleted portal answers `404 ACCOUNT_GONE` and leaves the reseller's list | G4: “Portal status” reads “Deleted” |
 | Deleting a portal frees its address when the domain was never connected, and only then | G3 and G4 step 5 |
 | A taken address answers `HOST_TAKEN` | F1: “…is already in use on Sign.net…” |
-| A package that gives no notarisations leaves the portal notarising from the reseller's pool | C7: no Notarisations line |
+| A package that gives no notarisations leaves the portal notarising from the reseller's own allowance | C7: no Notarisations line |
 | Unassigning a package ends its add-ons, and they can be attached again straight away | E3: QA1-SEATS is there on the new package |
 
 The run cannot settle two assumptions, and it does not need to:

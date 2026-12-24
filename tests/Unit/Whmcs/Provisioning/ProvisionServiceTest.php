@@ -90,16 +90,17 @@ final class ProvisionServiceTest extends ModuleTestCase
     {
         Capsule::table('tbladdonmodules')->insert([
             ['module' => 'signnet_reseller', 'setting' => 'color_primary', 'value' => '#112233'],
+            // A choice an earlier version saved, for a setting the addon no longer has.
             ['module' => 'signnet_reseller', 'setting' => 'feature_stamps', 'value' => 'off'],
         ]);
         $this->queueSuccessfulCreate();
 
         $this->service()->create($this->params());
 
-        $config = $this->bodySentTo(R::PROVISION_CALL)['config'];
-        self::assertIsArray($config);
-        self::assertSame('#112233', $config['colorPrimary']);
-        self::assertFalse($config['featureStamps']);
+        self::assertSame(
+            ['domain' => 'sign.acme.test', 'appName' => 'Acme Sign', 'colorPrimary' => '#112233'],
+            $this->bodySentTo(R::PROVISION_CALL)['config'],
+        );
     }
 
     #[Test]

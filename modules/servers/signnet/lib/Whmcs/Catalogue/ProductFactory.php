@@ -44,7 +44,7 @@ final class ProductFactory
      * Makes an existing product sell the package through this module. Its over-allowance and
      * termination settings are kept when they are this module's, and default otherwise.
      *
-     * @throws CatalogueException When there is no such product.
+     * @throws CatalogueException When there is no such product, or another module provisions it.
      */
     public function link(int $productId, string $packageId): void
     {
@@ -56,8 +56,17 @@ final class ProductFactory
         if ($product === null) {
             throw new CatalogueException(sprintf('WHMCS has no product #%d.', $productId));
         }
-        // Another module's settings sit in the same positions and can hold values that read as this module's.
-        $kept = $product['servertype'] === Version::MODULE ? $product : [];
+        $module = (string) $product['servertype'];
+        if (!in_array($module, WhmcsCatalogue::LINKABLE_MODULES, true)) {
+            throw new CatalogueException(sprintf(
+                'WHMCS product #%d uses the %s module, and linking it would replace that module and its settings. '
+                . 'Choose another product, or take this one off that module in WHMCS first.',
+                $productId,
+                $module,
+            ));
+        }
+        // A product taken off another module can still hold its settings, which can read as this module's.
+        $kept = $module === Version::MODULE ? $product : [];
         $settings = ProductSettings::fromParams(['configoption1' => $packageId] + $kept);
         Capsule::table('tblproducts')
             ->where('id', $productId)

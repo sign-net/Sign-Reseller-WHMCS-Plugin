@@ -96,6 +96,17 @@ final class PriceMapperTest extends TestCase
     }
 
     #[Test]
+    public function itTellsAPriceInAnyCycleFromNone(): void
+    {
+        $none = PriceMapper::configOptionPricing(BillingCycle::MONTHLY, 0);
+
+        self::assertFalse(PriceMapper::hasPrice($none));
+        self::assertTrue(PriceMapper::hasPrice(['triennially' => '0.01'] + $none));
+        self::assertTrue(PriceMapper::hasPrice(['msetupfee' => '5.00'] + $none));
+        self::assertFalse(PriceMapper::hasPrice(['annually' => '-1.00'] + $none), 'A cycle that is not offered.');
+    }
+
+    #[Test]
     public function itRoundsAScaledUnitPriceToTheNearestMinorUnit(): void
     {
         $pricing = PriceMapper::configOptionPricing(BillingCycle::QUARTERLY, 1000);

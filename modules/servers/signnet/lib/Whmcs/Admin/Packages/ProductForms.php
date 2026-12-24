@@ -97,8 +97,8 @@ final class ProductForms
     private static function linkForm(AdminRequest $request, Package $package): string
     {
         $products = [];
-        foreach (WhmcsCatalogue::products() as $productId => $name) {
-            $products[$productId] = sprintf('%s (#%d)', $name, $productId);
+        foreach (WhmcsCatalogue::linkableProducts() as $productId => $name) {
+            $products[$productId] = CatalogueLabels::product($productId, $name);
         }
         if ($products === []) {
             return '';
@@ -106,8 +106,9 @@ final class ProductForms
         $field = AdminHtml::field(
             'Product',
             AdminHtml::select('product_id', $products, $request->post('product_id')),
-            'It switches to the Sign.net module and this package, and gains the portal address and name order '
-                . 'fields if it lacks them. Its prices are left as they are.',
+            'Your products with no module, and those already on the Sign.net module. The one you choose sells this '
+                . 'package from then on, and gains the portal address and name order fields if it lacks them. Its '
+                . 'prices are left as they are.',
         );
 
         return '<h3>Or link an existing product</h3>' . AdminHtml::form(

@@ -8,7 +8,7 @@ use SignNet\ResellerApi\Model\BillingCycle;
 use SignNet\ResellerApi\Model\ItemCode;
 
 /**
- * How the plugin's pages, the addon's and the client area's, name Sign.net's billing cycles and items.
+ * How the plugin's pages, the addon's and the client area's, name billing cycles, items and WHMCS's products.
  */
 final class CatalogueLabels
 {
@@ -35,5 +35,18 @@ final class CatalogueLabels
     public static function item(string $itemCode): string
     {
         return self::ITEMS[$itemCode] ?? $itemCode;
+    }
+
+    public static function product(int $productId, string $name): string
+    {
+        return sprintf('%s (#%d)', $name, $productId);
+    }
+
+    /**
+     * @param array<int, string> $products Id => name.
+     */
+    public static function products(array $products): string
+    {
+        return implode(', ', array_map(self::product(...), array_keys($products), $products));
     }
 }

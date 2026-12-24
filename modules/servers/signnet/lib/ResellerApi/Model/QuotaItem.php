@@ -17,6 +17,10 @@ use SignNet\ResellerApi\Internal\Payload;
  */
 final class QuotaItem
 {
+    /**
+     * @param int|null $overageBundleSize How many units past the allowance Sign.net bills together; 0 when it bills
+     *     none past it. Null when the answer does not say, as from an older Sign.net API.
+     */
     public function __construct(
         public readonly string $itemCode,
         public readonly int $includedQty,
@@ -26,6 +30,7 @@ final class QuotaItem
         public readonly int $overAllocatedBy,
         public readonly int $ownUsed,
         public readonly int $labelsBeyondAllocation,
+        public readonly ?int $overageBundleSize = null,
     ) {
     }
 
@@ -57,6 +62,7 @@ final class QuotaItem
             // An older Sign.net API reports neither, and its remaining did not count them.
             $payload->intOrNull('ownUsed') ?? 0,
             $payload->intOrNull('labelsBeyondAllocation') ?? 0,
+            $payload->intOrNull('overageBundleSize'),
         );
     }
 }
