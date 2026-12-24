@@ -1396,7 +1396,7 @@ request, which looks the same to it.
 5. Run Module Commands → “Terminate”, after “Allow deletion”.
 
 - [ ] After step 2, the service's “Needs attention” says “WHMCS shows this service Completed, so it will not
-  invoice the client for it again, but the portal is live and you are still billed for its package.”
+  invoice the client for it again, but the portal still exists and you are still billed for its package.”
 - [ ] After step 3, “Needs attention” lists “Completed in WHMCS, live in Sign.net”, with “WHMCS will not invoice
   the client for this service again, and you are still billed for its package. To go on billing the client, set the
   product's Recurring Cycles Limit to 0, then the service back to Active. To end the portal, click "Allow deletion" on

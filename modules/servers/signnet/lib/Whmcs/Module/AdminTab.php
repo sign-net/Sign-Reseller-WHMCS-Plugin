@@ -263,7 +263,7 @@ final class AdminTab
                 $whmcsStatus,
             ),
             $whmcsStatus === WhmcsServices::COMPLETED => 'WHMCS shows this service Completed, so it will not invoice '
-                . 'the client for it again, but the portal is live and you are still billed for its package.',
+                . 'the client for it again, but the portal still exists and you are still billed for its package.',
             default => null,
         };
     }

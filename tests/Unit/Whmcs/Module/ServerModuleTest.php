@@ -320,8 +320,8 @@ final class ServerModuleTest extends ModuleTestCase
         yield 'ended' => ['Fraud', 'WHMCS shows this service Fraud, but the portal still exists.'];
         yield 'paid in full' => [
             'Completed',
-            'WHMCS shows this service Completed, so it will not invoice the client for it again, but the portal is '
-                . 'live and you are still billed for its package.',
+            'WHMCS shows this service Completed, so it will not invoice the client for it again, but the portal '
+                . 'still exists and you are still billed for its package.',
         ];
     }
 
