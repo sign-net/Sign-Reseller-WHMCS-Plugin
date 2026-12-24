@@ -38,8 +38,6 @@ final class CurlTransportTest extends TestCase
             [PHP_BINARY, '-S', '127.0.0.1:' . $port, dirname(__DIR__, 3) . '/Fixtures/curl-router.php'],
             [0 => ['file', $nullDevice, 'r'], 1 => ['file', $nullDevice, 'w'], 2 => ['file', $nullDevice, 'w']],
             $pipes,
-            null,
-            ['PHP_CLI_SERVER_WORKERS' => '4'] + getenv(),
         );
         if (!is_resource($server)) {
             self::$skipReason = 'The PHP built-in server could not be started.';
