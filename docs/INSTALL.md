@@ -262,6 +262,10 @@ Otherwise change the service's portal address first.
 
 ## Upgrading
 
+If you have limited WHMCS's database user, as WHMCS suggests for daily use, give it back the `ALTER`, `CREATE`
+and `INDEX` privileges first. Without them the plugin cannot update its tables, and every Sign.net command fails
+with a database error until it can. Take them away again once the addon's Dashboard opens.
+
 Copy the new release's module folders over the old ones. WHMCS runs the addon's upgrade when its
 version changes, which adds any new tables or columns and never removes any. It also records the
 WHMCS order each existing link's service came from, so that a newer service WHMCS gives a deleted
