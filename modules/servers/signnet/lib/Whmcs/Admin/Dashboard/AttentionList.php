@@ -60,13 +60,12 @@ final class AttentionList
      */
     private static function problems(ServiceCase $case): array
     {
-        if ($case->hasLostItsService()) {
-            return OrphanProblems::of($case);
-        }
+        $state = $case->link->state;
 
-        return match ($case->link->state) {
-            ServiceLink::STATE_UNLINKED => [],
-            ServiceLink::STATE_TERMINATED => DeletedPortalProblems::of($case),
+        return match (true) {
+            $case->hasLostItsService() => OrphanProblems::of($case),
+            $state === ServiceLink::STATE_UNLINKED => [],
+            $state === ServiceLink::STATE_TERMINATED, $case->isMissing() => DeletedPortalProblems::of($case),
             default => [
                 ...OrderProblems::of($case),
                 ...PlanProblems::of($case),

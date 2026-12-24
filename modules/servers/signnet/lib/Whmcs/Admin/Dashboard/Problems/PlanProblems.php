@@ -19,7 +19,7 @@ final class PlanProblems
      */
     public static function of(ServiceCase $case): array
     {
-        if (!$case->link->isLive() || $case->isMissing() || $case->hasEnded()) {
+        if (!$case->link->isLive() || $case->hasEnded()) {
             return [];
         }
 

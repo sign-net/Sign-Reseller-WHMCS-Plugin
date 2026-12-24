@@ -25,19 +25,10 @@ final class StatusProblems
         }
 
         return array_values(array_filter([
-            $case->isMissing() ? self::missing($case) : self::mismatch($case, $case->portal()),
+            self::mismatch($case, $case->portal()),
             self::suspendedOutside($case),
             self::lastActionFailed($case),
         ]));
-    }
-
-    private static function missing(ServiceCase $case): AttentionItem
-    {
-        return $case->item('Portal missing from Sign.net', [sprintf(
-            'Sign.net no longer lists tenant %s: it was deleted, or moved to another reseller account. Open the '
-            . 'service to see which.',
-            (string) $case->link->tenantId,
-        )]);
     }
 
     private static function mismatch(ServiceCase $case, ?PrivateLabelSummary $portal): ?AttentionItem
@@ -94,13 +85,12 @@ final class StatusProblems
 
     /**
      * A termination the product's setting does not allow, or another action that failed. Another item says what
-     * matters of a portal Sign.net no longer lists, of one Sign.net lists for a service WHMCS has ended, and of a
-     * plan that was held or not applied.
+     * matters of a portal Sign.net lists for a service WHMCS has ended, and of a plan that was held or not applied.
      */
     private static function lastActionFailed(ServiceCase $case): ?AttentionItem
     {
         $error = $case->link->lastError;
-        if ($error === null || $case->isMissing() || ($case->hasEnded() && $case->portal() !== null)) {
+        if ($error === null || ($case->hasEnded() && $case->portal() !== null)) {
             return null;
         }
         if (TerminationGuard::isRefusal($error)) {

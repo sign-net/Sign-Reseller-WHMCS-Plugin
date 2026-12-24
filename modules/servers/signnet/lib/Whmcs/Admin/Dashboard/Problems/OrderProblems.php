@@ -40,17 +40,17 @@ final class OrderProblems
 
     /**
      * An order Sign.net refused, or one the plugin refused before asking Sign.net, as for a product without a
-     * package.
+     * package. Once an order is held, that is what it waits for.
      */
     private static function failed(ServiceCase $case): ?AttentionItem
     {
         $link = $case->link;
         $wasNeverSent = !$link->isLive()
             && $link->attemptState === ServiceLink::ATTEMPT_NONE
-            && $link->packageState !== ServiceLink::PACKAGE_HELD
             && $link->lastError !== null;
+        $hasFailed = $link->attemptState === ServiceLink::ATTEMPT_FAILED || $wasNeverSent;
 
-        return $link->attemptState === ServiceLink::ATTEMPT_FAILED || $wasNeverSent
+        return $hasFailed && $link->packageState !== ServiceLink::PACKAGE_HELD
             ? $case->item('Provisioning failed', self::lastError($case))
             : null;
     }
@@ -66,8 +66,7 @@ final class OrderProblems
                 . 'that portal. Create would make one if there is none.',
         ] : [
             ...self::lastError($case),
-            'Sign.net\'s answer never arrived. Run Create again on the service: it adopts the portal if Sign.net '
-                . 'made it.',
+            'Sign.net\'s answer never arrived. Create looks for the portal first, and adopts it if Sign.net made it.',
         ]);
     }
 

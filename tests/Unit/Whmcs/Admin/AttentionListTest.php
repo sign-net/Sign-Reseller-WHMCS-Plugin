@@ -53,6 +53,10 @@ final class AttentionListTest extends DatabaseTestCase
 
         self::assertSame(['#105 Provisioning failed', '#106 Provisioning in doubt'], self::summaries($items));
         self::assertSame(['That portal address is already in use on Sign.net.'], $items[0]->details);
+        self::assertSame([
+            'Sign.net did not confirm that the portal was created.',
+            'Sign.net\'s answer never arrived. Create looks for the portal first, and adopts it if Sign.net made it.',
+        ], $items[1]->details);
     }
 
     #[Test]
@@ -202,6 +206,21 @@ final class AttentionListTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function anOrderSignNetRefusedAndThenHeldIsListedAsHeld(): void
+    {
+        $this->service(139, 'Pending', [
+            'attemptState' => ServiceLink::ATTEMPT_FAILED,
+            'packageState' => ServiceLink::PACKAGE_HELD,
+            'heldWarnings' => ['seats: 10 needed, 4 left (6 over)'],
+            'lastError' => 'Held: this goes past your Sign.net allowance.',
+        ]);
+
+        $items = (new AttentionList())->build([], []);
+
+        self::assertSame(['#139 Order held: it would go over your Sign.net allowance'], self::summaries($items));
+    }
+
+    #[Test]
     public function itListsPortalsWhoseOwnerSignNetCouldNotEmail(): void
     {
         $this->service(108, 'Active', self::live('t-108', ['ownerNotEmailedAt' => 1_900_000_000]));
@@ -320,6 +339,23 @@ final class AttentionListTest extends DatabaseTestCase
                 . 'service to see which.'],
             $items[2]->details,
         );
+    }
+
+    #[Test]
+    public function aPortalMissingFromSignNetIsListedOnceWhateverElseWasWrongWithIt(): void
+    {
+        $this->service(103, 'Suspended', self::live('t-103', [
+            'state' => ServiceLink::STATE_SUSPENDED,
+            'suspendedOutsideAt' => 1_900_000_000,
+            'packageState' => ServiceLink::PACKAGE_HELD,
+            'domainSetup' => ['attached' => false, 'records' => []],
+            'ownerNotEmailedAt' => 1_900_000_000,
+            'lastError' => 'Not deleted: deleting a portal is permanent, and this product …',
+        ]));
+
+        $items = (new AttentionList())->build([self::SERVER_ID => []], []);
+
+        self::assertSame(['#103 Portal missing from Sign.net'], self::summaries($items));
     }
 
     #[Test]

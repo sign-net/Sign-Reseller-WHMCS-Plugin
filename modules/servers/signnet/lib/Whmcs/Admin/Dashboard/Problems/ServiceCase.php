@@ -62,10 +62,10 @@ final class ServiceCase
         return $this->portals?->find((string) $this->link->tenantId);
     }
 
-    /** Whether Sign.net's list was read and does not have the link's portal. */
+    /** Whether Sign.net's list was read and does not have the portal the link manages. */
     public function isMissing(): bool
     {
-        return $this->portals !== null && $this->portal() === null;
+        return $this->link->isLive() && $this->portals !== null && $this->portal() === null;
     }
 
     /** Whether the portal is suspended, as far as Sign.net, or else the plugin, knows. */
