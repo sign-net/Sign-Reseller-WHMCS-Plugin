@@ -1005,23 +1005,27 @@ p01 holds QA Pro, as its product sells.
 - [ ] After step 2, the console says “Account provisioned: p02.qa1.example.com, on its package.”
 - [ ] The service stays Pending. Its Create failed with “p02.qa1.example.com is already in use on Sign.net, by a
   live portal or by a deleted one whose domain was connected. Ask the customer for another portal address, or use
-  "Link existing portal" if a live portal of yours has it.”
+  "Link existing portal" if a live portal of yours has it. Then run Create again.”
 - [ ] The Dashboard lists “Provisioning failed”, with the same message.
 
 **F2 · high · Link an existing portal**
 
 1. On the F1 service, set Domain to `https://p02.qa1.example.com/`, as a browser shows the address, and save. Its
    Create failed, so WHMCS has not filled the field in.
-2. Click “Link existing portal”.
-3. Click “Apply plan”.
+2. Click “Link existing portal”. Open Addons → Sign.net Reseller → Dashboard.
+3. Run “Create” on the service.
 
-- [ ] Step 2 succeeds.
-- [ ] The Username becomes the console portal's tenant id, and Domain reads `p02.qa1.example.com`.
-- [ ] The Sign.net fields show p02.
-- [ ] As the client, the service's page has the “App Name” you gave p02 in F1 as its heading.
+- [ ] Step 2 succeeds. On the service page:
+  - the Username is the console portal's tenant id, and Domain reads `p02.qa1.example.com`;
+  - the Sign.net fields show p02;
+  - “Needs attention” says “WHMCS shows this service Pending, but the portal is live. Run Create: the portal then gets
+    the package the service sells, and WHMCS activates the service and sends the client its welcome email.”
+- [ ] The Dashboard lists “Pending in WHMCS, live in Sign.net”.
 - [ ] The activity log has “Sign.net: service #<id> linked to the existing portal p02.qa1.example.com, owned by
   <owner>.”, where <owner> is the email address you gave the owner in F1.
-- [ ] Step 3 succeeds, and “Package” reads “QA Starter (QA1-START)”.
+- [ ] Step 3 succeeds: the service is Active, “Package” reads “QA Starter (QA1-START)”, the Dashboard no longer lists
+  the service, and WHMCS's “Your portal has been set up” arrives.
+- [ ] As the client, the service's page has the “App Name” you gave p02 in F1 as its heading.
 
 **F3 · normal · When linking is refused**
 
@@ -1164,7 +1168,7 @@ p01's domain was connected in C8.
 
 - [ ] Create is refused: “p01.qa1-dns.example.com is already in use on Sign.net, by a live portal or by a deleted
   one whose domain was connected. Ask the customer for another portal address, or use "Link existing portal" if a
-  live portal of yours has it.”
+  live portal of yours has it. Then run Create again.”
 
 **G4 · normal · A portal deleted outside WHMCS**
 
@@ -1531,7 +1535,7 @@ On the p06 service, click “Allow deletion”, then run “Terminate”.
 
 - [ ] After step 1, the Dashboard lists “Order held: it would go over your Sign.net allowance”.
 - [ ] After step 3, “Package” reads “QA Starter (QA1-START)”, and the Dashboard no longer says that the order is
-  held.
+  held. It lists “Pending in WHMCS, live in Sign.net” instead.
 - [ ] Step 4 deletes p24.
 
 ### I. Logs and safety

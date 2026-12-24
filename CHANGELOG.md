@@ -12,8 +12,8 @@ Notable changes to the plugin, newest first. The format follows
 - **Allow deletion**, a new button on the service page, lets one **Terminate** within an hour delete a portal
   its product protects. The button deletes nothing itself.
 - The dashboard lists more of what needs you:
-  - a live portal whose WHMCS service is Completed, Cancelled, Terminated or Fraud. The service page says so
-    too;
+  - a live portal whose WHMCS service is Completed, Cancelled, Terminated or Fraud, or still Pending, as one is after
+    **Link existing portal** until you run **Create**. The service page says so too;
   - an Active or Suspended service whose portal holds no package in Sign.net, another package than its product
     sells, or one that only Sign.net can end;
   - an active portal made more than three days ago whose address has never been seen working;

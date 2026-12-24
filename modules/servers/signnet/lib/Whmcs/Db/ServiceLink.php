@@ -142,6 +142,12 @@ final class ServiceLink
         return $this->ownerNotEmailedAt !== null && !in_array($whmcsStatus, WhmcsServices::ENDED_STATUSES, true);
     }
 
+    /** Whether the last change of plan was held or failed, so the portal may lack what its service sells. */
+    public function hasUnfinishedPlan(): bool
+    {
+        return in_array($this->packageState, [self::PACKAGE_HELD, self::PACKAGE_FAILED], true);
+    }
+
     /** The link once Sign.net reports its portal not suspended. */
     public function withoutSuspension(): self
     {

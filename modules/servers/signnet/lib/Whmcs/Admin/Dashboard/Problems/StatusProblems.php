@@ -6,7 +6,6 @@ namespace SignNet\Whmcs\Admin\Dashboard\Problems;
 
 use SignNet\ResellerApi\Model\PrivateLabelSummary;
 use SignNet\Whmcs\Admin\Dashboard\AttentionItem;
-use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\WhmcsServices;
 use SignNet\Whmcs\Provisioning\TerminationGuard;
 
@@ -45,6 +44,11 @@ final class StatusProblems
     {
         return match (true) {
             $portal === null => null,
+            $case->status === 'Pending' && !$case->link->hasUnfinishedPlan() => $case->item(
+                'Pending in WHMCS, live in Sign.net',
+                ['Run Create on the service: the portal then gets the package the service sells, and WHMCS activates '
+                    . 'the service and sends the client its welcome email.'],
+            ),
             $case->status === 'Active' && $portal->isSuspended() => $case->item(
                 'Suspended in Sign.net, Active in WHMCS',
                 ['The portal was suspended outside WHMCS, possibly by Sign.net.'],
@@ -105,12 +109,7 @@ final class StatusProblems
                 ...($case->isSuspended() ? [] : ['Its users can still sign in. Suspending the service stops that.']),
             ]);
         }
-        $isAboutThePlan = in_array(
-            $case->link->packageState,
-            [ServiceLink::PACKAGE_HELD, ServiceLink::PACKAGE_FAILED],
-            true,
-        );
 
-        return $isAboutThePlan ? null : $case->item('Last action failed', [$error]);
+        return $case->link->hasUnfinishedPlan() ? null : $case->item('Last action failed', [$error]);
     }
 }

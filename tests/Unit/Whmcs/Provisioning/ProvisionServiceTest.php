@@ -35,7 +35,7 @@ final class ProvisionServiceTest extends ModuleTestCase
 
     private const TAKEN = 'sign.acme.test is already in use on Sign.net, by a live portal or by a deleted one whose '
         . 'domain was connected. Ask the customer for another portal address, or use "Link existing portal" if a live '
-        . 'portal of yours has it.';
+        . 'portal of yours has it. Then run Create again.';
 
     /** The client's email address once changed since an earlier call gave ada@acme.test. */
     private const NEW_EMAIL = ['clientsdetails' => ['email' => 'ada.new@acme.test']];

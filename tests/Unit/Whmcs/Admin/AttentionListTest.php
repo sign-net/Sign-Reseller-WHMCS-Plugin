@@ -405,6 +405,28 @@ final class AttentionListTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function itListsLivePortalsWhoseServiceWhmcsNeverActivated(): void
+    {
+        $this->service(148, 'Pending', self::live('t-148'));
+        $this->service(149, 'Pending', self::live('t-149', ['packageState' => ServiceLink::PACKAGE_HELD]));
+
+        $items = (new AttentionList())->build(self::listed(
+            self::label('t-148', TenantStatus::ACTIVE),
+            self::label('t-149', TenantStatus::ACTIVE),
+        ), []);
+
+        self::assertSame([
+            '#148 Pending in WHMCS, live in Sign.net',
+            '#149 Order held: it would go over your Sign.net allowance',
+        ], self::summaries($items));
+        self::assertSame(
+            ['Run Create on the service: the portal then gets the package the service sells, and WHMCS activates the '
+                . 'service and sends the client its welcome email.'],
+            $items[0]->details,
+        );
+    }
+
+    #[Test]
     public function itListsLivePortalsWhmcsWillNotInvoiceAgain(): void
     {
         $this->service(115, 'Completed', self::live('t-115'));

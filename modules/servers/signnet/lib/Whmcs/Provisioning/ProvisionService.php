@@ -481,7 +481,7 @@ final class ProvisionService
         return $this->fail($link->with(['attemptState' => ServiceLink::ATTEMPT_FAILED]), sprintf(
             '%s is already in use on Sign.net, by a live portal or by a deleted one whose domain was connected. Ask '
             . 'the customer for another portal address, or use "Link existing portal" if a live portal of yours '
-            . 'has it.',
+            . 'has it. Then run Create again.',
             $link->hostname,
         ));
     }

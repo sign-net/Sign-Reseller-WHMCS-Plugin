@@ -294,8 +294,8 @@ final class ServerModuleTest extends ModuleTestCase
     }
 
     #[Test]
-    #[DataProvider('statusesWhmcsNoLongerBills')]
-    public function theAdminTabSaysWhenWhmcsNoLongerBillsAServiceWhosePortalIsLive(string $status, string $text): void
+    #[DataProvider('statusesThatDoNotFitALivePortal')]
+    public function theAdminTabSaysWhenAServicesStatusDoesNotFitItsLivePortal(string $status, string $text): void
     {
         $this->insertService(self::SERVICE_ID, $status);
         $this->linkPortal();
@@ -310,14 +310,35 @@ final class ServerModuleTest extends ModuleTestCase
     /**
      * @return iterable<string, array{string, string}>
      */
-    public static function statusesWhmcsNoLongerBills(): iterable
+    public static function statusesThatDoNotFitALivePortal(): iterable
     {
+        yield 'not activated' => [
+            'Pending',
+            'WHMCS shows this service Pending, but the portal is live. Run Create: the portal then gets the package '
+                . 'the service sells, and WHMCS activates the service and sends the client its welcome email.',
+        ];
         yield 'ended' => ['Fraud', 'WHMCS shows this service Fraud, but the portal still exists.'];
         yield 'paid in full' => [
             'Completed',
             'WHMCS shows this service Completed, so it will not invoice the client for it again, but the portal is '
                 . 'live and you are still billed for its package.',
         ];
+    }
+
+    #[Test]
+    public function theAdminTabLeavesAPendingServiceWhosePlanIsHeldToItsApproval(): void
+    {
+        $this->insertService();
+        $this->linkPortal();
+        $link = $this->links->find(self::SERVICE_ID);
+        self::assertNotNull($link);
+        $this->links->save($link->with(['packageState' => ServiceLink::PACKAGE_HELD, 'lastError' => 'Held: …']));
+        $this->queueToken();
+        $this->transport->queueData(R::label(self::ACTIVE));
+
+        $fields = signnet_AdminServicesTabFields($this->params());
+
+        self::assertSame('Held: …', strip_tags($fields['Needs attention']));
     }
 
     #[Test]

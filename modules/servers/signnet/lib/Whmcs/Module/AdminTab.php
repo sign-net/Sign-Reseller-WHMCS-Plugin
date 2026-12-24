@@ -227,6 +227,10 @@ final class AdminTab
         if ($link->lastError !== null && ($allowance === null || !TerminationGuard::isRefusal($link->lastError))) {
             $items[] = $link->lastError;
         }
+        if ($whmcsStatus === 'Pending' && $link->isLive() && !$link->hasUnfinishedPlan()) {
+            $items[] = 'WHMCS shows this service Pending, but the portal is live. Run Create: the portal then gets the '
+                . 'package the service sells, and WHMCS activates the service and sends the client its welcome email.';
+        }
         if ($link->awaitsOwnerInvite($whmcsStatus)) {
             $items[] = 'The portal was created, but Sign.net could not send its owner the set-password email. Click '
                 . '"Resend owner invite".';
