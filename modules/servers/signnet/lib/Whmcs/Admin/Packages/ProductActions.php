@@ -96,6 +96,7 @@ final class ProductActions
                 'configoption1' => $package->packageId,
                 'configoption2' => $request->post('over_allowance'),
                 'configoption3' => $request->post('termination'),
+                'configoption4' => $request->post('usage'),
             ]),
             EmailTemplateInstaller::install(),
         );

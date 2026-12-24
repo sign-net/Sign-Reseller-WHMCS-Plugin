@@ -46,6 +46,7 @@ final class ServerModuleTest extends ModuleTestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->usageWasJustRead();
         $this->links = new ServiceRepository();
     }
 
@@ -54,7 +55,12 @@ final class ServerModuleTest extends ModuleTestCase
     {
         self::assertSame('Sign.net Private Label', signnet_MetaData()['DisplayName']);
         self::assertSame(
-            ['Sign.net package', 'Orders over the allowance', 'Automated termination'],
+            [
+                'Sign.net package',
+                'Orders over the allowance',
+                'Automated termination',
+                'Usage',
+            ],
             array_keys(signnet_ConfigOptions()),
         );
         self::assertSame('signnet_PackageLoader', signnet_ConfigOptions()['Sign.net package']['Loader']);

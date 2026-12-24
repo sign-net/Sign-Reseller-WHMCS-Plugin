@@ -518,6 +518,7 @@ final class PackagesPageTest extends AdminPageTestCase
             'server_group_id' => '',
             'over_allowance' => 'auto',
             'termination' => 'never',
+            'usage' => 'charged',
         ]);
 
         $expected = [
@@ -527,6 +528,7 @@ final class PackagesPageTest extends AdminPageTestCase
             'configoption1' => 'pkg-1',
             'configoption2' => 'auto',
             'configoption3' => 'never',
+            'configoption4' => 'charged',
         ];
         self::assertSame($expected, array_intersect_key(WhmcsFake::$apiCalls[0]['values'], $expected));
         self::assertStringContainsString('<a href="configproducts.php?action=edit&amp;id=42">', $html);

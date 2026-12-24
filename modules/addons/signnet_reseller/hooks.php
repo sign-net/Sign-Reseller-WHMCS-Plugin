@@ -2,8 +2,8 @@
 
 /**
  * Sign.net Reseller addon hooks: checkout validation of portal addresses, the welcome email's merge
- * fields, a warning when a service is deleted whose portal is live, or may exist, and a check of new
- * portals' addresses whenever WHMCS's cron runs.
+ * fields, a warning when a service is deleted whose portal is live, or may exist, and what WHMCS's cron
+ * does for portals: it checks new addresses and reads what portals used.
  *
  * WHMCS loads this file on every page while the addon is active; each hook hands over to a class in
  * SignNet\Whmcs\Hooks, and HookGuard keeps a plugin failure from breaking the page.
@@ -69,11 +69,14 @@ add_hook(
 );
 
 add_hook('AfterCronJob', 1, static function (): void {
-    \SignNet\Whmcs\Hooks\HookGuard::run(
-        'AfterCronJob',
+    $tasks = [
+        static fn () => (new \SignNet\Whmcs\Hooks\HourlyUsage())->read(),
         static fn () => (new \SignNet\Whmcs\Hooks\AddressCheck())->run(),
-        null,
-    );
+        static fn () => \SignNet\Whmcs\Db\Cache::prune(),
+    ];
+    foreach ($tasks as $task) {
+        \SignNet\Whmcs\Hooks\HookGuard::run('AfterCronJob', $task, null);
+    }
 });
 
 add_hook(

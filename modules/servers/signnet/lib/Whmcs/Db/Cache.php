@@ -66,6 +66,16 @@ final class Cache
     }
 
     /**
+     * Deletes what expired an hour ago or more. Some of it names people, and nothing reads it again. What ended just
+     * now may be claimed again this very moment, which can end in a deadlock.
+     */
+    public static function prune(): void
+    {
+        $longExpired = Capsule::table(Schema::CACHE)->where('expires_at', '<', time() - 3_600);
+        self::attempt(static fn (): int => $longExpired->delete());
+    }
+
+    /**
      * @template T
      *
      * @param \Closure(): T $statement

@@ -26,6 +26,7 @@ final class PagePatienceTest extends ModuleTestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->usageWasJustRead();
         $this->insertService(self::SERVICE_ID, 'Active');
         $this->linkPortal();
     }

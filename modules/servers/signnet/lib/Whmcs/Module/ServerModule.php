@@ -32,6 +32,7 @@ use SignNet\Whmcs\Support\ErrorText;
 use SignNet\Whmcs\Support\Html;
 use SignNet\Whmcs\Support\RequestOrigin;
 use SignNet\Whmcs\Support\Settings;
+use SignNet\Whmcs\Usage\UsageReader;
 use SignNet\Whmcs\Version;
 use WHMCS\Service\Addon;
 
@@ -63,6 +64,9 @@ final class ServerModule
         'approveOverAllowance',
     ];
 
+    /** What the portals used is read for all of them at once, so not for every click. */
+    private const USAGE_REFRESH_SECONDS = 60;
+
     /**
      * @return array<string, mixed>
      */
@@ -74,6 +78,8 @@ final class ServerModule
             'RequiresServer' => true,
             'DefaultSSLPort' => '443',
             'DefaultNonSSLPort' => '80',
+            // Which field of a service names its portal in what UsageMetrics answers.
+            'ListAccountsUniqueIdentifierField' => 'username',
         ];
     }
 
@@ -107,6 +113,14 @@ final class ServerModule
                 'Description' => 'When Terminate may delete a portal, whoever runs it. Deleting cannot be undone, '
                     . 'and an address whose domain was connected can never be used again. "Allow deletion" on the '
                     . 'service page lets one Terminate through that this setting refuses.',
+            ],
+            'Usage' => [
+                'Type' => 'dropdown',
+                'Options' => ProductSettings::USAGE_CHOICES,
+                'Default' => ProductSettings::USAGE_HIDDEN,
+                'SimpleMode' => true,
+                'Description' => 'Whether customers see how much of their package their portal has used. To charge for '
+                    . 'use past the package, choose the last, then turn on and price the metrics on this page.',
             ],
         ];
     }
@@ -270,7 +284,7 @@ final class ServerModule
         $work = static fn (): string => match ($action) {
             'applyPlan' => self::provisioning($params)->applyPlan($params),
             'approveOverAllowance' => self::approveOverAllowance($params),
-            'refresh' => $portal()->refresh($params),
+            'refresh' => self::refreshed($params, $portal()->refresh($params)),
             'retryDomainAttach' => $portal()->retryDomainAttach($params),
             'resendOwnerInvite' => $portal()->resendOwnerInvite($params),
             'allowDeletion' => $links->allowDeletion($params),
@@ -483,8 +497,22 @@ final class ServerModule
             $tenantId = (new ServiceRepository())->find((int) $params['serviceid'])?->tenantId;
             if ($tenantId !== null) {
                 PortalCache::ofServer($params)->forget($tenantId);
+                (new UsageReader((int) ($params['serverid'] ?? 0)))->readSoon();
             }
         }
+    }
+
+    /**
+     * "Refresh from Sign.net" reads what the portals used too. That it could not is in the module log: the portal
+     * itself was read.
+     *
+     * @param array<string, mixed> $params
+     */
+    private static function refreshed(array $params, string $result): string
+    {
+        (new UsageReader((int) ($params['serverid'] ?? 0)))->refresh(self::USAGE_REFRESH_SECONDS);
+
+        return $result;
     }
 
     /**

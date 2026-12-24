@@ -42,6 +42,7 @@ final class ReusedServiceIdTest extends ModuleTestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->usageWasJustRead();
         $this->links = new ServiceRepository();
         $this->insertService(self::SERVICE_ID, 'Active');
         $this->links->save(new ServiceLink(
@@ -173,6 +174,7 @@ final class ReusedServiceIdTest extends ModuleTestCase
         $refused = signnet_TerminateAccount($this->newerServicesParams());
         self::assertSame([], $this->calls(), 'Sign.net is never called for another service\'s portal.');
         $service->update(['username' => self::OLD_TENANT_ID]);
+        $this->usageWasJustRead();
         $asTold = signnet_refresh($this->newerServicesParams());
 
         self::assertSame(

@@ -24,6 +24,7 @@ final class SignNetResponses
     public const TOKEN_CALL = 'POST ' . self::TOKEN_PATH;
     public const DASHBOARD_CALL = 'GET /console/dashboard';
     public const QUOTA_CALL = 'GET ' . self::API . '/billing/quota';
+    public const UTILISATION_CALL = 'GET ' . self::API . '/billing/utilisation?page=1&pageSize=100';
     public const PACKAGES_CALL = 'POST ' . self::API . '/billing/packages/search';
     public const CREATE_PACKAGE_CALL = 'POST ' . self::API . '/billing/packages';
     public const ADDONS_CALL = 'POST ' . self::API . '/billing/addons/search';
@@ -64,12 +65,14 @@ final class SignNetResponses
     /**
      * @param array<string, int> $remaining Item code => what is left of the allowance.
      * @param array<string, int> $used Item code => what the portal of label() used in the reseller's cycle.
+     * @param array<string, int> $allocatedInPeriod Item code => the most that portal was given at once in the cycle.
      *
      * @return array<string, mixed>
      */
     public static function quota(
         array $remaining = ['documents' => 1000, 'seats' => 100, 'templates' => 100, 'notarizations' => 100],
         array $used = [],
+        array $allocatedInPeriod = [],
     ): array {
         $items = [];
         foreach ($remaining as $itemCode => $left) {
@@ -88,12 +91,38 @@ final class SignNetResponses
         $portal = [
             'tenantId' => self::TENANT_ID,
             'primaryHost' => self::HOST,
-            'allocatedInPeriod' => [],
+            'allocatedInPeriod' => $allocatedInPeriod,
             'actual' => $used,
             'billed' => $used,
         ];
 
         return ['items' => $items, 'byPrivateLabel' => [$portal]] + ApiFixtures::quotaWithPlan();
+    }
+
+    /**
+     * GET billing/utilisation, listing the portal of label() and what it used in the cycle quota() is about.
+     *
+     * @param array<string, int> $used
+     * @param array<string, int> $allocated
+     * @param array<string, int> $carried
+     *
+     * @return array<string, mixed>
+     */
+    public static function utilisation(
+        array $used,
+        array $allocated = ['documents' => 100, 'seats' => 5],
+        array $carried = [],
+    ): array {
+        $answer = ApiFixtures::utilisation();
+        $answer['privateLabels'] = [[
+            'tenantId' => self::TENANT_ID,
+            'primaryHost' => self::HOST,
+            'allocated' => $allocated,
+            'used' => $used,
+            'carried' => $carried,
+        ]];
+
+        return $answer;
     }
 
     /**

@@ -32,6 +32,7 @@ final class CommandsAtOnceTest extends ModuleTestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->usageWasJustRead();
         $this->insertService(self::SERVICE_ID, 'Active');
         $this->linkPortal();
         $this->queueToken();
@@ -60,6 +61,7 @@ final class CommandsAtOnceTest extends ModuleTestCase
         $this->transport->queueData($suspension);
         $this->whileWaitingFor($call, function (): void {
             self::assertSame('success', signnet_SuspendAccount($this->params(['suspendreason' => self::REASON])));
+            $this->usageWasJustRead();
         });
 
         self::assertSame('success', $command($this->params()));

@@ -17,6 +17,10 @@ final class ProductSettings
     public const TERMINATE_ALWAYS = 'always';
     public const TERMINATE_NEVER = 'never';
 
+    public const USAGE_HIDDEN = 'hidden';
+    public const USAGE_SHOWN = 'shown';
+    public const USAGE_CHARGED = 'charged';
+
     /** The choices of each setting, as key => label. The first is what a product with nothing stored has. */
     public const OVER_ALLOWANCE_CHOICES = [
         self::OVER_ALLOWANCE_HOLD => 'Hold for approval',
@@ -29,15 +33,24 @@ final class ProductSettings
         self::TERMINATE_NEVER => 'Never',
     ];
 
+    public const USAGE_CHOICES = [
+        self::USAGE_HIDDEN => 'Not shown to customers',
+        self::USAGE_SHOWN => 'Shown to customers',
+        self::USAGE_CHARGED => 'Shown to customers, and extra use counted for charging',
+    ];
+
     /**
      * @param string|null $packageId The Sign.net package the product sells; null when none is set.
      * @param string $overAllowance What happens to an order that would take the reseller past its allowance.
      * @param string $termination When Terminate may delete the portal, whoever runs it.
+     * @param string $usage Whether customers see what their portal used, and whether use past the package is counted
+     *     for WHMCS to charge.
      */
     public function __construct(
         public readonly ?string $packageId,
         public readonly string $overAllowance = self::OVER_ALLOWANCE_HOLD,
         public readonly string $termination = self::TERMINATE_ON_CANCELLATION_REQUEST,
+        public readonly string $usage = self::USAGE_HIDDEN,
     ) {
     }
 
@@ -54,6 +67,7 @@ final class ProductSettings
             $packageId === '' ? null : $packageId,
             $choice(2, self::OVER_ALLOWANCE_CHOICES),
             $choice(3, self::TERMINATION_CHOICES),
+            $choice(4, self::USAGE_CHOICES),
         );
     }
 
@@ -86,7 +100,18 @@ final class ProductSettings
             'configoption1' => $this->packageId ?? '',
             'configoption2' => $this->overAllowance,
             'configoption3' => $this->termination,
+            'configoption4' => $this->usage,
         ];
+    }
+
+    public function showsUsage(): bool
+    {
+        return $this->usage !== self::USAGE_HIDDEN;
+    }
+
+    public function chargesExtraUse(): bool
+    {
+        return $this->usage === self::USAGE_CHARGED;
     }
 
     public function confirmsOverAllowance(): bool

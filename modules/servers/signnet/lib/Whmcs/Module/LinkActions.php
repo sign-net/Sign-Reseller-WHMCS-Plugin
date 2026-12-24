@@ -9,6 +9,7 @@ use SignNet\Whmcs\Db\ServiceRepository;
 use SignNet\Whmcs\Db\WhmcsServices;
 use SignNet\Whmcs\Provisioning\PlanException;
 use SignNet\Whmcs\Provisioning\ProvisionService;
+use SignNet\Whmcs\Usage\UsageRepository;
 
 /**
  * The service page's buttons that change only what WHMCS keeps of the service. They call nothing, so they work
@@ -58,6 +59,7 @@ final class LinkActions
         $link = ManagedPortal::link($this->links->find((int) $params['serviceid']));
         WhmcsServices::forgetPortal($link);
         $this->links->save($link->unlinked());
+        (new UsageRepository())->forget((string) $link->tenantId);
         logActivity(sprintf(
             'Sign.net: service #%d unlinked from the portal %s (tenant %s); the portal itself was not changed.',
             $link->serviceId,

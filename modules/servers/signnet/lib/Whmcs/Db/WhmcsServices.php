@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SignNet\Whmcs\Db;
 
 use SignNet\Whmcs\Provisioning\HostnameNormalizer;
+use SignNet\Whmcs\Provisioning\ProductSettings;
 use SignNet\Whmcs\Version;
 use WHMCS\Database\Capsule;
 
@@ -75,6 +76,26 @@ final class WhmcsServices
         );
 
         return $service === null ? null : ServiceIdentity::fromRow($service);
+    }
+
+    /** @return array<int, ProductSettings> The Module Settings of each Sign.net service's product, by service id. */
+    public static function productSettings(): array
+    {
+        $services = Rows::all(
+            Capsule::table('tblhosting')
+                ->join('tblproducts', 'tblproducts.id', '=', 'tblhosting.packageid')
+                ->where('tblproducts.servertype', Version::MODULE)
+                ->select(['tblhosting.id', ...array_map(
+                    static fn (string $option): string => 'tblproducts.' . $option,
+                    array_keys((new ProductSettings(null))->toConfigOptions()),
+                )]),
+        );
+        $settings = [];
+        foreach ($services as $service) {
+            $settings[(int) $service['id']] = ProductSettings::fromParams($service);
+        }
+
+        return $settings;
     }
 
     /**

@@ -152,29 +152,36 @@ final class OrderDetailsTest extends TestCase
             'configoption1' => ' pkg-1 ',
             'configoption2' => 'auto',
             'configoption3' => 'never',
+            'configoption4' => 'charged',
         ]);
 
         self::assertSame('pkg-1', $settings->packageId);
         self::assertTrue($settings->confirmsOverAllowance());
         self::assertSame(ProductSettings::TERMINATE_NEVER, $settings->termination);
+        self::assertTrue($settings->showsUsage());
+        self::assertTrue($settings->chargesExtraUse());
 
         $labels = ProductSettings::fromParams([
             'configoption2' => 'Confirm automatically',
             'configoption3' => 'Always',
+            'configoption4' => 'Shown to customers',
         ]);
         self::assertTrue($labels->confirmsOverAllowance());
         self::assertSame(ProductSettings::TERMINATE_ALWAYS, $labels->termination);
+        self::assertSame(ProductSettings::USAGE_SHOWN, $labels->usage);
 
         self::assertSame([
             'configoption1' => 'pkg-1',
             'configoption2' => 'auto',
             'configoption3' => 'never',
+            'configoption4' => 'charged',
         ], $settings->toConfigOptions());
 
         $defaults = ProductSettings::fromParams([]);
         self::assertNull($defaults->packageId);
         self::assertFalse($defaults->confirmsOverAllowance());
         self::assertSame(ProductSettings::TERMINATE_ON_CANCELLATION_REQUEST, $defaults->termination);
+        self::assertFalse($defaults->showsUsage());
     }
 
     #[Test]
@@ -194,6 +201,6 @@ final class OrderDetailsTest extends TestCase
                 self::assertSame($key, $read($label), $name);
             }
         }
-        self::assertSame(3, $position);
+        self::assertSame(4, $position);
     }
 }

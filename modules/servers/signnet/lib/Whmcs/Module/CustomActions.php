@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SignNet\Whmcs\Module;
 
 use SignNet\ResellerApi\Exception\ApiException;
+use SignNet\ResellerApi\Model\Assignment;
 use SignNet\ResellerApi\Model\DomainSetup;
 use SignNet\ResellerApi\Model\PrivateLabelSummary;
 use SignNet\ResellerApi\ResellerClient;
@@ -17,10 +18,14 @@ use SignNet\Whmcs\Provisioning\DomainState;
 use SignNet\Whmcs\Provisioning\HostnameNormalizer;
 use SignNet\Whmcs\Provisioning\InvalidOrderException;
 use SignNet\Whmcs\Provisioning\MissingOwner;
+use SignNet\Whmcs\Provisioning\OrderDetails;
+use SignNet\Whmcs\Provisioning\PlanDiff;
 use SignNet\Whmcs\Provisioning\PlanException;
 use SignNet\Whmcs\Provisioning\PortalSuspension;
+use SignNet\Whmcs\Provisioning\ProductSettings;
 use SignNet\Whmcs\Provisioning\ProvisionService;
 use SignNet\Whmcs\Provisioning\WhmcsSuspension;
+use SignNet\Whmcs\Usage\UsageRepository;
 
 /**
  * The service page's buttons that call Sign.net, and the client area's "Check again".
@@ -214,13 +219,17 @@ final class CustomActions
             'domainSetup' => DomainState::toArray($portal->domainSetup),
             'attemptState' => ServiceLink::ATTEMPT_NONE,
             'attemptAt' => null,
-            'packageState' => ServiceLink::PACKAGE_NONE,
+            'packageState' => self::holdsItsOrder($portal->package, $params)
+                ? ServiceLink::PACKAGE_ASSIGNED
+                : ServiceLink::PACKAGE_NONE,
             'heldWarnings' => [],
             'heldExcess' => null,
             'approvedAt' => null,
             'lastError' => null,
         ]);
         WhmcsServices::showPortal($link);
+        // What the portal used past its package so far is not this customer's to pay.
+        (new UsageRepository())->forget($label->tenantId);
         $this->links->takeOver($link, $deletedServices);
         logActivity(sprintf(
             'Sign.net: service #%d linked to the existing portal %s, %s.',
@@ -228,6 +237,26 @@ final class CustomActions
             $link->hostname,
             $ownerEmail === '' ? 'which has no owner account' : 'owned by ' . $ownerEmail,
         ), (int) ($params['userid'] ?? 0));
+    }
+
+    /**
+     * Whether the portal already holds the package and add-ons the service sells, so "Apply plan" has nothing to do.
+     *
+     * @param array<string, mixed> $params
+     */
+    private static function holdsItsOrder(?Assignment $held, array $params): bool
+    {
+        $ids = [];
+        foreach ($held->addons ?? [] as $addon) {
+            $ids[strtoupper($addon->code)] = $addon->addonId;
+        }
+        $ordered = [];
+        foreach (OrderDetails::addonQuantitiesFrom($params) as $code => $quantity) {
+            // An add-on the portal does not hold has no id here, and is missing under its code all the same.
+            $ordered[$ids[$code] ?? (string) $code] = $quantity;
+        }
+
+        return PlanDiff::between($held, (string) ProductSettings::fromParams($params)->packageId, $ordered)->isEmpty();
     }
 
     private function saveDomain(ServiceLink $link, DomainSetup $answer): void
