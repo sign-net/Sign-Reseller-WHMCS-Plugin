@@ -22,6 +22,7 @@ final class StoredDomainTest extends ModuleTestCase
 {
     private const NOT_ATTACHED = ['attached' => false, 'verified' => false, 'records' => [], 'note' => 'Not yet.'];
     private const ATTACHED = ['attached' => true, 'verified' => false, 'records' => [], 'note' => null];
+    private const LIVE = ['attached' => true, 'verified' => true, 'records' => [], 'note' => null];
 
     private ServiceRepository $links;
 
@@ -66,6 +67,22 @@ final class StoredDomainTest extends ModuleTestCase
         self::assertSame('Kept.', $this->link()->lastError, 'Only the domain is saved.');
     }
 
+    /**
+     * @param callable-string $page
+     */
+    #[Test]
+    #[DataProvider('pages')]
+    public function anAddressThatWasLiveIsNotTakenBackByAnAnswerThatDoesNotConfirmIt(string $page): void
+    {
+        $this->links->save($this->link()->with(['domainSetup' => self::LIVE]));
+        $this->transport->queueData(R::label(['domainSetup' => self::NOT_ATTACHED]));
+
+        $page($this->params());
+
+        self::assertSame(self::LIVE, $this->link()->domainSetup);
+        self::assertSame([], (new AttentionList())->build([], []), 'It is not listed as not attached.');
+    }
+
     #[Test]
     public function aPageThatReadsNothingNewSavesNothing(): void
     {
@@ -91,6 +108,31 @@ final class StoredDomainTest extends ModuleTestCase
         self::assertStringContainsString('DNS pending', $domain);
         self::assertSame(self::NOT_ATTACHED, $this->link()->domainSetup);
         self::assertStringContainsString('RuntimeException: The table is locked.', WhmcsFake::moduleLogText());
+    }
+
+    /**
+     * @return iterable<string, array{callable-string, array<string, mixed>}> A command, and Sign.net's answer to it.
+     */
+    public static function commandsThatAskAgain(): iterable
+    {
+        yield 'Refresh from Sign.net' => ['signnet_refresh', R::label(['domainSetup' => self::LIVE])];
+        yield 'Check again' => ['signnet_checkDomain', R::label(['domainSetup' => self::LIVE])];
+        yield 'Retry domain attach' => ['signnet_retryDomainAttach', ['domainSetup' => self::LIVE]];
+    }
+
+    /**
+     * @param callable-string $command
+     * @param array<string, mixed> $answer
+     */
+    #[Test]
+    #[DataProvider('commandsThatAskAgain')]
+    public function aCommandSavesWhatItLearnsOfTheDomain(string $command, array $answer): void
+    {
+        $this->transport->queueData($answer);
+
+        self::assertSame('success', $command($this->params()));
+
+        self::assertSame(self::LIVE, $this->link()->domainSetup);
     }
 
     /**

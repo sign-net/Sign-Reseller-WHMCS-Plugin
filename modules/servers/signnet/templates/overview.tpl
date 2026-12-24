@@ -48,9 +48,20 @@
     {/if}
 
     {if $signnet.canCheckAgain}
-        <h4>Point your domain at your portal</h4>
+        {if $signnet.isDnsUnconfirmed}
+            <h4>Your portal's DNS records</h4>
+            <p>We could not confirm your portal's DNS records just now.
+                {if $signnet.dnsRecords}If your portal does not open, check that these records are still in place.{/if}</p>
+        {else}
+            <h4>Point your domain at your portal</h4>
+            {if $signnet.dnsRecords}
+                <p>Create these records with your DNS provider. Changes can take a few hours to spread.</p>
+            {else}
+                <p>Your portal's address is not connected yet, so there are no DNS records to create. Click Check again
+                    to connect it.</p>
+            {/if}
+        {/if}
         {if $signnet.dnsRecords}
-            <p>Create these records with your DNS provider. Changes can take a few hours to spread.</p>
             <table class="table table-striped">
                 <thead>
                     <tr><th>Type</th><th>Name</th><th>Value</th><th></th></tr>
@@ -68,9 +79,6 @@
                     {/foreach}
                 </tbody>
             </table>
-        {else}
-            <p>Your portal's address is not connected yet, so there are no DNS records to create. Click Check again
-                to connect it.</p>
         {/if}
         <form method="post" action="{$signnet.checkAgainUrl|escape}">
             <input type="hidden" name="token" value="{$signnet.csrfToken|escape}">

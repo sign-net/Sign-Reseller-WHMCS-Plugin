@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace SignNet\Tests\Unit\Whmcs\Provisioning;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use SignNet\ResellerApi\Model\DomainSetup;
 use SignNet\Whmcs\Provisioning\DomainState;
 
 final class DomainStateTest extends TestCase
@@ -65,6 +67,39 @@ final class DomainStateTest extends TestCase
         self::assertFalse(DomainState::isReady($setup));
         self::assertFalse(DomainState::isReady(['attached' => false, 'verified' => true] + $setup));
         self::assertFalse(DomainState::isReady(null), 'Nothing is known of it yet.');
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>|null, array<string, mixed>, bool}> What the link holds,
+     *     what Sign.net answers, and whether the answer replaces it.
+     */
+    public static function answers(): iterable
+    {
+        $live = ['verified' => true] + self::pending(self::record('CNAME', 'sign.acme.test', 'first.example.net'));
+        $pending = self::pending(self::record('CNAME', 'sign.acme.test', 'second.example.net'));
+        $notAttached = ['attached' => false, 'note' => 'Could not read the host.'] + $pending;
+
+        yield 'the first answer' => [null, $notAttached, true];
+        yield 'an address attached since' => [$notAttached, $pending, true];
+        yield 'an address live since' => [$pending, $live, true];
+        yield 'other records for an address that got no further' => [$pending, self::pending(), true];
+        yield 'an address that was live, not confirmed now' => [$live, $pending, false];
+        yield 'an address that was live, not attached now' => [$live, $notAttached, false];
+        yield 'an address that was attached, not now' => [$pending, $notAttached, false];
+    }
+
+    /**
+     * @param array<string, mixed>|null $stored
+     * @param array<string, mixed> $answer
+     */
+    #[Test]
+    #[DataProvider('answers')]
+    public function anAnswerNeverTakesBackWhatTheAddressHasGotTo(?array $stored, array $answer, bool $replaces): void
+    {
+        self::assertEquals(
+            $replaces ? $answer : $stored,
+            DomainState::furthest($stored, DomainSetup::fromArray($answer)),
+        );
     }
 
     /**

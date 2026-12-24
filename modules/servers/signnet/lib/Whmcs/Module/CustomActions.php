@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SignNet\Whmcs\Module;
 
 use SignNet\ResellerApi\Exception\ApiException;
+use SignNet\ResellerApi\Model\DomainSetup;
 use SignNet\ResellerApi\Model\PrivateLabelSummary;
 use SignNet\ResellerApi\ResellerClient;
 use SignNet\Whmcs\Db\Cache;
@@ -49,9 +50,9 @@ final class CustomActions
     {
         $link = $this->linked($params);
         $label = PortalCache::get($this->client, $link, true);
-        $this->links->saveChanges($link, WhmcsSuspension::observe($link, PortalSuspension::of($label))->with([
-            'domainSetup' => DomainState::toArray($label->domainSetup),
-        ]));
+        // Two saves, so that a page that saved the domain meanwhile does not keep the suspension from being recorded.
+        $this->links->saveChanges($link, WhmcsSuspension::observe($link, PortalSuspension::of($label)));
+        $this->saveDomain($link, $label->domainSetup);
 
         return ProvisionService::SUCCESS;
     }
@@ -69,7 +70,7 @@ final class CustomActions
     {
         $link = $this->linked($params);
         $setup = $this->client->attachDomain((string) $link->tenantId);
-        $this->links->saveChanges($link, $link->with(['domainSetup' => DomainState::toArray($setup)]));
+        $this->saveDomain($link, $setup);
         PortalCache::forget((string) $link->tenantId);
         if (!$setup->attached) {
             return sprintf(
@@ -193,6 +194,10 @@ final class CustomActions
      * to be attached if it is not yet. Once a minute per service, whatever the outcome, so a check
      * that fails cannot be repeated any faster.
      *
+     * An address that was live is only read again: "not attached" may just mean that Sign.net could not read its
+     * hosting, and attaching what is attached changes nothing. If it really is no longer attached, the
+     * administrator has "Retry domain attach".
+     *
      * @param array<string, mixed> $params
      *
      * @throws PlanException
@@ -206,13 +211,21 @@ final class CustomActions
         }
         $link = $this->linked($params);
         $setup = PortalCache::get($this->client, $link, true)->domainSetup;
-        if (!$setup->attached) {
+        if (!$setup->attached && !DomainState::isReady($link->domainSetup)) {
             $setup = $this->client->attachDomain((string) $link->tenantId);
             PortalCache::forget((string) $link->tenantId);
         }
-        $this->links->saveChanges($link, $link->with(['domainSetup' => DomainState::toArray($setup)]));
+        $this->saveDomain($link, $setup);
 
         return ProvisionService::SUCCESS;
+    }
+
+    private function saveDomain(ServiceLink $link, DomainSetup $answer): void
+    {
+        $this->links->saveChanges(
+            $link,
+            $link->with(['domainSetup' => DomainState::furthest($link->domainSetup, $answer)]),
+        );
     }
 
     /**

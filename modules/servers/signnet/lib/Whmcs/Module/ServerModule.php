@@ -415,8 +415,9 @@ final class ServerModule
         }
         try {
             $label = PortalCache::get(ClientFactory::fromParams($params), $link);
+            self::storeDomain($links, $link, $label);
 
-            return [self::storeDomain($links, $link, $label), $label, null];
+            return [$link, $label, null];
         } catch (PrivateLabelGoneException) {
             return [(new PortalDeletion($links))->record($link, (int) ($params['userid'] ?? 0)), null, null];
         } catch (PortalUnavailableException $exception) {
@@ -429,11 +430,11 @@ final class ServerModule
     /**
      * The page is shown whether or not this can be saved: the next one tries again.
      */
-    private static function storeDomain(ServiceRepository $links, ServiceLink $link, PrivateLabel $label): ServiceLink
+    private static function storeDomain(ServiceRepository $links, ServiceLink $link, PrivateLabel $label): void
     {
-        $now = $link->with(['domainSetup' => DomainState::toArray($label->domainSetup)]);
+        $domain = DomainState::furthest($link->domainSetup, $label->domainSetup);
         try {
-            $links->saveChanges($link, $now);
+            $links->saveChanges($link, $link->with(['domainSetup' => $domain]));
         } catch (\Throwable $exception) {
             logModuleCall(
                 Version::MODULE,
@@ -442,8 +443,6 @@ final class ServerModule
                 $exception::class . ': ' . $exception->getMessage(),
             );
         }
-
-        return $now;
     }
 
     private static function forgetPortal(int $serviceId): void

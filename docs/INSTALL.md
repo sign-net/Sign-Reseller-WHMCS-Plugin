@@ -131,7 +131,8 @@ On the service's Overview in the client area:
 - the portal's name, address and state:
   - *Setting up*: there is no portal yet;
   - *DNS pending*: the portal is made, and opens once its DNS records are in place;
-  - *Active*: the portal opens at its address;
+  - *Active*: the portal opens at its address. A portal that has been live stays *Active* when Sign.net
+    cannot confirm its DNS for a while; the page then lists its DNS records to check;
   - *Suspended*: nobody can sign in to the portal;
   - *Deleted*: the portal has been deleted;
   - *Unavailable*: Sign.net could not be asked just now, so the state is not known;
@@ -153,11 +154,16 @@ suspended. The fields refresh at most once a minute. While Sign.net is rate limi
 of reach, this page and the client area wait before asking again: a minute, or as long as Sign.net
 asks, up to an hour. **Refresh from Sign.net** reads them now.
 
+*Live before; Sign.net cannot confirm its DNS right now* beside the domain means that the portal has been
+live and Sign.net no longer says so. Its DNS may have changed, or Sign.net may only be unable to read its
+hosting for a moment. If the portal does not open, check that the DNS records shown there are still in
+place, then click **Retry domain attach**.
+
 | Button | Use it when |
 |---|---|
 | **Apply plan** | The portal's package or add-ons don't match the service, for example after changing the product's package. |
 | **Approve over-allowance & retry** | An order or a change of plan is held over your allowance and you want it to go ahead. The approval covers only the run it starts, and only the figures it was held with: if that run fails, or would go further past your allowance by then, approve again. |
-| **Retry domain attach** | The domain shows *Not attached*. |
+| **Retry domain attach** | The domain shows *Not attached*, or a portal that was live no longer opens although its DNS records are in place. |
 | **Resend owner invite** | The owner's set-password link expired. Sign.net sends at most one every five minutes. |
 | **Link existing portal** | The portal already exists in Sign.net, for example one you made in the reseller console. Put its tenant id in the service's *Username* field, or its address in *Domain*, save, then click. The activity log names the portal's owner, so you can check it is the client's: linking does not change the owner. |
 | **Unlink (keeps the portal)** | This service should stop managing its portal. The portal itself is left as it is. |

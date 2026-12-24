@@ -69,6 +69,20 @@ final class CommandsAtOnceTest extends ModuleTestCase
         self::assertSame('success', signnet_UnsuspendAccount($this->params()), 'WHMCS lifts the suspension it made.');
     }
 
+    #[Test]
+    public function refreshRecordsASuspensionThoughAPageSavesTheDomainMeanwhile(): void
+    {
+        $portal = R::label(['status' => 'Suspended', 'suspendedAt' => 1_000, 'suspendedBy' => 'Reseller']);
+        $this->transport->queueData($portal);
+        $this->whileWaitingFor('GET ' . R::LABEL, function () use ($portal): void {
+            (new ServiceRepository())->save($this->link()->with(['domainSetup' => $portal['domainSetup']]));
+        });
+
+        self::assertSame('success', signnet_refresh($this->params()));
+
+        self::assertSame(ServiceLink::STATE_SUSPENDED, $this->link()->state);
+    }
+
     /**
      * @param callable-string $command
      */

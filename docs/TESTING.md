@@ -483,6 +483,23 @@ As the test client, order QA Starter again with Portal address `p01.qa1-dns.exam
 
 - [ ] Checkout refuses it: “p01.qa1-dns.example.com is already in use. Choose another portal address.”
 
+**C12 · normal · A live portal whose DNS Sign.net cannot confirm**
+
+1. Remove the DNS record you made in C8. When it no longer resolves, click “Refresh from Sign.net” on the p01
+   service.
+2. Open the service as the test client.
+3. Put the record back. When it resolves, click “Check again” as the client.
+
+- [ ] In step 1:
+  - “Domain” reads “Live before; Sign.net cannot confirm its DNS right now”, with “If the portal does not open,
+    check its DNS records, then use "Retry domain attach".” and the record you removed;
+  - the addon's Dashboard does not list the service.
+- [ ] In step 2:
+  - the Status is still “Active”, and “Open portal” and “Theme and people” are still there;
+  - “Your portal's DNS records” says “We could not confirm your portal's DNS records just now. If your portal does
+    not open, check that these records are still in place.”, and lists the record with “Check again” under it.
+- [ ] After step 3 the DNS records are gone from the page, and “Domain” reads “Live”.
+
 ### D. Suspension
 
 All on the p01 service, with the owner signed in to the portal from C9.

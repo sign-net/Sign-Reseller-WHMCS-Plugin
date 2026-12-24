@@ -47,7 +47,8 @@ final class ClientAreaView
         bool $loadFailed,
         ?string $whmcsStatus,
     ): array {
-        $state = self::state($link, $label, $loadFailed);
+        $domain = $label === null ? null : DomainState::furthest($link?->domainSetup, $label->domainSetup);
+        $state = self::state($link, $label, $loadFailed, $domain);
         $portalUrl = $link === null || $link->hostname === '' ? null : 'https://' . $link->hostname;
 
         return [
@@ -58,12 +59,6 @@ final class ClientAreaView
             'portalUrl' => $portalUrl,
             'organisationUrl' => $portalUrl === null ? null : $portalUrl . '/organisation',
             'showLinks' => $state === self::ACTIVE && $whmcsStatus === 'Active',
-            // Only a portal waiting on its DNS asks for records: a suspended one cannot be used either way.
-            'dnsRecords' => $state === self::DNS_PENDING && $label !== null
-                ? DomainState::recordsToCreate(DomainState::toArray($label->domainSetup))
-                : [],
-            // Until the address is connected there may be no records yet; checking again is what connects it.
-            'canCheckAgain' => $state === self::DNS_PENDING,
             'packageName' => $label?->package?->name,
             'addons' => self::addons($label),
             'allocated' => self::allocated($label),
@@ -72,11 +67,41 @@ final class ClientAreaView
                 'clientarea.php?action=productdetails&id=%d&modop=custom&a=checkDomain',
                 $serviceId,
             ),
+        ] + self::dns($state, $label, $domain);
+    }
+
+    /**
+     * What to do about the portal's DNS: nothing for one that is live, nor for a suspended one, which cannot be
+     * used either way.
+     *
+     * @param array<string, mixed>|null $domain The furthest the portal's address has got.
+     *
+     * @return array<string, mixed>
+     */
+    private static function dns(string $state, ?PrivateLabel $label, ?array $domain): array
+    {
+        // Live before, and Sign.net does not say so now.
+        $isUnconfirmed = $state === self::ACTIVE && $label !== null
+            && !DomainState::isReady(DomainState::toArray($label->domainSetup));
+        $isOpen = $state === self::DNS_PENDING || $isUnconfirmed;
+
+        return [
+            'isDnsUnconfirmed' => $isUnconfirmed,
+            'dnsRecords' => $isOpen ? DomainState::records($domain) : [],
+            // Until the address is connected there may be no records yet; checking again is what connects it.
+            'canCheckAgain' => $isOpen,
         ];
     }
 
-    private static function state(?ServiceLink $link, ?PrivateLabel $label, bool $loadFailed): string
-    {
+    /**
+     * @param array<string, mixed>|null $domain The furthest the portal's address has got.
+     */
+    private static function state(
+        ?ServiceLink $link,
+        ?PrivateLabel $label,
+        bool $loadFailed,
+        ?array $domain,
+    ): string {
         if ($link !== null && $link->state === ServiceLink::STATE_TERMINATED) {
             return self::DELETED;
         }
@@ -92,7 +117,7 @@ final class ClientAreaView
             return self::SUSPENDED;
         }
 
-        return $label->domainSetup->attached && $label->domainSetup->verified ? self::ACTIVE : self::DNS_PENDING;
+        return DomainState::isReady($domain) ? self::ACTIVE : self::DNS_PENDING;
     }
 
     /**

@@ -78,6 +78,21 @@ final class CheckAgainTest extends ModuleTestCase
     }
 
     #[Test]
+    public function anAddressThatWasLiveIsReadAgainButNotAttachedAgain(): void
+    {
+        $live = ['attached' => true, 'verified' => true, 'records' => [], 'note' => null];
+        $this->changeLink(['domainSetup' => $live]);
+        $this->queueToken();
+        $this->transport->queueData(R::label([
+            'domainSetup' => ['attached' => false, 'note' => 'Could not read the host.'] + $live,
+        ]));
+
+        self::assertSame('success', signnet_checkDomain($this->params()));
+        self::assertSame([...self::FIRST_CALLS, 'GET ' . R::LABEL], $this->calls());
+        self::assertSame($live, (new ServiceRepository())->find(self::SERVICE_ID)?->domainSetup);
+    }
+
+    #[Test]
     public function aCheckThatCannotReachSignNetIsToldInPlainWords(): void
     {
         $this->queueToken();

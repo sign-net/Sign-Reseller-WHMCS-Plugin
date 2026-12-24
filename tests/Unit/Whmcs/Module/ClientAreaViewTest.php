@@ -71,6 +71,63 @@ final class ClientAreaViewTest extends TestCase
     }
 
     #[Test]
+    public function aPortalThatWasLiveStaysUsableWhileSignNetCannotConfirmItsDns(): void
+    {
+        $inPlace = ['type' => 'CNAME', 'name' => 'sign.acme.test', 'value' => 'first.example.net'];
+        $guessed = ['value' => 'guess.example.net'] + $inPlace;
+        $view = self::view(
+            ['attached' => false, 'verified' => false, 'records' => [$guessed], 'note' => 'Could not read the host.'],
+            ['attached' => true, 'verified' => true, 'records' => [$inPlace], 'note' => null],
+        );
+
+        self::assertSame(['active', true], [$view['state'], $view['showLinks']]);
+        self::assertSame([true, true], [$view['isDnsUnconfirmed'], $view['canCheckAgain']]);
+        self::assertSame([$inPlace], $view['dnsRecords'], 'The records that were in place, not Sign.net\'s guess.');
+    }
+
+    #[Test]
+    public function aLivePortalAsksForNothing(): void
+    {
+        $live = [
+            'attached' => true,
+            'verified' => true,
+            'records' => [['type' => 'CNAME', 'name' => 'sign.acme.test', 'value' => 'first.example.net']],
+            'note' => null,
+        ];
+
+        $view = self::view($live, $live);
+
+        self::assertSame(['active', true], [$view['state'], $view['showLinks']]);
+        self::assertSame(
+            [false, false, []],
+            [$view['isDnsUnconfirmed'], $view['canCheckAgain'], $view['dnsRecords']],
+        );
+    }
+
+    /**
+     * What the customer sees of an active portal whose domain setup Sign.net reports as $setup, while its link
+     * holds $stored.
+     *
+     * @param array<string, mixed> $setup
+     * @param array<string, mixed> $stored
+     *
+     * @return array<string, mixed>
+     */
+    private static function view(array $setup, array $stored): array
+    {
+        $link = new ServiceLink(
+            serviceId: 7,
+            serverId: 1,
+            tenantId: 'tenant-1',
+            hostname: 'sign.acme.test',
+            domainSetup: $stored,
+        );
+        $label = PrivateLabel::fromArray(['domainSetup' => $setup, ...self::ACTIVE] + ApiFixtures::privateLabel());
+
+        return ClientAreaView::variables(7, $link, $label, false, 'Active');
+    }
+
+    #[Test]
     public function itListsOneCnamePerNameBecauseANameHoldsOnlyOne(): void
     {
         $label = PrivateLabel::fromArray(['domainSetup' => [
