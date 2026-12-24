@@ -36,6 +36,12 @@ final class WhmcsServices
         return $status === null ? null : (string) $status;
     }
 
+    /** The server the service is on now, or 0 when it is on none or no longer exists. */
+    public static function server(int $serviceId): int
+    {
+        return (int) Capsule::table('tblhosting')->where('id', $serviceId)->value('server');
+    }
+
     /** Whether the service's product sells portals with this module. */
     public static function isPortals(int $serviceId): bool
     {

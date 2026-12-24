@@ -11,6 +11,7 @@ use SignNet\Whmcs\Db\Cache;
 use SignNet\Whmcs\Db\Schema;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
+use SignNet\Whmcs\Db\WhmcsServices;
 use SignNet\Whmcs\Module\PortalCache;
 use SignNet\Whmcs\Module\PortalUnavailableException;
 use SignNet\Whmcs\Patience;
@@ -70,8 +71,9 @@ final class AddressCheck
 
     private static function check(ServiceRepository $links, ServiceLink $link): void
     {
-        $client = ClientFactory::fromServerId($link->serverId, Patience::OnePortal);
-        $label = (new PortalCache($link->serverId))->get($client, (string) $link->tenantId);
+        $serverId = WhmcsServices::server($link->serviceId);
+        $client = ClientFactory::fromServerId($serverId, Patience::OnePortal);
+        $label = (new PortalCache($serverId))->get($client, (string) $link->tenantId);
         $links->saveChanges(
             $link,
             $link->with(['domainSetup' => DomainState::furthest($link->domainSetup, $label->domainSetup)]),

@@ -88,7 +88,8 @@ final class AddressCheckTest extends ModuleTestCase
     {
         $this->portal(1);
         $this->portal(2);
-        $this->portal(3, ['serverId' => 99]);
+        $this->portal(3);
+        Capsule::table('tblhosting')->where('id', 3)->update(['server' => 99]);
         $this->queueToken();
         $this->transport->queueError(404, 'account_gone');
         $this->transport->queueData(R::label(['domainSetup' => self::LIVE]));
@@ -99,6 +100,18 @@ final class AddressCheckTest extends ModuleTestCase
         self::assertTrue(self::isReady(1) || self::isReady(2));
         $states = Capsule::table(Schema::SERVICES)->pluck('state')->all();
         self::assertCount(1, array_keys($states, ServiceLink::STATE_TERMINATED, true), 'The deletion is recorded.');
+    }
+
+    #[Test]
+    public function itAsksThroughTheServerTheServiceIsOnNow(): void
+    {
+        $this->portal(1, ['serverId' => 99]);
+        $this->queueToken();
+        $this->transport->queueData(R::label(['domainSetup' => self::LIVE]));
+
+        (new AddressCheck())->run();
+
+        self::assertTrue(self::isReady(1));
     }
 
     #[Test]
@@ -130,6 +143,7 @@ final class AddressCheckTest extends ModuleTestCase
      */
     private function portal(int $serviceId, array $overrides = []): void
     {
+        Capsule::table('tblhosting')->insert(['id' => $serviceId, 'server' => $this->serverId]);
         (new ServiceRepository())->save((new ServiceLink(
             serviceId: $serviceId,
             serverId: $this->serverId,
