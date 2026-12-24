@@ -50,7 +50,18 @@ final class HostnameClaims
 
     private static function isHeld(ServiceLink $link): bool
     {
-        return $link->isLive() || $link->attemptState === ServiceLink::ATTEMPT_UNKNOWN || self::isWaiting($link);
+        return $link->isLive() || self::isInDoubt($link) || self::isWaiting($link);
+    }
+
+    /**
+     * Whether the service's provisioning call was never answered, so it may have made a portal on the address.
+     * Create or Terminate settles that, and neither can be run on a service WHMCS has deleted: its call counts only
+     * while it may still be running, and after that Sign.net can tell whether the address is free.
+     */
+    private static function isInDoubt(ServiceLink $link): bool
+    {
+        return $link->attemptState === ServiceLink::ATTEMPT_UNKNOWN
+            && (!self::wasDeleted($link) || UnansweredCall::lastMayStillBeRunning($link));
     }
 
     /**
@@ -59,14 +70,16 @@ final class HostnameClaims
      */
     private static function isWaiting(ServiceLink $link): bool
     {
-        if ($link->state !== ServiceLink::STATE_PENDING) {
-            return false;
-        }
-        $status = WhmcsServices::status($link->serviceId);
+        return $link->state === ServiceLink::STATE_PENDING
+            && !self::wasDeleted($link)
+            && !in_array(WhmcsServices::status($link->serviceId), WhmcsServices::ENDED_STATUSES, true);
+    }
 
-        return $status !== null
-            && !in_array($status, WhmcsServices::ENDED_STATUSES, true)
-            && $link->isForOrder(WhmcsServices::orderId($link->serviceId));
+    /** Whether WHMCS has deleted the service, and perhaps given its id to a newer one. */
+    private static function wasDeleted(ServiceLink $link): bool
+    {
+        return WhmcsServices::status($link->serviceId) === null
+            || !$link->isForOrder(WhmcsServices::orderId($link->serviceId));
     }
 
     private static function isKeptByItsPortal(ServiceLink $link): bool

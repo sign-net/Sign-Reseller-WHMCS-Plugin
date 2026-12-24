@@ -1020,6 +1020,7 @@ so this case changes what the plugin recorded for a service, which looks the sam
 2. Run the statement of G10's step 4 for this service.
 3. Delete the service in WHMCS, then open Addons → Sign.net Reseller → Dashboard.
 4. On the console's Accounts list, click “Deprovision” on p17, and confirm. Open the Dashboard again.
+5. As the test client, order QA Starter on `p17.qa1.example.com` again. Terminate it when it is made.
 
 - [ ] After step 3, the activity log has “Sign.net: WHMCS service #<id> was deleted, but Sign.net never answered the
   call that was to make its portal p17.qa1.example.com, so that portal may exist. Open Addons > Sign.net Reseller:
@@ -1028,6 +1029,7 @@ so this case changes what the plugin recorded for a service, which looks the sam
   “Sign.net never answered the call that was to make its portal. It has a portal on that address which no service
   manages (tenant <id>): terminate it in Sign.net, or link it to another service.”
 - [ ] In step 4, the Dashboard no longer lists it.
+- [ ] In step 5, checkout accepts the address, and the new portal is made.
 
 ### H. The allowance
 
