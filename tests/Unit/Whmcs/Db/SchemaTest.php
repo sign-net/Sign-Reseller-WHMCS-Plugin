@@ -79,6 +79,23 @@ final class SchemaTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function itTakesAnEarlierLinksPortalToHaveBeenDeletedWhenTheLinkWasLastSaved(): void
+    {
+        VersionOneTables::createServiceTable();
+        Capsule::table(Schema::SERVICES)->insert([
+            ['updated_at' => 1_750_000_000] + VersionOneTables::serviceRow(401, ServiceLink::STATE_TERMINATED),
+            ['updated_at' => 1_750_000_000] + VersionOneTables::serviceRow(402, ServiceLink::STATE_ACTIVE),
+        ]);
+
+        Schema::install();
+        Schema::install();
+
+        $links = new ServiceRepository();
+        self::assertSame(1_750_000_000, $links->find(401)?->portalDeletedAt);
+        self::assertNull($links->find(402)?->portalDeletedAt);
+    }
+
+    #[Test]
     public function itRecordsTheOrderOfEachEarlierLinksServiceAndNoneForADeletedService(): void
     {
         VersionOneTables::createServiceTable();

@@ -108,7 +108,7 @@ Notable changes to the plugin, newest first. The format follows
   Sign.net's own sentence, which for an invalid request names the field at fault.
 - The module writes a portal's tenant id and address to its WHMCS service only when they are in the form
   Sign.net issues them. Otherwise the command says so and leaves the service's Username and Domain as they were.
-- Upgrading adds nine columns to the plugin's service table and one to its token table, and records the WHMCS
+- Upgrading adds ten columns to the plugin's service table and one to its token table, and records the WHMCS
   order of each existing link's service. WHMCS's database user needs the `ALTER`, `CREATE` and `INDEX` privileges
   for it.
 
@@ -175,6 +175,8 @@ Notable changes to the plugin, newest first. The format follows
   and the dashboard lists the portal. Such services are told apart by their order, or by their registration date
   when neither came from an order, as after an import. Nor does WHMCS's cron take a deleted service's
   cancellation request for one of the new service.
+- The cancellation request a service's portal was deleted for no longer lets **Terminate** delete the service's next
+  portal. WHMCS keeps old requests, so an overdue invoice was enough to lose a portal nobody had asked to delete.
 - A service that version 1.1.0 left on a deleted portal, because the **Create** after **Terminate** failed, gets
   its new portal from the next **Create**. If that Create was never answered, **Terminate** looks for the portal it
   may have made instead of reporting success, and the dashboard lists the service.

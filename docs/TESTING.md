@@ -1416,6 +1416,22 @@ request, which looks the same to it.
 - [ ] After step 3, p23 is gone from the console, and nobody was asked to confirm deleting a portal.
 - [ ] Step 4 deletes p22.
 
+**G16 · high · An old cancellation request, and a new portal**
+
+1. On the service whose portal G6 deleted, run “Create”. Its address is free again, because p04's domain was never
+   connected.
+2. Run “Terminate”.
+3. Run the cron as in G6.
+4. Click “Allow deletion”, then run “Terminate”.
+
+- [ ] Step 1 makes a new portal on p04.qa1.example.com, and the service is Active.
+- [ ] Step 2 is refused with “Not deleted: deleting a portal is permanent, and this product does it only after the
+  client asks to cancel. This service has no cancellation request made after <date>, when its last portal was
+  deleted. To delete the portal anyway, click "Allow deletion", then run Terminate within an hour.”, where <date> is
+  the day of G6.
+- [ ] After step 3 the console still lists p04.
+- [ ] Step 4 deletes p04.
+
 ### H. The allowance
 
 **H1 · critical · An order over the allowance is held**
@@ -1649,6 +1665,7 @@ fails, the assumption is probably what broke.
 | WHMCS keeps a service's Registration Date in `tblhosting.regdate` | G12 step 4: the refresh is refused |
 | “Cancel Order” runs the module's Terminate for an active service, and leaves the portal alone when it is refused | G15 steps 2 and 3 |
 | WHMCS keeps the day of a cancellation request in `tblcancelrequests.date` | G6: the cron deletes p04 the day it was ordered. G13 step 2: it leaves p19 alone |
+| WHMCS keeps a cancellation request after it has acted on it | G16: p04's next portal is left alone |
 | WHMCS keeps an addon's settings while its configuration names none | I5: the settings from A5 are kept |
 
 It also checks what the plugin assumes of Sign.net's reseller console, which it calls with the API key:

@@ -105,6 +105,36 @@ final class TerminationServiceTest extends ModuleTestCase
     }
 
     #[Test]
+    public function aRequestTheServicesLastPortalWasDeletedForDoesNotDeleteItsNextOne(): void
+    {
+        $this->registerServiceAndAskToCancelIt('2026-01-15', '2026-06-30 09:30:00');
+        $this->queueToken();
+        $this->transport->queueData(['status' => 'deprovisioned']);
+        $this->service()->terminate($this->params());
+        $next = $this->link()->forNewPortal()->with(['tenantId' => 'tenant-2', 'state' => ServiceLink::STATE_ACTIVE]);
+        $this->links->save($next);
+        $this->askToCancel(date('Y-m-d 23:59:59'));
+
+        $refused = $this->service()->terminate($this->params());
+        $this->askToCancel(date('Y-m-d 00:00:00', time() + 86400));
+        $this->transport->queueData(['status' => 'deprovisioned']);
+        $deleted = $this->service()->terminate($this->params());
+
+        self::assertSame(
+            'Not deleted: deleting a portal is permanent, and this product does it only after the client asks to '
+                . 'cancel. This service has no cancellation request made after ' . date('Y-m-d') . ', when its last '
+                . 'portal was deleted. To delete the portal anyway, click "Allow deletion", then run Terminate within '
+                . 'an hour.',
+            $refused,
+        );
+        self::assertSame('success', $deleted);
+        self::assertSame(
+            [...self::FIRST_CALLS, 'DELETE ' . R::LABEL, 'DELETE ' . R::LABELS . '/tenant-2'],
+            $this->calls(),
+        );
+    }
+
+    #[Test]
     public function anotherServicesCancellationRequestDeletesNothing(): void
     {
         Capsule::table('tblcancelrequests')->insert(['relid' => 202, 'reason' => 'Moving on']);
@@ -422,6 +452,11 @@ final class TerminationServiceTest extends ModuleTestCase
     {
         $this->insertService(self::SERVICE_ID, 'Active');
         Capsule::table('tblhosting')->where('id', self::SERVICE_ID)->update(['regdate' => $registeredOn]);
+        $this->askToCancel($askedAt);
+    }
+
+    private function askToCancel(string $askedAt): void
+    {
         Capsule::table('tblcancelrequests')
             ->insert(['relid' => self::SERVICE_ID, 'date' => $askedAt, 'reason' => 'Moving on']);
     }

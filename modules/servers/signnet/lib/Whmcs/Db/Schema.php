@@ -96,6 +96,7 @@ final class Schema
         self::addColumn(self::SERVICES, 'last_attempt_at', static function (Blueprint $table): void {
             $table->unsignedInteger('last_attempt_at')->nullable();
         });
+        self::addPortalDeletedAt();
     }
 
     private static function installTokens(): void
@@ -153,6 +154,24 @@ final class Schema
                 $query->select('id')->from('tblhosting')->where('domainstatus', 'Suspended');
             })
             ->update(['suspended_outside_at' => time()]);
+    }
+
+    /**
+     * When the plugin learnt that a service's last portal was deleted. A link saved as terminated before then was last
+     * saved when it was, or later.
+     */
+    private static function addPortalDeletedAt(): void
+    {
+        if (self::hasColumn(self::SERVICES, 'portal_deleted_at')) {
+            return;
+        }
+        self::addColumn(self::SERVICES, 'portal_deleted_at', static function (Blueprint $table): void {
+            $table->unsignedInteger('portal_deleted_at')->nullable();
+        });
+        Capsule::table(self::SERVICES)
+            ->where('state', ServiceLink::STATE_TERMINATED)
+            ->whereNull('portal_deleted_at')
+            ->update(['portal_deleted_at' => Capsule::connection()->raw('updated_at')]);
     }
 
     /**

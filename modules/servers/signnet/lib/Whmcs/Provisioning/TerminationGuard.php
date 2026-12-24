@@ -33,10 +33,10 @@ final class TerminationGuard
             ProductSettings::TERMINATE_NEVER => self::REFUSED . 'deleting a portal is permanent, and this product '
                 . 'never does it on its own. To delete the portal, click "Allow deletion", then run Terminate within '
                 . 'an hour.',
-            default => self::hasCancellationRequest($link->serviceId) ? null : self::REFUSED . 'deleting a portal is '
+            default => self::hasCancellationRequest($link) ? null : self::REFUSED . 'deleting a portal is '
                 . 'permanent, and this product does it only after the client asks to cancel. This service has no '
-                . 'cancellation request. To delete the portal anyway, click "Allow deletion", then run Terminate '
-                . 'within an hour.',
+                . 'cancellation request' . self::sinceItsLastPortal($link) . '. To delete the portal anyway, click '
+                . '"Allow deletion", then run Terminate within an hour.',
         };
     }
 
@@ -65,17 +65,29 @@ final class TerminationGuard
     }
 
     /**
-     * Whether the client asked to cancel this service. A request from before the service was registered is that
-     * of a deleted service, whose id WHMCS gave this one.
+     * Whether the client asked to cancel this service and its portal. A request from before the service was registered
+     * is that of a deleted service, whose id WHMCS gave this one. One from no later than the day the service lost a
+     * portal was about that one: WHMCS keeps a request it has acted on.
      */
-    private static function hasCancellationRequest(int $serviceId): bool
+    private static function hasCancellationRequest(ServiceLink $link): bool
     {
-        $requests = Capsule::table('tblcancelrequests')->where('relid', $serviceId);
-        $registeredOn = WhmcsServices::identity($serviceId)?->registeredOn;
+        $requests = Capsule::table('tblcancelrequests')->where('relid', $link->serviceId);
+        $registeredOn = WhmcsServices::identity($link->serviceId)?->registeredOn;
         if ($registeredOn !== null) {
             $requests->where('date', '>=', $registeredOn);
         }
+        if ($link->portalDeletedAt !== null) {
+            $requests->where('date', '>', date('Y-m-d 23:59:59', $link->portalDeletedAt));
+        }
 
         return $requests->exists();
+    }
+
+    private static function sinceItsLastPortal(ServiceLink $link): string
+    {
+        return $link->portalDeletedAt === null ? '' : sprintf(
+            ' made after %s, when its last portal was deleted',
+            date('Y-m-d', $link->portalDeletedAt),
+        );
     }
 }

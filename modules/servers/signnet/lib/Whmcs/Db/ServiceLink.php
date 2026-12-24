@@ -64,6 +64,8 @@ final class ServiceLink
      *     plugin last read its link; null when it had none, or it is not recorded yet.
      * @param int|null                    $lastAttemptAt When the service's latest provisioning call was sent; null
      *     before the first, and for calls an earlier version sent.
+     * @param int|null                    $portalDeletedAt When the plugin learnt that the last portal the service had
+     *     was deleted; null while it has lost none. What the client asked to cancel before then was that portal.
      */
     public function __construct(
         public readonly int $serviceId,
@@ -91,6 +93,7 @@ final class ServiceLink
         public readonly ?int $ownerNotEmailedAt = null,
         public readonly ?string $registeredOn = null,
         public readonly ?int $lastAttemptAt = null,
+        public readonly ?int $portalDeletedAt = null,
     ) {
     }
 
@@ -193,6 +196,7 @@ final class ServiceLink
             'suspendAttemptAt' => null,
             'deletionAllowedAt' => null,
             'ownerNotEmailedAt' => null,
+            'portalDeletedAt' => time(),
         ]);
     }
 
@@ -280,6 +284,7 @@ final class ServiceLink
             'owner_not_emailed_at' => $this->ownerNotEmailedAt,
             'registered_on' => $this->registeredOn,
             'last_attempt_at' => $this->lastAttemptAt,
+            'portal_deleted_at' => $this->portalDeletedAt,
         ];
     }
 
@@ -315,6 +320,7 @@ final class ServiceLink
             ownerNotEmailedAt: self::nullableInt($row['owner_not_emailed_at'] ?? null),
             registeredOn: self::nullableString($row['registered_on'] ?? null),
             lastAttemptAt: self::nullableInt($row['last_attempt_at'] ?? null),
+            portalDeletedAt: self::nullableInt($row['portal_deleted_at'] ?? null),
         );
 
         return $link->isLinked() && $link->awaitsNewPortal() ? $link->forNewPortal() : $link;

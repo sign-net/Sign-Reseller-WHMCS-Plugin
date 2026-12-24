@@ -392,9 +392,10 @@ Otherwise change the service's portal address first.
   list, or link it to the service it belongs to with **Link existing portal**. A service without an order
   also gets this message when you change its registration date while its *Username* does not hold its
   portal's tenant id. Put the tenant id there and save, and the service manages its portal again.
-- **"Not deleted: …"**, though the client asked to cancel: only a request made on or after the
-  service's registration date counts, because WHMCS may still hold one made for a deleted service
-  with the same id. Correct the registration date, then run **Terminate**.
+- **"Not deleted: …"**, though the client asked to cancel: a request counts only if it was made on or after
+  the service's registration date, and after the day the service's last portal was deleted. WHMCS keeps old
+  requests, which may be about a deleted service with the same id, or about the portal the service had
+  before. Correct the registration date if it is wrong, or click **Allow deletion**, then run **Terminate**.
 - **"The Sign.net API key lacks a scope this needs…"**: create a key with all three scopes and paste it into the
   server's Password field.
 - **"The Sign.net API key may only be used from certain addresses…"**: the key is limited to a list of
