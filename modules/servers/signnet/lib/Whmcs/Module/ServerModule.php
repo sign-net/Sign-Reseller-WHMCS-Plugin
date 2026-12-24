@@ -133,7 +133,7 @@ final class ServerModule
     {
         try {
             Schema::ensure();
-            $client = ClientFactory::fromParams($params);
+            $client = ClientFactory::fromParams($params, Patience::Page);
             $missing = array_values(array_diff(self::REQUIRED_SCOPES, $client->grantedScopes()));
             if ($missing !== []) {
                 return ['success' => false, 'error' => 'The API key lacks ' . implode(', ', $missing)

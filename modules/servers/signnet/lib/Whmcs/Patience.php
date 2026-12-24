@@ -23,8 +23,8 @@ enum Patience
     case OnePortal;
 
     /**
-     * Every other page, and the client area: a customer is not kept waiting for a slow portal, whose
-     * address and last known state the page shows anyway.
+     * Every other page, "Test Connection" and the client area: a customer is not kept waiting for a
+     * slow portal, whose address and last known state the page shows anyway.
      */
     case Page;
 

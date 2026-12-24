@@ -111,6 +111,19 @@ final class PagePatienceTest extends ModuleTestCase
     }
 
     #[Test]
+    public function testConnectionWaitsBrieflyAndOnce(): void
+    {
+        $this->queueToken();
+        $this->transport->queue(self::timedOut());
+
+        $answer = signnet_TestConnection($this->params());
+
+        self::assertFalse($answer['success']);
+        self::assertStringContainsString('Operation timed out', $answer['error']);
+        self::assertSame([[5, 10]], $this->waitsFor(R::QUOTA_CALL));
+    }
+
+    #[Test]
     public function aCommandIsGivenItsTimeAndAsksAgain(): void
     {
         $this->queueToken();
