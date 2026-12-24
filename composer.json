@@ -44,7 +44,8 @@
             "WHMCS\\": "tests/stubs/WHMCS/"
         },
         "files": [
-            "tests/stubs/functions.php"
+            "tests/stubs/functions.php",
+            "tests/stubs/uploads.php"
         ]
     },
     "config": {

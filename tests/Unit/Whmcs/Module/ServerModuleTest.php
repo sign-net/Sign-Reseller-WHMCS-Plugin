@@ -933,10 +933,9 @@ final class ServerModuleTest extends ModuleTestCase
         WhmcsSchema::setAddonSettings(['access' => '1']);
         $html = signnet_AdminServicesTabFields($this->params())['Manage the portal'];
 
-        self::assertStringContainsString(
-            'href="addonmodules.php?module=signnet_reseller&amp;page=portals&amp;action=people&amp;service=101"',
-            $html,
-        );
+        $page = 'href="addonmodules.php?module=signnet_reseller&amp;page=portals&amp;action=%s&amp;service=101"';
+        self::assertStringContainsString(sprintf($page, 'people'), $html);
+        self::assertStringContainsString(sprintf($page, 'branding'), $html);
 
         $this->links->save(new ServiceLink(self::SERVICE_ID, $this->serverId, state: ServiceLink::STATE_UNLINKED));
         self::assertArrayNotHasKey('Manage the portal', signnet_AdminServicesTabFields($this->params()));

@@ -9,18 +9,20 @@ use SignNet\Whmcs\Admin\AdminRequest;
 use SignNet\Whmcs\Admin\Page;
 
 /**
- * The Portals tab: every live portal, and the people on one.
+ * The Portals tab: every live portal, the people on one, and how one looks.
  */
 final class PortalsPage implements Page
 {
     public const PAGE = 'portals';
     public const PEOPLE = 'people';
+    public const BRANDING = 'branding';
 
     public function render(AdminRequest $request): string
     {
-        return $request->action() === self::PEOPLE
-            ? $this->portal($request)
-            : PortalTable::render($request, (new PortalList())->all());
+        return match ($request->action()) {
+            self::PEOPLE, self::BRANDING => $this->portal($request),
+            default => PortalTable::render($request, (new PortalList())->all()),
+        };
     }
 
     private function portal(AdminRequest $request): string
@@ -31,7 +33,8 @@ final class PortalsPage implements Page
             return AdminHtml::alert('warning', sprintf('Service #%d manages no live portal.', $serviceId))
                 . PortalTable::render($request, (new PortalList())->all());
         }
+        $page = $request->action() === self::PEOPLE ? new PeoplePage($portal) : new BrandingPage($portal);
 
-        return PortalHeader::render($request, $portal) . (new PeoplePage($portal))->render($request);
+        return PortalHeader::render($request, $portal) . $page->render($request);
     }
 }

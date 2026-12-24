@@ -257,6 +257,8 @@ final class ErrorTextTest extends TestCase
             // The people on a portal.
             'UNAUTHORIZED', 'DOMAIN_NOT_FOUND', 'INVALID_EMAIL', 'INVALID_NAME', 'SEAT_QUOTA_REACHED',
             'USER_NOT_FOUND', 'CANNOT_REMOVE_OWNER',
+            // Logos.
+            'INVALID_IMAGE',
         ];
         foreach ($codes as $code) {
             yield $code => [$code];

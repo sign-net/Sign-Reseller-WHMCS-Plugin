@@ -23,13 +23,17 @@ final class PortalLinks
         if ($link === null || !$link->isLive() || !Settings::load()->isAddonActivated()) {
             return [];
         }
+        $links = [];
+        foreach ([PortalsPage::PEOPLE => 'People', PortalsPage::BRANDING => 'Colours and logos'] as $action => $text) {
+            $links[] = AdminHtml::link(
+                AdminRouter::URL . '&' . http_build_query(
+                    ['page' => PortalsPage::PAGE, 'action' => $action, 'service' => $link->serviceId],
+                ),
+                $text,
+                'btn btn-default btn-sm',
+            );
+        }
 
-        return ['Manage the portal' => AdminHtml::link(
-            AdminRouter::URL . '&' . http_build_query(
-                ['page' => PortalsPage::PAGE, 'action' => PortalsPage::PEOPLE, 'service' => $link->serviceId],
-            ),
-            'People',
-            'btn btn-default btn-sm',
-        )];
+        return ['Manage the portal' => implode(' ', $links)];
     }
 }

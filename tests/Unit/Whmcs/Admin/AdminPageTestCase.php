@@ -34,14 +34,16 @@ abstract class AdminPageTestCase extends ModuleTestCase
     /**
      * @param array<string, string> $query
      * @param array<string, mixed> $form
+     * @param array<string, mixed> $files
      */
-    protected function post(array $query, array $form): string
+    protected function post(array $query, array $form, array $files = []): string
     {
         return (new AdminRouter())->render(
             ['modulelink' => self::MODULE_LINK],
             $query,
             $form + ['token' => WhmcsFake::TOKEN],
             'POST',
+            $files,
         );
     }
 }

@@ -14,12 +14,14 @@ final class AdminRequest
     /**
      * @param array<mixed> $query
      * @param array<mixed> $post
+     * @param array<mixed> $files What PHP says of the uploaded files ($_FILES).
      */
     public function __construct(
         private readonly string $moduleLink,
         private readonly string $method,
         private readonly array $query,
         private readonly array $post,
+        private readonly array $files = [],
     ) {
     }
 
@@ -29,11 +31,27 @@ final class AdminRequest
     }
 
     /**
+     * PHP drops all of a request larger than it is set to take (post_max_size).
+     */
+    public function wasTooLarge(): bool
+    {
+        return $this->isPost() && $this->post === [] && $this->files === [];
+    }
+
+    /**
      * @return array<mixed> The submitted form, for a form that reads its own fields.
      */
     public function form(): array
     {
         return $this->post;
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    public function files(): array
+    {
+        return $this->files;
     }
 
     public function page(): string

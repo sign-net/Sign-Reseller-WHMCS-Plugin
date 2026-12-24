@@ -22,6 +22,16 @@ final class Submitted
         return self::decode($fields[$name] ?? null);
     }
 
+    /**
+     * @param array<mixed> $fields
+     *
+     * @return array<mixed> The fields of a group such as colors[top_bar]; empty when there is no such group.
+     */
+    public static function group(array $fields, string $name): array
+    {
+        return is_array($fields[$name] ?? null) ? $fields[$name] : [];
+    }
+
     public static function decode(mixed $value): string
     {
         if (is_int($value)) {

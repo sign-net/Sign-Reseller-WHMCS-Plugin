@@ -41,7 +41,8 @@ final class PortalTable
                 '#' . $portal->link->serviceId,
             ) . ' ' . Html::escape($portal->whmcsStatus),
             self::used($portal),
-            AdminHtml::link(PortalHeader::peopleUrl($request, $portal), 'People', 'btn btn-default btn-sm'),
+            self::button($request, $portal, PortalsPage::PEOPLE, 'People')
+                . ' ' . self::button($request, $portal, PortalsPage::BRANDING, 'Colours and logos'),
         ];
     }
 
@@ -68,5 +69,10 @@ final class PortalTable
         return implode('<br>', $uses) . ($reading->isStale()
             ? sprintf('<br><small>Last read %s UTC</small>', gmdate('Y-m-d H:i', $reading->readAt))
             : '');
+    }
+
+    private static function button(AdminRequest $request, ListedPortal $portal, string $action, string $label): string
+    {
+        return AdminHtml::link(PortalHeader::url($request, $portal, $action), $label, 'btn btn-default btn-sm');
     }
 }

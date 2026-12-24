@@ -30,7 +30,7 @@ final class AddonConfig
         'color_primary_foreground' => 'Text on primary colour',
         'color_accent' => 'Accent colour',
         'color_accent_foreground' => 'Text on accent colour',
-        'color_app_bar_background' => 'App bar background',
+        'color_app_bar_background' => 'Top bar background',
         'color_footer_background' => 'Footer background',
     ];
 
