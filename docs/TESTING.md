@@ -177,17 +177,22 @@ Use these values, so the messages you see match this guide.
 - [ ] “Portal support URL” says “Left blank, they link to Sign.net's help centre or show no help link.”, and
   “Portal website URL” says “Left blank, the emails link to the portal's own address.”
 
-**A6 · normal · Upgrading from 1.0**
+**A6 · high · Upgrading from an earlier version**
 
-Only on a WHMCS where version 1.0 of the plugin was installed and linked to at least one portal. Version 1.0
-calls the API Sign.net has retired, so on staging its calls now fail.
+Only on a WHMCS where version 1.1.0 or 1.0 of the plugin was installed and linked to at least one portal. Version
+1.0 calls the API Sign.net has retired, so on staging its calls now fail.
 
-1. Copy this version's `modules/servers/signnet/` and `modules/addons/signnet_reseller/` over the old ones.
-2. Open Addons → Sign.net Reseller.
-3. Open a service linked under 1.0, and click “Refresh from Sign.net”.
+1. Open a linked service's page as its client, and take a screenshot.
+2. Without deactivating the addon, copy this version's `modules/servers/signnet/` and
+   `modules/addons/signnet_reseller/` over the old ones, and run WHMCS's cron.
+3. Open Addons → Sign.net Reseller.
+4. Open the linked service, and click “Refresh from Sign.net”. Open its page as the client again.
 
+- [ ] The activity log has no new line that starts with “Sign.net”.
 - [ ] The Dashboard opens and shows “Plan and allowance”.
-- [ ] The service still shows its portal, with its status read from Sign.net.
+- [ ] The service still shows its portal, with its status read from Sign.net, and its product's Module Settings tab
+  shows the choices it had.
+- [ ] The client's page shows the same portal and address as in the screenshot.
 - [ ] In the module log, the first call after a new token is “GET /console/dashboard [<id>]”, and the calls
   after it name paths under “/console/<your reseller's host>/reseller/”. No entry after the upgrade names
   “/api/v1/reseller/”.
