@@ -56,6 +56,17 @@ final class DomainStateTest extends TestCase
         self::assertSame([], DomainState::recordsToCreate(['records' => [['type' => 'A'], 'CNAME']]));
     }
 
+    #[Test]
+    public function anAddressIsReadyOnceItIsAttachedAndItsDnsIsVerified(): void
+    {
+        $setup = self::pending();
+
+        self::assertTrue(DomainState::isReady(['verified' => true] + $setup));
+        self::assertFalse(DomainState::isReady($setup));
+        self::assertFalse(DomainState::isReady(['attached' => false, 'verified' => true] + $setup));
+        self::assertFalse(DomainState::isReady(null), 'Nothing is known of it yet.');
+    }
+
     /**
      * An address Sign.net has attached, whose DNS is not in place yet.
      *

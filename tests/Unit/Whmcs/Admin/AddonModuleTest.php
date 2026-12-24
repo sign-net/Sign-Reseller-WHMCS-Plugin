@@ -104,6 +104,10 @@ final class AddonModuleTest extends DatabaseTestCase
         foreach (['{$client_name}', '{$signnet_portal_url}', '{$signnet_dns_records}', '24 hours'] as $expected) {
             self::assertStringContainsString($expected, (string) $template['message']);
         }
+        self::assertMatchesRegularExpression(
+            '/{if \$signnet_domain_ready eq "no"}\s+<p>The portal does not open yet\./',
+            (string) $template['message'],
+        );
     }
 
     #[Test]

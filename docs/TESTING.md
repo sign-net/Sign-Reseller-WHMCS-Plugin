@@ -424,6 +424,7 @@ Check the test client's mailbox, or the client's Emails tab in WHMCS.
 - [ ] WHMCS's “Your Sign.net portal is ready” names the portal `Tom & Jerry's "QA" <1> &amp;` exactly. The
   first `&` is a plain ampersand, and the typed `&amp;` is still `&amp;`, not `&`. It also gives:
   - the address https://p01.qa1-dns.example.com;
+  - that the portal does not open yet, and opens once its DNS records are in place;
   - the DNS record to create, the same as the service page lists (C3);
   - that the owner's link expires after 24 hours.
 - [ ] Sign.net's own email with the set-password link has arrived too.

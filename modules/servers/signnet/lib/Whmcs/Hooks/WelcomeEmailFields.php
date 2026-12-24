@@ -43,7 +43,7 @@ final class WelcomeEmailFields
             'signnet_portal_host' => $link->hostname,
             'signnet_owner_email' => $link->ownerEmail,
             'signnet_dns_records' => implode("\n", $records),
-            'signnet_domain_ready' => ($link->domainSetup['attached'] ?? null) === true ? 'yes' : 'no',
+            'signnet_domain_ready' => DomainState::isReady($link->domainSetup) ? 'yes' : 'no',
         ]);
     }
 }

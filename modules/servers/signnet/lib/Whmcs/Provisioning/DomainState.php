@@ -38,6 +38,16 @@ final class DomainState
     }
 
     /**
+     * Whether the portal opens at its address: Sign.net has attached it, and its DNS is verified.
+     *
+     * @param array<string, mixed>|null $stored
+     */
+    public static function isReady(?array $stored): bool
+    {
+        return ($stored['attached'] ?? null) === true && ($stored['verified'] ?? null) === true;
+    }
+
+    /**
      * The DNS records the customer still has to create: none once the DNS is verified.
      *
      * @param array<string, mixed>|null $stored

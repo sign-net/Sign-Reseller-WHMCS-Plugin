@@ -23,8 +23,8 @@ final class EmailTemplateInstaller
         <p>Your Sign.net portal <strong>{$signnet_portal_name}</strong> has been set up at
         <a href="{$signnet_portal_url}">{$signnet_portal_url}</a>.</p>
         {if $signnet_domain_ready eq "no"}
-        <p>We are still connecting {$signnet_portal_host} to Sign.net's hosting. The portal opens once that
-        is done and the DNS records below are in place.</p>
+        <p>The portal does not open yet. It opens once the DNS records for {$signnet_portal_host} are in place
+        and Sign.net has confirmed them.</p>
         {/if}
         {if $signnet_dns_records}
         <p>If you have not done so yet, create these DNS records for {$signnet_portal_host} with your DNS

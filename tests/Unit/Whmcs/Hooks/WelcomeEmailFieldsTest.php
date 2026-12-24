@@ -40,22 +40,22 @@ final class WelcomeEmailFieldsTest extends DatabaseTestCase
     }
 
     #[Test]
-    public function itListsNoDnsRecordsOnceTheDnsIsVerified(): void
+    public function itSaysTheDomainIsReadyAndListsNoRecordsOnceTheDnsIsVerified(): void
     {
         $this->savePortal(['attached' => true, 'verified' => true, 'records' => self::RECORDS]);
-
-        self::assertSame('', (new WelcomeEmailFields())->mergeFields(self::email())['signnet_dns_records']);
-    }
-
-    #[Test]
-    public function itSaysTheDomainIsReadyOnceSignNetAttachedIt(): void
-    {
-        $this->savePortal(['attached' => true, 'verified' => false, 'records' => []]);
 
         $fields = (new WelcomeEmailFields())->mergeFields(self::email());
 
         self::assertSame('yes', $fields['signnet_domain_ready']);
         self::assertSame('', $fields['signnet_dns_records']);
+    }
+
+    #[Test]
+    public function anAddressThatIsAttachedIsNotReadyUntilItsDnsIsVerified(): void
+    {
+        $this->savePortal(['attached' => true, 'verified' => false, 'records' => self::RECORDS]);
+
+        self::assertSame('no', (new WelcomeEmailFields())->mergeFields(self::email())['signnet_domain_ready']);
     }
 
     #[Test]

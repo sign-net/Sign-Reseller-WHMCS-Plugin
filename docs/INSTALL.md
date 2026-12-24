@@ -119,7 +119,7 @@ use these merge fields:
 | `{$signnet_portal_host}` | The portal address |
 | `{$signnet_owner_email}` | The owner's email, where Sign.net sends the set-password link |
 | `{$signnet_dns_records}` | The DNS records the customer still has to create, one per line. Empty once the DNS is verified |
-| `{$signnet_domain_ready}` | `yes` once the address is served, otherwise `no` |
+| `{$signnet_domain_ready}` | `yes` once the portal opens at its address: Sign.net has attached the address and verified its DNS. Until then `no` |
 
 Sign.net emails the owner a set-password link that expires after 24 hours. If it expires, use
 **Resend owner invite** on the service.
@@ -128,7 +128,13 @@ Sign.net emails the owner a set-password link that expires after 24 hours. If it
 
 On the service's Overview in the client area:
 
-- the portal's name, address and state: *Setting up*, *DNS pending*, *Active* or *Suspended*;
+- the portal's name, address and state:
+  - *Setting up*: there is no portal yet;
+  - *DNS pending*: the portal is made, and opens once its DNS records are in place;
+  - *Active*: the portal opens at its address;
+  - *Suspended*: nobody can sign in to the portal;
+  - *Deleted*: the portal has been deleted;
+  - *Unavailable*: Sign.net could not be asked just now, so the state is not known;
 - the DNS records to create with their DNS provider, each with a Copy button, and **Check again**
   (at most once a minute). A check that fails only tells the customer it could not be done; the
   reason goes to the activity log;
