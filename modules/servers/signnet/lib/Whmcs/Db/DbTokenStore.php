@@ -36,6 +36,7 @@ final class DbTokenStore implements TokenStore
             is_array($scopes) ? array_values(array_map('strval', $scopes)) : [],
             (int) $row['expires_at'],
             is_string($row['slug'] ?? null) ? $row['slug'] : null,
+            is_string($row['base_host'] ?? null) ? $row['base_host'] : null,
         );
     }
 
@@ -46,6 +47,7 @@ final class DbTokenStore implements TokenStore
             'scopes' => json_encode($token->scopes),
             'expires_at' => $token->expiresAt,
             'slug' => $token->slug,
+            'base_host' => $token->baseHost,
             'blocked_until' => null,
             'block_reason' => null,
         ]);
@@ -53,7 +55,26 @@ final class DbTokenStore implements TokenStore
 
     public function clear(string $fingerprint): void
     {
-        $this->upsert($fingerprint, ['access_token' => null, 'scopes' => null, 'expires_at' => null, 'slug' => null]);
+        $this->upsert($fingerprint, [
+            'access_token' => null,
+            'scopes' => null,
+            'expires_at' => null,
+            'slug' => null,
+            'base_host' => null,
+        ]);
+    }
+
+    /**
+     * Sign.net's own domains, as learnt with the tokens stored: one per Sign.net address, as a rule only one.
+     *
+     * @return list<string>
+     */
+    public function baseHosts(): array
+    {
+        // Whole rows, so a table the upgrade has not reached yet names none rather than fail the query.
+        $hosts = array_column(Rows::all(Capsule::table(Schema::TOKENS)), 'base_host');
+
+        return array_values(array_unique(array_filter($hosts, is_string(...))));
     }
 
     public function blockedUntil(string $fingerprint): ?int

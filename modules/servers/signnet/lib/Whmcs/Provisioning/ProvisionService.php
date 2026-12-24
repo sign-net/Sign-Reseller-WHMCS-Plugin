@@ -284,8 +284,8 @@ final class ProvisionService
     }
 
     /**
-     * Why the order cannot be provisioned now: its hostname is another service's, its package or an add-on
-     * cannot be sold, or it goes past the allowance and nobody approved that.
+     * Why the order cannot be provisioned now: its hostname is another service's or Sign.net's own, its package
+     * or an add-on cannot be sold, or it goes past the allowance and nobody approved that.
      *
      * @param array<string, mixed> $params
      */
@@ -297,6 +297,9 @@ final class ProvisionService
                 $link,
                 sprintf('Service #%d already uses %s.', $holder->serviceId, $order->hostname),
             );
+        }
+        if (SignNetDomain::covers($order->hostname)) {
+            return $this->fail($link, ErrorText::forCode(ErrorCode::HOST_UNDER_BASE));
         }
         try {
             $shortfalls = $this->converger($params)

@@ -20,7 +20,7 @@ final class SchemaTest extends DatabaseTestCase
     private const FINGERPRINT = 'f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0';
 
     #[Test]
-    public function itAddsTheSlugToATokenTableFromVersionOneAndKeepsItsToken(): void
+    public function itAddsTheConsoleToATokenTableFromVersionOneAndKeepsItsToken(): void
     {
         VersionOneTables::createTokenTable();
         Capsule::table(Schema::TOKENS)->insert([
@@ -35,10 +35,15 @@ final class SchemaTest extends DatabaseTestCase
         Schema::install();
 
         self::assertTrue(Capsule::schema()->hasColumn(Schema::TOKENS, 'slug'));
+        self::assertTrue(Capsule::schema()->hasColumn(Schema::TOKENS, 'base_host'));
         $token = (new DbTokenStore())->get(self::FINGERPRINT);
         self::assertSame(['tok-secret', null], [$token?->token, $token?->slug]);
-        (new DbTokenStore())->put(self::FINGERPRINT, new AccessToken('tok', [], 2_000_000_000, 'reseller.sign.test'));
-        self::assertSame('reseller.sign.test', (new DbTokenStore())->get(self::FINGERPRINT)?->slug);
+        (new DbTokenStore())->put(
+            self::FINGERPRINT,
+            new AccessToken('tok', [], 2_000_000_000, 'reseller.sign.test', 'sign.test'),
+        );
+        $learnt = (new DbTokenStore())->get(self::FINGERPRINT);
+        self::assertSame(['reseller.sign.test', 'sign.test'], [$learnt?->slug, $learnt?->baseHost]);
     }
 
     #[Test]

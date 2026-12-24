@@ -109,15 +109,16 @@ final class TokenProvider
     }
 
     /**
-     * Keeps the reseller's console slug with the stored token, so other processes using the key
-     * need not look it up. Without a usable stored token there is nothing to keep it with.
+     * Keeps the reseller's console slug, and Sign.net's base host, with the stored token, so other
+     * processes using the key need not look them up. Without a usable stored token there is nothing to
+     * keep them with.
      */
-    public function rememberSlug(string $slug): void
+    public function rememberConsole(string $slug, ?string $baseHost): void
     {
-        $this->store->withLock($this->fingerprint, function () use ($slug): void {
+        $this->store->withLock($this->fingerprint, function () use ($slug, $baseHost): void {
             $stored = $this->usableStoredToken();
-            if ($stored !== null && $stored->slug !== $slug) {
-                $this->store->put($this->fingerprint, $stored->withSlug($slug));
+            if ($stored !== null && [$stored->slug, $stored->baseHost] !== [$slug, $baseHost]) {
+                $this->store->put($this->fingerprint, $stored->withConsole($slug, $baseHost));
             }
         });
     }

@@ -31,28 +31,47 @@ final class DbTokenStoreTest extends DatabaseTestCase
     }
 
     #[Test]
-    public function itKeepsTheSlugWithTheToken(): void
+    public function itKeepsTheSlugAndTheBaseHostWithTheToken(): void
     {
         $store = new DbTokenStore();
 
-        $store->put(self::FINGERPRINT, new AccessToken('tok', [], 2_000_000_000, 'reseller.sign.test'));
+        $store->put(self::FINGERPRINT, new AccessToken('tok', [], 2_000_000_000, 'reseller.sign.test', 'sign.test'));
         $learnt = (new DbTokenStore())->get(self::FINGERPRINT);
         $store->put(self::FINGERPRINT, new AccessToken('tok-2', [], 2_000_000_000));
         $replaced = (new DbTokenStore())->get(self::FINGERPRINT);
 
-        self::assertSame(['reseller.sign.test', null], [$learnt?->slug, $replaced?->slug]);
+        self::assertSame(['reseller.sign.test', 'sign.test'], [$learnt?->slug, $learnt?->baseHost]);
+        self::assertSame([null, null], [$replaced?->slug, $replaced?->baseHost]);
+    }
+
+    #[Test]
+    public function itNamesEachBaseHostItsTokensWereLearntWithOnce(): void
+    {
+        $store = new DbTokenStore();
+        self::assertSame([], $store->baseHosts());
+
+        $store->put('key-1', new AccessToken('tok', [], 2_000_000_000, 'reseller.sign.test', 'sign.test'));
+        $store->put('key-2', new AccessToken('tok', [], 2_000_000_000, 'other.sign.test', 'sign.test'));
+        $store->put('key-3', new AccessToken('tok', [], 2_000_000_000));
+        $store->put('key-4', new AccessToken('tok', [], 2_000_000_000, 'reseller.stage.test', 'stage.test'));
+
+        self::assertSame(['sign.test', 'stage.test'], $store->baseHosts());
     }
 
     #[Test]
     public function itForgetsAClearedToken(): void
     {
         $store = new DbTokenStore();
-        $store->put(self::FINGERPRINT, new AccessToken('tok-secret', [], 2_000_000_000, 'reseller.sign.test'));
+        $store->put(
+            self::FINGERPRINT,
+            new AccessToken('tok-secret', [], 2_000_000_000, 'reseller.sign.test', 'sign.test'),
+        );
 
         $store->clear(self::FINGERPRINT);
 
         self::assertNull($store->get(self::FINGERPRINT));
         self::assertNull(Capsule::table(Schema::TOKENS)->where('fingerprint', self::FINGERPRINT)->value('slug'));
+        self::assertSame([], $store->baseHosts());
     }
 
     #[Test]

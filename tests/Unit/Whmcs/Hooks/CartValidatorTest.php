@@ -6,10 +6,13 @@ namespace SignNet\Tests\Unit\Whmcs\Hooks;
 
 use PHPUnit\Framework\Attributes\Test;
 use SignNet\Tests\Support\DatabaseTestCase;
+use SignNet\Tests\Support\VersionOneTables;
 use SignNet\Tests\Support\WhmcsCatalogueSchema;
+use SignNet\Whmcs\Db\Schema;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
 use SignNet\Whmcs\Hooks\CartValidator;
+use WHMCS\Database\Capsule;
 
 final class CartValidatorTest extends DatabaseTestCase
 {
@@ -85,6 +88,35 @@ final class CartValidatorTest extends DatabaseTestCase
         ));
 
         self::assertSame([], (new CartValidator())->validate([$this->portal('sign.acme.test')]));
+    }
+
+    #[Test]
+    public function itRefusesAnAddressUnderSignNetsOwnDomainNamingTheProduct(): void
+    {
+        self::learnSignNetsOwnDomain();
+
+        $errors = (new CartValidator())->validate([$this->portal('acme.sign.test'), $this->portal('sign.acme.test')]);
+
+        self::assertSame(
+            ['Sign.net Starter: Choose an address on a domain of your own, such as sign.example.com.'],
+            $errors,
+        );
+    }
+
+    #[Test]
+    public function itChecksAnAddressBeforeTheUpgradeReachesTheTables(): void
+    {
+        VersionOneTables::createServiceTable();
+        VersionOneTables::createTokenTable();
+        Capsule::table(Schema::SERVICES)->insert(VersionOneTables::serviceRow(55, ServiceLink::STATE_ACTIVE));
+        Capsule::table(Schema::TOKENS)->insert(['fingerprint' => 'a-key', 'updated_at' => 1_900_000_000]);
+
+        $errors = (new CartValidator())->validate([
+            $this->portal('portal55.acme.test'),
+            $this->portal('sign.acme.test'),
+        ]);
+
+        self::assertSame(['portal55.acme.test is already in use. Choose another portal address.'], $errors);
     }
 
     #[Test]

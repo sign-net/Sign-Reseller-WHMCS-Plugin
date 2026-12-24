@@ -34,16 +34,16 @@ final class AccessTokenTest extends TestCase
     }
 
     #[Test]
-    public function itKeepsTheSlugApartFromTheTokenItWasLearntWith(): void
+    public function itKeepsTheConsoleApartFromTheTokenItWasLearntWith(): void
     {
         $token = new AccessToken('jwt', [Scope::READ], self::NOW + 3600);
 
-        $withSlug = $token->withSlug('reseller.sign.test');
+        $learnt = $token->withConsole('reseller.sign.test', 'sign.test');
 
-        self::assertNull($token->slug);
+        self::assertSame([null, null], [$token->slug, $token->baseHost]);
         self::assertSame(
-            ['jwt', [Scope::READ], self::NOW + 3600, 'reseller.sign.test'],
-            [$withSlug->token, $withSlug->scopes, $withSlug->expiresAt, $withSlug->slug],
+            ['jwt', [Scope::READ], self::NOW + 3600, 'reseller.sign.test', 'sign.test'],
+            [$learnt->token, $learnt->scopes, $learnt->expiresAt, $learnt->slug, $learnt->baseHost],
         );
     }
 

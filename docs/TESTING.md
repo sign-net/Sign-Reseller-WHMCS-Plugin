@@ -46,7 +46,7 @@ Run it on WHMCS 8.13 first. Then repeat the critical cases on WHMCS 9.0 ([J](#j-
 |---|---|
 | **WHMCS 8.13** | A licensed install you may test on. It needs PHP 8.1, 8.2 or 8.3 with the `curl` and `json` extensions, HTTPS access to the Sign.net staging API, and a working cron. |
 | **WHMCS 9.0** | A second install on PHP 8.2 or later, for [J](#j-whmcs-90). |
-| **A test reseller on Sign.net staging** | Ask Sign.net for one, set up as [On Sign.net staging](#on-signnet-staging) says, and for the staging API host. You use its reseller console and the portals this run creates. |
+| **A test reseller on Sign.net staging** | Ask Sign.net for one, set up as [On Sign.net staging](#on-signnet-staging) says. Ask too for the staging API host, and for staging's own domain (production's is `sign.net`), which C12 needs. You use its reseller console and the portals this run creates. |
 | **A domain you control** | For the test portals' addresses. Each run adds one DNS record, in C8. This guide writes `example.com`: use your own domain instead. |
 | **Two mailboxes** | One for the test reseller's console owner. One for the WHMCS test client, who owns every test portal and so gets Sign.net's set-password emails. |
 
@@ -494,6 +494,12 @@ On the active service, run Module Commands → “Create”.
 As the test client, order QA Starter again with Portal address `p01.qa1-dns.example.com`.
 
 - [ ] Checkout refuses it: “p01.qa1-dns.example.com is already in use. Choose another portal address.”
+
+**C12 · normal · An address under Sign.net's own domain**
+
+As the test client, order QA Starter with Portal address `qa1.<staging's own domain>`.
+
+- [ ] Checkout refuses it: “QA Starter: Choose an address on a domain of your own, such as sign.example.com.”
 
 ### D. Suspension
 
@@ -1073,6 +1079,7 @@ It also checks what the plugin assumes of Sign.net's reseller console, which it 
 | The plugin assumes | Checked by |
 |---|---|
 | A key learns its reseller's console address (its primary host) only from `GET /console/dashboard` | A2, and I1: the log shows that call after each new token |
+| The same answer names Sign.net's own domain, which no portal's address may be under | C12 |
 | A deleted portal answers `404 ACCOUNT_GONE` and leaves the reseller's list | G4: “Portal status” reads “Deleted” |
 | Deleting a portal frees its address when the domain was never connected, and only then | G3 and G4 step 5 |
 | A taken address answers `HOST_TAKEN` | F1: “…is already in use on Sign.net…” |

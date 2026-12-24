@@ -74,6 +74,8 @@ These come from Sign.net's current API:
   hostname only if the domain was never connected; otherwise nobody can use it again. Checkout can
   only check the hostnames your own WHMCS knows about, so Sign.net may still refuse one after the
   order is paid.
+- A portal's address must be on a domain of the customer's own: Sign.net gives none under its own domain,
+  and checkout refuses one.
 - Sign.net limits how many live portals a reseller account can have. An order past the limit fails, and
   says so; Sign.net can raise it for you.
 - Swapping a portal's package is not atomic: for a moment it holds none, and the credit it carried

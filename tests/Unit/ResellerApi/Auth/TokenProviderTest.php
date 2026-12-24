@@ -304,22 +304,35 @@ final class TokenProviderTest extends ApiTestCase
     }
 
     #[Test]
-    public function itRemembersTheSlugWithTheStoredToken(): void
+    public function itRemembersTheConsoleWithTheStoredToken(): void
     {
         $this->storeUsableToken(slug: null);
 
-        $this->provider()->rememberSlug('reseller.sign.test');
+        $this->provider()->rememberConsole('reseller.sign.test', 'sign.test');
 
         $stored = $this->store->get($this->fingerprint());
-        self::assertSame([self::STORED_TOKEN, 'reseller.sign.test'], [$stored?->token, $stored?->slug]);
+        self::assertSame(
+            [self::STORED_TOKEN, 'reseller.sign.test', 'sign.test'],
+            [$stored?->token, $stored?->slug, $stored?->baseHost],
+        );
     }
 
     #[Test]
-    public function itHasNoTokenToRememberASlugWithOnceTheTokenIsSpent(): void
+    public function itRemembersTheBaseHostOfASlugItKnewAlready(): void
+    {
+        $this->storeUsableToken(slug: 'reseller.sign.test');
+
+        $this->provider()->rememberConsole('reseller.sign.test', 'sign.test');
+
+        self::assertSame('sign.test', $this->store->get($this->fingerprint())?->baseHost);
+    }
+
+    #[Test]
+    public function itHasNoTokenToRememberTheConsoleWithOnceTheTokenIsSpent(): void
     {
         $this->store->put($this->fingerprint(), new AccessToken(self::STORED_TOKEN, [], $this->clock->now() + 60));
 
-        $this->provider()->rememberSlug('reseller.sign.test');
+        $this->provider()->rememberConsole('reseller.sign.test', 'sign.test');
 
         self::assertNull($this->store->get($this->fingerprint())?->slug);
         self::assertSame([], $this->transport->requests());
