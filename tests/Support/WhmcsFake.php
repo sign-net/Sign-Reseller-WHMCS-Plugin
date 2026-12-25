@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SignNet\Tests\Support;
 
+use WHMCS\User\Admin;
 use WHMCS\User\Client;
 use WHMCS\User\User;
 
@@ -56,6 +57,9 @@ final class WhmcsFake
     /** Whether they are an administrator who signed in as the client. */
     public static bool $isMasqueradingAdmin = false;
 
+    /** Who is signed in to the admin area. */
+    public static ?Admin $admin = null;
+
     public static function reset(): void
     {
         self::$moduleCalls = [];
@@ -69,6 +73,7 @@ final class WhmcsFake
         self::$user = null;
         self::$client = null;
         self::$isMasqueradingAdmin = false;
+        self::$admin = null;
     }
 
     /**

@@ -72,7 +72,8 @@ final class AdminRouterTest extends AdminPageTestCase
 
         self::assertStringContainsString(
             'These pages show the Sign.net account of the server &quot;EU &amp; UK&quot;, chosen under System Settings '
-                . '&gt; Addon Modules. Only the lists of portals cover all your servers.',
+                . '&gt; Addon Modules. Only the lists of portals, and the pages about one portal, cover all your '
+                . 'servers.',
             $this->get(['page' => 'packages']),
         );
     }

@@ -35,6 +35,7 @@ final class PagePatienceTest extends AdminPageTestCase
         yield 'Add-ons' => [['page' => 'addons'], [R::ADDONS_CALL]];
         yield 'an add-on\'s form, then the list' => [$addon + ['action' => 'edit'], [R::addonCall(), R::ADDONS_CALL]];
         yield 'selling an add-on' => [$addon + ['action' => 'option'], [R::addonCall()]];
+        yield 'the portals to import' => [['page' => 'portals', 'action' => 'import'], [self::LABELS_CALL]];
     }
 
     /**
@@ -100,6 +101,22 @@ final class PagePatienceTest extends AdminPageTestCase
 
         self::assertSame([R::TOKEN_CALL], $this->calls());
         self::assertSame(4, substr_count($html, 'Operation timed out'), 'Each part of the page says why it is empty.');
+    }
+
+    #[Test]
+    public function thePageOfAPortalToImportWaitsForAsLongAsOnePortalMayTake(): void
+    {
+        $this->queueToken();
+        $this->transport->queue(new TransportException('Operation timed out', true, timedOut: true));
+
+        $this->get([
+            'page' => 'portals',
+            'action' => 'import',
+            'server' => (string) $this->serverId,
+            'portal' => R::TENANT_ID,
+        ]);
+
+        self::assertSame([5, 25], self::waitOf($this->requestTo('GET ' . R::LABEL)));
     }
 
     #[Test]
