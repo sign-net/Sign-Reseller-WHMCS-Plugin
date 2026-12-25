@@ -9,7 +9,7 @@ use SignNet\Whmcs\Db\Rows;
 use SignNet\Whmcs\Db\Schema;
 use SignNet\Whmcs\Db\ServiceIdentity;
 use SignNet\Whmcs\Db\ServiceLink;
-use SignNet\Whmcs\Support\Submitted;
+use SignNet\Whmcs\Support\ClientName;
 use SignNet\Whmcs\Usage\PortalUse;
 use WHMCS\Database\Capsule;
 
@@ -81,16 +81,12 @@ final class PortalList
         if (!$link->isFor(ServiceIdentity::fromRow($row, 'hosting_'))) {
             return null;
         }
-        // WHMCS keeps its clients' names HTML-encoded, as they were typed.
-        $company = Submitted::text($row, 'companyname');
 
         return new ListedPortal(
             $link,
             (int) $row['server'],
             (int) $row['userid'],
-            $company !== ''
-                ? $company
-                : trim(Submitted::text($row, 'firstname') . ' ' . Submitted::text($row, 'lastname')),
+            ClientName::of($row),
             (string) $row['domainstatus'],
             $use,
         );
