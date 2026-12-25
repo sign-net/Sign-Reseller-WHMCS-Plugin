@@ -69,6 +69,10 @@ final class RequestSerializationTest extends ClientTestCase
             static fn (ResellerClient $client) => $client->listUsers(self::T),
             'GET', $pl . '/members', null, ['members' => [ApiFixtures::user()]],
         ];
+        yield 'list owners' => [
+            static fn (ResellerClient $client) => $client->listOwners(),
+            'GET', '/people?role=owner&page=1&pageSize=200', null, ['people' => [], 'total' => 0],
+        ];
         yield 'add user' => [
             static fn (ResellerClient $client) => $client->addUser(self::T, 'bo@acme.test', 'Bo', 'Chan'),
             'POST', $pl . '/users',
