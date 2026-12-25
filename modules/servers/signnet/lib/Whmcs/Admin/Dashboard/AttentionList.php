@@ -100,15 +100,17 @@ final class AttentionList
         $link = ServiceLink::fromRow($row);
         $service = ServiceIdentity::fromRow($row, 'hosting_');
         $isItsService = $row['hosting_id'] !== null && $link->isFor($service);
+        $isSignNet = $row['product_module'] === Version::MODULE;
         // A newer service with a deleted one's id may be on another server than the portal it left behind.
         $server = $isItsService ? (int) $row['hosting_server'] : $link->serverId;
 
         return new ServiceCase(
             $link,
-            $row['hosting_id'] === null ? null : (int) $row['hosting_userid'],
+            $isItsService || $isSignNet ? (int) $row['hosting_userid'] : null,
             (string) $row['hosting_status'],
             $service,
-            $row['product_module'] === Version::MODULE ? ProductSettings::fromParams($row)->packageId : null,
+            $isSignNet,
+            $isSignNet ? ProductSettings::fromParams($row)->packageId : null,
             $portals[$server] ?? null,
         );
     }

@@ -19,16 +19,12 @@ use WHMCS\Database\Capsule;
  */
 abstract class UsageTestCase extends ModuleTestCase
 {
-    private const PRODUCT_ID = 3;
-
     protected function setUp(): void
     {
         parent::setUp();
         $this->insertService(status: 'Active');
         $this->linkPortal();
-        Capsule::table('tblproducts')->insert([
-            'id' => self::PRODUCT_ID,
-            'servertype' => 'signnet',
+        Capsule::table('tblproducts')->where('id', self::PRODUCT_ID)->update([
             'configoption1' => 'pkg-1',
             'configoption2' => 'hold',
             'configoption3' => 'never',

@@ -63,7 +63,7 @@ Use these values, so the messages you see match this guide.
 |---|---|
 | Your own packages | `QA1-START` “QA Starter”: Monthly, base price 19.00, Documents 100, Seats 5, Templates 3.<br>`QA1-PRO` “QA Pro”: Monthly, base price 49.00, Documents 500, Seats 20, Templates 10, Notarisations 20.<br>`QA1-YEAR` “QA Yearly”: Annually, base price 190.00, Documents 100, Seats 5 (B13).<br>`QA1-MINI` “QA Mini”: Monthly, base price 9.00, Documents 2, Seats 2, Templates 1 (J1). |
 | Add-ons | `QA1-SEATS` “5 extra seats”: Monthly, 5.00 per unit, grants Seats 5.<br>`QA1-TAGS`, named `<i>QA</i> & "tags" &amp;`: Monthly, 1.00 per unit, grants Seats 1 (B10).<br>`QA1.DOT` “QA dot”: Monthly, 1.00 per unit, grants Seats 1 (B11).<br>`QA1-ONCE` “QA once”: One time, 20.00 per unit, grants Documents 50 (B14). |
-| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p24.qa1.example.com`, as each case says, `late.qa1-dns.example.com` in C13, and `p25.qa1-dns.example.com` (J1), p26 (J5), p27 (K8), p28 (L3), p29 (L4), p30 (M1), and p31 and p32 (M2). Only p01 and p25 need DNS; from its fourth day the Dashboard lists an active portal without it (C13). |
+| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p24.qa1.example.com`, as each case says, `late.qa1-dns.example.com` in C13, and `p25.qa1-dns.example.com` (J1), p26 (J5), p27 (K8), p28 (L3), p29 (L4), p30 (M1), p31 and p32 (M2), and p38 (G17). Only p01 and p25 need DNS; from its fourth day the Dashboard lists an active portal without it (C13). |
 
 ### On Sign.net staging
 
@@ -1224,6 +1224,8 @@ p01's domain was connected in C8.
 - [ ] The Dashboard lists “WHMCS service deleted, portal still live”, against “#<id> (deleted)”, with “Delete the
   portal (tenant <id>) in your Sign.net console, or link it to another service.”
 - [ ] Step 3 succeeds, the service's Sign.net fields show p03, and the Dashboard no longer lists the deleted service.
+  In the activity log, the entry that says the service was linked ends “Service #<id> no longer has it.”, with the
+  deleted service's id.
 - [ ] After step 4 the Dashboard lists neither service.
 - [ ] Step 5 makes a new portal: p03's domain was never connected, so its address was free. If Sign.net says the
   address is already in use, it could not read the domain when p03 was deleted.
@@ -1447,6 +1449,26 @@ request, which looks the same to it.
 - [ ] In step 4, write down whether the client could ask again while the old request was there. WHMCS's documentation
   does not say.
 - [ ] Step 5 deletes p04.
+
+**G17 · normal · A service moved to a product of another kind**
+
+1. Create a product “QA Hosting” by hand in your product group, with no module and a Monthly price of 5.00.
+2. Order and pay QA Starter on `p38.qa1.example.com`. On its service's page, change the product to QA Hosting and save.
+   Open Addons → Sign.net Reseller → Dashboard.
+3. On the service, set Status to “Cancelled” and save. Open the Dashboard again.
+4. On a service of the test client without a portal (add an unpaid QA Starter order if you need one), set Username
+   to the tenant id the Dashboard gives, save, and click “Link existing portal”. Open the Dashboard again.
+5. Terminate p38. Delete the service of step 2, then QA Hosting.
+
+- [ ] After step 2, “Needs attention” lists “WHMCS service not on a Sign.net product, portal still live”, with “The
+  service still has this portal (tenant <id>), and you are billed for its package, but the service's product gives it
+  none of the buttons that manage a portal. Move the service to a product that sells one of your packages, or delete
+  the portal in your Sign.net console.”
+- [ ] After step 3, it says “Delete the portal (tenant <id>) in your Sign.net console, or link it to another service.”
+  instead.
+- [ ] Step 4 succeeds, and the Dashboard no longer lists the service of step 2. In the activity log, the entry that
+  says the service was linked ends “Service #<id> no longer has it.”, with the id of the service of step 2.
+- [ ] Step 5 deletes p38.
 
 ### H. The allowance
 

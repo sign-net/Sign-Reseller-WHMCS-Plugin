@@ -26,6 +26,7 @@ use SignNet\Whmcs\Provisioning\ProductSettings;
 use SignNet\Whmcs\Provisioning\ProvisionService;
 use SignNet\Whmcs\Provisioning\WhmcsSuspension;
 use SignNet\Whmcs\Usage\UsageRepository;
+use WHMCS\Database\Capsule;
 
 /**
  * The service page's buttons that call Sign.net, and the client area's "Check again".
@@ -121,12 +122,12 @@ final class CustomActions
 
     /**
      * Links the service to a portal that already exists. The portal may have been made anywhere, for
-     * anyone, so the activity log names its owner. One a service WHMCS has deleted still manages moves
-     * here, because no page is left to unlink it from.
+     * anyone, so the activity log names its owner. One whose service does not hold it any more, as when
+     * WHMCS has deleted that service, moves here, because no page is left to unlink it from.
      *
      * @param array<string, mixed> $params
      *
-     * @throws PlanException When Username and Domain disagree.
+     * @throws PlanException When Username and Domain disagree, or another service holds the portal.
      * @throws OrphanedLinkException
      * @throws ApiException
      * @throws PlanException When the portal has nobody on it and the client could not be made its owner.
@@ -144,12 +145,9 @@ final class CustomActions
         if ($label === null) {
             return 'No portal of yours matches the tenant id in Username or the hostname in Domain.';
         }
-        $holder = $this->links->findByTenant($label->tenantId);
-        $isHeldByAnother = $holder !== null && $holder->serviceId !== $serviceId;
-        if ($isHeldByAnother && WhmcsServices::status($holder->serviceId) !== null) {
-            return sprintf('That portal is linked to service #%d.', $holder->serviceId);
-        }
-        $this->takeOver($link, $label, $isHeldByAnother ? $holder : null, $params);
+        // Before Sign.net is asked for anything, such as a new owner.
+        $this->formerLink($label->tenantId, $serviceId);
+        $this->takeOver($link, $label, $params);
 
         return ProvisionService::SUCCESS;
     }
@@ -188,20 +186,14 @@ final class CustomActions
     /**
      * Links the service to the portal, which gets the client as its owner first when nobody is on it.
      *
-     * @param ServiceLink|null $deletedServices The link of a deleted service that still manages the portal: only
-     *     one can.
      * @param array<string, mixed> $params
      *
      * @throws ApiException
      * @throws PlanException
      * @throws InvalidOrderException
      */
-    private function takeOver(
-        ServiceLink $link,
-        PrivateLabelSummary $label,
-        ?ServiceLink $deletedServices,
-        array $params,
-    ): void {
+    private function takeOver(ServiceLink $link, PrivateLabelSummary $label, array $params): void
+    {
         $portal = $this->portals->read($this->client, $label->tenantId);
         $ownerEmail = $portal->owner->email ?? '';
         if ($portal->owner === null && $portal->memberCount === 0) {
@@ -227,16 +219,59 @@ final class CustomActions
             'approvedAt' => null,
             'lastError' => null,
         ]);
-        WhmcsServices::showPortal($link);
-        // What the portal used past its package so far is not this customer's to pay.
-        (new UsageRepository())->forget($label->tenantId);
-        $this->links->takeOver($link, $deletedServices);
+        $former = $this->saveTakenOver($link);
         logActivity(sprintf(
-            'Sign.net: service #%d linked to the existing portal %s, %s.',
+            'Sign.net: service #%d linked to the existing portal %s, %s.%s',
             $link->serviceId,
             $link->hostname,
             $ownerEmail === '' ? 'which has no owner account' : 'owned by ' . $ownerEmail,
+            $former === null ? '' : sprintf(' Service #%d no longer has it.', $former->serviceId),
         ), (int) ($params['userid'] ?? 0));
+    }
+
+    /**
+     * Another request may have linked the portal while this one waited for Sign.net, or given the service that had it
+     * another one, so who has it is read again first. MySQL ends one of two requests that link the same portal at
+     * once, and the second try of that one finds the portal linked.
+     *
+     * @return ServiceLink|null What the portal was taken over from.
+     *
+     * @throws PlanException When another service holds the portal by now.
+     */
+    private function saveTakenOver(ServiceLink $link): ?ServiceLink
+    {
+        $tries = 2;
+
+        return Capsule::connection()->transaction(function () use ($link): ?ServiceLink {
+            $tenantId = (string) $link->tenantId;
+            $former = $this->formerLink($tenantId, $link->serviceId);
+            WhmcsServices::showPortal($link);
+            WhmcsServices::forgetElsewhere($link);
+            // What the portal used past its package so far is not this customer's to pay.
+            (new UsageRepository())->forget($tenantId);
+            $this->links->takeOver($link, $former);
+
+            return $former;
+        }, $tries);
+    }
+
+    /**
+     * @return ServiceLink|null The link of another service that names the portal but does not hold it any more: only
+     *     one can.
+     *
+     * @throws PlanException When another service holds the portal.
+     */
+    private function formerLink(string $tenantId, int $serviceId): ?ServiceLink
+    {
+        $link = $this->links->lockByTenant($tenantId);
+        if ($link === null || $link->serviceId === $serviceId) {
+            return null;
+        }
+        if (WhmcsServices::holds($link)) {
+            throw new PlanException(sprintf('That portal is linked to service #%d.', $link->serviceId));
+        }
+
+        return $link;
     }
 
     /**

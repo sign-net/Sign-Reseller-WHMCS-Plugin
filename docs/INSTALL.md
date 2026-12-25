@@ -631,7 +631,8 @@ fill them in. Do not do this while the service is suspended: the plugin would th
 outside WHMCS, and WHMCS would not lift it when the client pays.
 
 A service you unlinked with an earlier version still has that portal's tenant id in its *Username*. Empty it
-before you link the service to another portal.
+before you link the service to another portal, or charge for extra use: otherwise WHMCS may bill what that portal
+uses to this service too.
 
 The upgrade never changes the *Sign.net Portal Welcome* email, because you may have edited it. The one earlier
 versions installed names Sign.net, which your customers may not know, and says that an expired link "can be resent

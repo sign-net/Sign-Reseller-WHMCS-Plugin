@@ -7,6 +7,7 @@ namespace SignNet\Tests\Unit\Whmcs\Db;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use SignNet\Tests\Support\DatabaseTestCase;
+use SignNet\Tests\Support\WhmcsCatalogueSchema;
 use SignNet\Whmcs\Db\Rows;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\WhmcsServices;
@@ -84,6 +85,52 @@ final class WhmcsServicesTest extends DatabaseTestCase
         WhmcsServices::forgetPortal(new ServiceLink(self::SERVICE_ID, 1, self::TENANT_ID, 'typed.acme.test'));
 
         self::assertSame(['username' => $left, 'domain' => 'typed.acme.test'], self::service());
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, string, bool, 3?: string}> The service with the link's id,
+     *     its product's module, whether the link holds the portal, and the link's state.
+     */
+    public static function servicesOfALink(): iterable
+    {
+        $own = ['orderid' => 500];
+        $newer = ['orderid' => 900];
+        yield 'its own' => [$own + ['domainstatus' => 'Active'], 'signnet', true];
+        yield 'its own, moved to a product without a module' => [$own + ['domainstatus' => 'Suspended'], '', true];
+        yield 'its own, which WHMCS ended' => [$own + ['domainstatus' => 'Cancelled'], 'signnet', true];
+        yield 'its own, moved and ended' => [$own + ['domainstatus' => 'Terminated'], 'cpanel', false];
+        yield 'a newer one' => [$newer + ['domainstatus' => 'Active'], 'signnet', true];
+        yield 'a newer one of another module' => [$newer + ['domainstatus' => 'Active'], 'cpanel', false];
+        $deleted = ServiceLink::STATE_TERMINATED;
+        yield 'its own, the portal recorded as deleted' => [
+            $own + ['domainstatus' => 'Active'], 'signnet', true, $deleted,
+        ];
+        yield 'its own, ended too' => [$own + ['domainstatus' => 'Terminated'], 'signnet', false, $deleted];
+        yield 'its own, now of another module' => [$own + ['domainstatus' => 'Active'], 'cpanel', false, $deleted];
+        yield 'a newer one, the portal recorded as deleted' => [
+            $newer + ['domainstatus' => 'Active'], 'signnet', false, $deleted,
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $service
+     */
+    #[Test]
+    #[DataProvider('servicesOfALink')]
+    public function aLinkHoldsItsPortalWhileItsServiceMayBeBilledOrCanUnlinkIt(
+        array $service,
+        string $module,
+        bool $holds,
+        string $state = ServiceLink::STATE_ACTIVE,
+    ): void {
+        $productId = WhmcsCatalogueSchema::insertProduct('Any', $module);
+        Capsule::table('tblhosting')->update($service + ['packageid' => $productId]);
+        $link = new ServiceLink(self::SERVICE_ID, 1, self::TENANT_ID, state: $state, orderId: 500);
+
+        self::assertSame($holds, WhmcsServices::holds($link));
+
+        Capsule::table('tblhosting')->delete();
+        self::assertFalse(WhmcsServices::holds($link), 'The service was deleted.');
     }
 
     /**

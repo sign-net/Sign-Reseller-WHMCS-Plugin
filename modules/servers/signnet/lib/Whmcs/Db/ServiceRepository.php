@@ -58,6 +58,14 @@ final class ServiceRepository
         return $row === null ? null : ServiceLink::fromRow($row);
     }
 
+    /** The same, which no other request can change until the transaction it is read in ends. */
+    public function lockByTenant(string $tenantId): ?ServiceLink
+    {
+        $row = Rows::first(Capsule::table(Schema::SERVICES)->where('tenant_id', $tenantId)->lockForUpdate());
+
+        return $row === null ? null : ServiceLink::fromRow($row);
+    }
+
     /** @return list<ServiceLink> Every link that names $hostname, on any server and in any state. */
     public function withHostname(string $hostname): array
     {
@@ -153,22 +161,23 @@ final class ServiceRepository
 
     /**
      * Saves the link of a service that takes over a portal made before. No other link speaks for that portal from
-     * then on: a deleted service's that still names it is unlinked, and one it was unlinked from gives up its
-     * address, which would otherwise count as taken even after the portal is deleted.
+     * then on: one that still names it, such as a deleted service's, is unlinked, and one it was unlinked from gives
+     * up its address, which would otherwise count as taken even after the portal is deleted.
+     *
+     * @param ServiceLink|null $former What lockByTenant() read, in the same transaction.
      */
-    public function takeOver(ServiceLink $link, ?ServiceLink $deletedServices): void
+    public function takeOver(ServiceLink $link, ?ServiceLink $former): void
     {
-        Capsule::connection()->transaction(function () use ($link, $deletedServices): void {
-            if ($deletedServices !== null) {
-                $this->save($deletedServices->unlinked());
-            }
-            Capsule::table(Schema::SERVICES)
-                ->where('hostname', $link->hostname)
-                ->where('state', ServiceLink::STATE_UNLINKED)
-                ->where('service_id', '!=', $link->serviceId)
-                ->update(['hostname' => '']);
-            $this->save($link);
-        });
+        if ($former !== null) {
+            // One that waits for a new portal has no tenant id once it is read, whatever version 1.1.0 left there.
+            $this->save($former->isLinked() ? $former->unlinked() : $former);
+        }
+        Capsule::table(Schema::SERVICES)
+            ->where('hostname', $link->hostname)
+            ->where('state', ServiceLink::STATE_UNLINKED)
+            ->where('service_id', '!=', $link->serviceId)
+            ->update(['hostname' => '']);
+        $this->save($link);
     }
 
     /**

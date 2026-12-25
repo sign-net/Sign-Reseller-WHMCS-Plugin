@@ -10,6 +10,7 @@ use SignNet\ResellerApi\Model\AssignedPackage;
 use SignNet\ResellerApi\Model\PrivateLabelSummary;
 use SignNet\ResellerApi\Model\TenantStatus;
 use SignNet\Tests\Support\DatabaseTestCase;
+use SignNet\Tests\Support\WhmcsCatalogueSchema;
 use SignNet\Whmcs\Admin\Dashboard\AttentionItem;
 use SignNet\Whmcs\Admin\Dashboard\AttentionList;
 use SignNet\Whmcs\Db\Schema;
@@ -21,6 +22,14 @@ final class AttentionListTest extends DatabaseTestCase
 {
     private const CLIENT_ID = 7;
     private const SERVER_ID = 1;
+
+    private int $portalProduct;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->portalProduct = WhmcsCatalogueSchema::insertProduct('Team portal', 'signnet');
+    }
 
     #[Test]
     public function itListsOrdersHeldOverTheAllowanceWithTheirWarnings(): void
@@ -707,6 +716,95 @@ final class AttentionListTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function itListsAPortalRecordedAsDeletedThatOutlivedItsService(): void
+    {
+        $this->service(118, null, self::deleted('t-118'));
+
+        $items = (new AttentionList())->build(self::listed(self::label('t-118', TenantStatus::ACTIVE)), []);
+
+        self::assertSame(['#118 WHMCS service deleted, portal still live'], self::summaries($items));
+        self::assertStringStartsWith('Delete the portal (tenant t-118) in your', $items[0]->details[0]);
+        self::assertSame([], (new AttentionList())->build(self::listed(), []), 'Sign.net deleted it too.');
+    }
+
+    /**
+     * @return iterable<string, array{string, array<string, mixed>, string, string}> The service's status, what the
+     *     plugin recorded of the portal, the problem, and what to do.
+     */
+    public static function portalsOfServicesNowOfAnotherModule(): iterable
+    {
+        $live = 'WHMCS service not on a Sign.net product, portal still live';
+        $free = 'Delete the portal (tenant t-141) in your Sign.net console, or link it to another service.';
+        yield 'ended' => ['Cancelled', self::live('t-141'), $live, $free];
+        yield 'recorded as deleted' => ['Active', self::deleted('t-141'), $live, $free];
+        yield 'still billed' => [
+            'Completed',
+            self::live('t-141'),
+            $live,
+            'The service still has this portal (tenant t-141), and you are billed for its package, but the service\'s '
+                . 'product gives it none of the buttons that manage a portal. Move the service to a product that sells '
+                . 'one of your packages, or delete the portal in your Sign.net console.',
+        ];
+        yield 'its Create unanswered' => [
+            'Pending',
+            ['attemptState' => ServiceLink::ATTEMPT_UNKNOWN, 'attemptAt' => time() - 3600],
+            'WHMCS service not on a Sign.net product, portal may exist',
+            'Sign.net never answered the call that was to make its portal. It has a portal on that address which no '
+                . 'service manages (tenant t-141): delete it in your Sign.net console, or link it to another '
+                . 'service.',
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $link
+     */
+    #[Test]
+    #[DataProvider('portalsOfServicesNowOfAnotherModule')]
+    public function nobodyIsSentToAButtonAnotherModulesServiceDoesNotHave(
+        string $status,
+        array $link,
+        string $problem,
+        string $whatToDo,
+    ): void {
+        $this->service(141, $status, $link);
+        $this->moveToWebHosting();
+
+        $items = (new AttentionList())->build(self::listed(self::onAddressOf141(3500)), []);
+
+        self::assertSame(['#141 ' . $problem], self::summaries($items));
+        self::assertSame([$whatToDo], $items[0]->details);
+        self::assertSame('clientsservices.php?userid=7&id=141', $items[0]->serviceUrl());
+    }
+
+    #[Test]
+    public function aServiceNowOfAnotherModuleIsNotSentToTheCreateOrTerminateOfThatModule(): void
+    {
+        $this->service(141, 'Active', self::live('t-141'));
+        $this->service(142, 'Active', self::deleted('t-142'));
+        $this->service(143, 'Pending', ['attemptState' => ServiceLink::ATTEMPT_FAILED, 'lastError' => 'Refused.']);
+        $this->moveToWebHosting();
+
+        self::assertSame([], (new AttentionList())->build([self::SERVER_ID => []], []), 'Sign.net has no portal.');
+    }
+
+    #[Test]
+    public function aNewerServiceOfAnotherModuleHasNothingToDoWithThatPortal(): void
+    {
+        $this->service(118, 'Active', self::live('t-118'));
+        $this->moveToWebHosting();
+        Capsule::table('tblhosting')->update(['orderid' => 640]);
+
+        $items = (new AttentionList())->build(self::listed(self::label('t-118', TenantStatus::ACTIVE)), []);
+
+        self::assertSame(['#118 WHMCS service deleted, portal still live'], self::summaries($items));
+        self::assertSame(
+            ['Delete the portal (tenant t-118) in your Sign.net console, or link it to another service.'],
+            $items[0]->details,
+        );
+        self::assertNull($items[0]->serviceUrl());
+    }
+
+    #[Test]
     public function itSaysHowToKeepThePortalOfAServiceThatOnlyHadItsRegistrationDateChanged(): void
     {
         $this->service(120, 'Active', self::live('t-120', ['orderId' => 0, 'registeredOn' => '2025-03-01']));
@@ -794,6 +892,7 @@ final class AttentionListTest extends DatabaseTestCase
             Capsule::table('tblhosting')->insert([
                 'id' => $serviceId,
                 'userid' => self::CLIENT_ID,
+                'packageid' => $this->portalProduct,
                 'server' => self::SERVER_ID,
                 'domainstatus' => $whmcsStatus,
             ]);
@@ -801,6 +900,12 @@ final class AttentionListTest extends DatabaseTestCase
         (new ServiceRepository())->save((new ServiceLink($serviceId, self::SERVER_ID))->with($link + [
             'hostname' => 'portal' . $serviceId . '.acme.test',
         ]));
+    }
+
+    private function moveToWebHosting(): void
+    {
+        $productId = WhmcsCatalogueSchema::insertProduct('Web hosting', 'cpanel');
+        Capsule::table('tblhosting')->update(['packageid' => $productId]);
     }
 
     /**

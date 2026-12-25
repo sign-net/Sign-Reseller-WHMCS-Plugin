@@ -10,8 +10,8 @@ use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Provisioning\UnansweredCall;
 
 /**
- * A portal that outlived its WHMCS service, or may have: the service's provisioning call was never answered. When
- * Sign.net's list shows that there is no portal, nothing is left to act on.
+ * A portal no service in WHMCS can manage any more, or one that may exist: the service's provisioning call was never
+ * answered. When Sign.net's list shows that there is no portal, nothing is left to act on.
  */
 final class OrphanProblems
 {
@@ -20,15 +20,32 @@ final class OrphanProblems
      */
     public static function of(ServiceCase $case): array
     {
-        if ($case->link->isLive()) {
-            return $case->isMissing() ? [] : [$case->item(
-                'WHMCS service deleted, portal still live',
-                [$case->hasNewerService() ? self::beforeUnlinking($case) : self::whatToDo($case)],
-            )];
+        $service = $case->isServiceDeleted()
+            ? 'WHMCS service deleted'
+            : 'WHMCS service not on a Sign.net product';
+        $isLive = $case->link->isLive() ? !$case->isMissing() : $case->portal() !== null;
+        if ($isLive) {
+            return [$case->item($service . ', portal still live', [self::whatToDo($case)])];
         }
         $doubt = $case->link->attemptState === ServiceLink::ATTEMPT_UNKNOWN ? self::doubt($case) : null;
 
-        return $doubt === null ? [] : [$case->item('WHMCS service deleted, portal may exist', [$doubt])];
+        return $doubt === null ? [] : [$case->item($service . ', portal may exist', [$doubt])];
+    }
+
+    private static function whatToDo(ServiceCase $case): string
+    {
+        return match (true) {
+            // Recorded as deleted, so nothing is left to unlink.
+            !$case->link->isLive() => self::onceUnlinked($case),
+            $case->hasNewerService() => self::beforeUnlinking($case),
+            $case->isServiceDeleted(), $case->hasEnded() => self::onceUnlinked($case),
+            default => sprintf(
+                'The service still has this portal (tenant %s), and you are billed for its package, but the service\'s '
+                . 'product gives it none of the buttons that manage a portal. Move the service to a product that sells '
+                . 'one of your packages, or delete the portal in your Sign.net console.',
+                (string) $case->link->tenantId,
+            ),
+        };
     }
 
     private static function beforeUnlinking(ServiceCase $case): string
@@ -44,7 +61,7 @@ final class OrphanProblems
         );
     }
 
-    private static function whatToDo(ServiceCase $case): string
+    private static function onceUnlinked(ServiceCase $case): string
     {
         return sprintf(
             'Delete the portal (tenant %s) in your Sign.net console, or link it to another service.',

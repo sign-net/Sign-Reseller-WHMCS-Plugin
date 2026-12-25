@@ -51,6 +51,32 @@ final class WhmcsServices
         return $service !== null && $link->isFor(ServiceIdentity::fromRow($service)) ? (int) $service['server'] : null;
     }
 
+    /**
+     * Whether the link keeps its portal from other services. It does while WHMCS may still bill its own service, and
+     * while the service with its id has a button that unlinks the portal. Once the portal is recorded as deleted, it
+     * does only while its own service could be linked to it again.
+     */
+    public static function holds(ServiceLink $link): bool
+    {
+        $service = Rows::first(
+            Capsule::table('tblhosting')
+                ->leftJoin('tblproducts', 'tblproducts.id', '=', 'tblhosting.packageid')
+                ->where('tblhosting.id', $link->serviceId)
+                ->select('tblhosting.orderid', 'tblhosting.regdate', 'tblhosting.username')
+                ->addSelect('tblhosting.domainstatus', 'tblproducts.servertype'),
+        );
+        if ($service === null) {
+            return false;
+        }
+        $mayBeBilled = $link->isFor(ServiceIdentity::fromRow($service))
+            && !in_array($service['domainstatus'], self::ENDED_STATUSES, true);
+
+        // Only products of this module have the buttons that link and unlink one.
+        $hasButtons = $service['servertype'] === Version::MODULE;
+
+        return $link->isLive() ? $mayBeBilled || $hasButtons : $mayBeBilled && $hasButtons;
+    }
+
     /** Whether the service's product sells portals with this module. */
     public static function isPortals(int $serviceId): bool
     {
@@ -133,6 +159,25 @@ final class WhmcsServices
         Capsule::table('tblhosting')
             ->where('id', $link->serviceId)
             ->where('username', (string) $link->tenantId)
+            ->update(['username' => '']);
+    }
+
+    /**
+     * Takes the portal's tenant id out of every other service's Username, by which WHMCS finds the service to bill for
+     * what the portal used. An earlier version left it there when it unlinked a portal.
+     */
+    public static function forgetElsewhere(ServiceLink $link): void
+    {
+        // Read first, because MySQL locks every service that an update by Username looks at.
+        $others = Rows::all(
+            Capsule::table('tblhosting')
+                ->select('id')
+                ->where('username', $link->tenantId)
+                ->where('id', '<>', $link->serviceId),
+        );
+        Capsule::table('tblhosting')
+            ->whereIn('id', array_column($others, 'id'))
+            ->where('username', $link->tenantId)
             ->update(['username' => '']);
     }
 }

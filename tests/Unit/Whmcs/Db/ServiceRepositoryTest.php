@@ -110,6 +110,22 @@ final class ServiceRepositoryTest extends DatabaseTestCase
         );
     }
 
+    #[Test]
+    public function takingADeletedPortalOverLeavesTheOrderThatVersionOneKeptItsTenantIdOn(): void
+    {
+        $waiting = ['state' => ServiceLink::STATE_PENDING, 'attemptState' => ServiceLink::ATTEMPT_UNKNOWN];
+        $this->links->save($this->read->with($waiting));
+
+        $this->links->takeOver(
+            new ServiceLink(202, 1, 'tenant-1', 'sign.old.test', state: ServiceLink::STATE_ACTIVE),
+            $this->links->lockByTenant('tenant-1'),
+        );
+
+        $link = $this->link();
+        self::assertSame([null, ...array_values($waiting)], [$link->tenantId, $link->state, $link->attemptState]);
+        self::assertSame(202, $this->links->findByTenant('tenant-1')?->serviceId);
+    }
+
     private function link(): ServiceLink
     {
         $link = $this->links->find(self::SERVICE_ID);
