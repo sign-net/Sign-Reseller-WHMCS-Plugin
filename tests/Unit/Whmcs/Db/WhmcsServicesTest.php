@@ -133,6 +133,33 @@ final class WhmcsServicesTest extends DatabaseTestCase
         self::assertFalse(WhmcsServices::holds($link), 'The service was deleted.');
     }
 
+    #[Test]
+    public function itFindsWhatWhmcsMadeOfAClientsProductSince(): void
+    {
+        self::assertSame(self::SERVICE_ID, WhmcsServices::newestId());
+        Capsule::table('tblhosting')->insert([
+            ['userid' => 7, 'packageid' => 3, 'domain' => 'a.test'],
+            ['userid' => 8, 'packageid' => 3, 'domain' => 'b.test'],
+            ['userid' => 7, 'packageid' => 4, 'domain' => 'b.test'],
+            ['userid' => 7, 'packageid' => 3, 'domain' => 'b.test'],
+        ]);
+
+        self::assertSame([102, 105], WhmcsServices::madeAfter(self::SERVICE_ID, 7, 3));
+        self::assertSame([105], WhmcsServices::madeAfter(102, 7, 3));
+        self::assertSame([], WhmcsServices::madeAfter(105, 7, 3));
+    }
+
+    #[Test]
+    public function itSetsTheDateWhmcsInvoicesTheServiceBy(): void
+    {
+        WhmcsServices::setNextInvoiceDate(self::SERVICE_ID, '2027-03-01');
+
+        self::assertSame(
+            '2027-03-01',
+            Capsule::table('tblhosting')->where('id', self::SERVICE_ID)->value('nextinvoicedate'),
+        );
+    }
+
     /**
      * @return array{username: string, domain: string}
      */

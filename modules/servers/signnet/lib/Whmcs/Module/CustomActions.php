@@ -196,7 +196,7 @@ final class CustomActions
     {
         $portal = $this->portals->read($this->client, $label->tenantId);
         $ownerEmail = $portal->owner->email ?? '';
-        if ($portal->owner === null && $portal->memberCount === 0) {
+        if ($portal->hasNobody()) {
             $ownerEmail = (new MissingOwner($this->client))->add($portal, $params);
             $this->portals->forget($label->tenantId);
         }

@@ -136,6 +136,35 @@ final class WhmcsServices
         return $settings;
     }
 
+    /** @return int The highest id a service has: the next one WHMCS makes gets a higher one. */
+    public static function newestId(): int
+    {
+        return (int) Capsule::table('tblhosting')->max('id');
+    }
+
+    /** @return list<int> The client's services on the product that WHMCS made after the one with id $serviceId. */
+    public static function madeAfter(int $serviceId, int $clientId, int $productId): array
+    {
+        return array_map(static fn (array $row): int => (int) $row['id'], Rows::all(
+            Capsule::table('tblhosting')
+                ->select('id')
+                ->where('id', '>', $serviceId)
+                ->where('userid', $clientId)
+                ->where('packageid', $productId)
+                ->orderBy('id'),
+        ));
+    }
+
+    /**
+     * Sets the date WHMCS invoices the service by, which its API neither shows nor sets.
+     *
+     * @param string $date YYYY-MM-DD.
+     */
+    public static function setNextInvoiceDate(int $serviceId, string $date): void
+    {
+        Capsule::table('tblhosting')->where('id', $serviceId)->update(['nextinvoicedate' => $date]);
+    }
+
     /**
      * Shows the portal on the service: its tenant id as the username and its hostname as the domain.
      * WHMCS prints both as stored, so they are written only in the form Sign.net gives them, which

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SignNet\Whmcs\Admin;
 
+use SignNet\ResellerApi\Model\AssignedAddon;
 use SignNet\ResellerApi\Model\BillingCycle;
 use SignNet\ResellerApi\Model\ItemCode;
 use SignNet\Whmcs\Support\Texts;
@@ -36,6 +37,19 @@ final class CatalogueLabels
     public static function item(string $itemCode, Texts $texts = new Texts()): string
     {
         return isset(self::ITEMS[$itemCode]) ? $texts->get(self::ITEMS[$itemCode]) : $itemCode;
+    }
+
+    /**
+     * @param list<AssignedAddon> $addons
+     *
+     * @return string Such as "SEATS5 × 2, TAGS × 1".
+     */
+    public static function addons(array $addons): string
+    {
+        return implode(', ', array_map(
+            static fn (AssignedAddon $addon): string => sprintf('%s × %d', $addon->code, $addon->quantity),
+            $addons,
+        ));
     }
 
     public static function product(int $productId, string $name): string

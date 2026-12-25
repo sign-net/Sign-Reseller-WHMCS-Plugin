@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace SignNet\Whmcs\Module;
 
-use SignNet\ResellerApi\Model\AssignedAddon;
 use SignNet\ResellerApi\Model\ItemCode;
 use SignNet\ResellerApi\Model\PrivateLabel;
 use SignNet\ResellerApi\Model\TenantStatus;
@@ -142,10 +141,7 @@ final class AdminTab
         }
         $parts = [Html::escape(sprintf('%s (%s)', $assignment->name, $assignment->code))];
         if ($assignment->addons !== []) {
-            $parts[] = 'Add-ons: ' . Html::escape(implode(', ', array_map(
-                static fn (AssignedAddon $addon): string => sprintf('%s × %d', $addon->code, $addon->quantity),
-                $assignment->addons,
-            )));
+            $parts[] = 'Add-ons: ' . Html::escape(CatalogueLabels::addons($assignment->addons));
         }
         if ($assignment->allocated !== []) {
             $allocated = [];

@@ -6,10 +6,12 @@ namespace SignNet\Whmcs\Admin\Dashboard\Problems;
 
 use SignNet\Whmcs\Admin\Dashboard\AttentionItem;
 use SignNet\Whmcs\Db\ServiceLink;
+use SignNet\Whmcs\Import\PortalImport;
 
 /**
- * Orders held over the allowance, provisioning that failed or is in doubt, and owners who were not emailed. Of a
- * service WHMCS has ended only the doubt matters: nobody waits for its order any more, but a portal may exist.
+ * Orders held over the allowance, provisioning that failed or is in doubt, imports that are not finished, and owners
+ * who were not emailed. Of a service WHMCS has ended only the doubt matters: nobody waits for its order any more, but
+ * a portal may exist.
  */
 final class OrderProblems
 {
@@ -40,7 +42,7 @@ final class OrderProblems
 
     /**
      * An order Sign.net refused, or one the plugin refused before asking Sign.net, as for a product without a
-     * package. Once an order is held, that is what it waits for.
+     * package, or one whose import is running or has stopped. Once an order is held, that is what it waits for.
      */
     private static function failed(ServiceCase $case): ?AttentionItem
     {
@@ -49,9 +51,10 @@ final class OrderProblems
             && $link->attemptState === ServiceLink::ATTEMPT_NONE
             && $link->lastError !== null;
         $hasFailed = $link->attemptState === ServiceLink::ATTEMPT_FAILED || $wasNeverSent;
+        $problem = PortalImport::isUnfinished($link) ? 'Import not finished' : 'Provisioning failed';
 
         return $hasFailed && $link->packageState !== ServiceLink::PACKAGE_HELD
-            ? $case->item('Provisioning failed', self::lastError($case))
+            ? $case->item($problem, self::lastError($case))
             : null;
     }
 

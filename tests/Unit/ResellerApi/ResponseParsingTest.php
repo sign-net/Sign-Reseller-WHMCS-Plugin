@@ -12,6 +12,7 @@ use SignNet\ResellerApi\Http\Response;
 use SignNet\ResellerApi\Model\AllocationOutcome;
 use SignNet\ResellerApi\Model\ItemCode;
 use SignNet\ResellerApi\Model\PortalUser;
+use SignNet\ResellerApi\Model\PrivateLabel;
 use SignNet\ResellerApi\Model\ProvisionRequest;
 use SignNet\ResellerApi\Model\ProvisionResult;
 use SignNet\ResellerApi\Model\TenantStatus;
@@ -173,6 +174,9 @@ final class ResponseParsingTest extends ClientTestCase
         self::assertNull($label->package);
         self::assertNull($label->suspendedAt);
         self::assertSame('portal.acme.test', $label->customDomain);
+        self::assertFalse($label->hasNobody(), 'It has members.');
+        self::assertTrue(PrivateLabel::fromArray(['memberCount' => 0] + $body)->hasNobody());
+        self::assertFalse(PrivateLabel::fromArray(['memberCount' => 0] + ApiFixtures::privateLabel())->hasNobody());
     }
 
     #[Test]

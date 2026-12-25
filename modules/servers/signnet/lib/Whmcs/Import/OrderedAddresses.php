@@ -25,8 +25,8 @@ final class OrderedAddresses
     /**
      * @param array<string, list<int>> $ordered The address an order names now, as Sign.net would store it => the ids of
      *     the services for it.
-     * @param array<string, list<int>> $begun The same of a Create that Sign.net never answered, whatever the order
-     *     names now.
+     * @param array<string, list<int>> $begun The same of an unfinished import, and of a Create that Sign.net never
+     *     answered, whatever the order names now.
      */
     private function __construct(private readonly array $ordered, private readonly array $begun)
     {
@@ -74,11 +74,12 @@ final class OrderedAddresses
     }
 
     /**
-     * Whether a Create that Sign.net never answered may have got as far as a portal on the link's address.
+     * Whether an import, or a Create that Sign.net never answered, may have got as far as a portal on the link's
+     * address.
      */
     private static function mayHaveAPortal(ServiceLink $link): bool
     {
-        return $link->attemptState === ServiceLink::ATTEMPT_UNKNOWN;
+        return $link->attemptState === ServiceLink::ATTEMPT_UNKNOWN || PortalImport::isUnfinished($link);
     }
 
     /**

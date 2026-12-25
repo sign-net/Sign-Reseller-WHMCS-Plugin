@@ -12,6 +12,7 @@ use SignNet\Tests\Support\WhmcsCatalogueSchema;
 use SignNet\Whmcs\Db\Schema;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
+use SignNet\Whmcs\Import\PortalImport;
 use SignNet\Whmcs\Import\PortalServices;
 use SignNet\Whmcs\Import\ServiceInTheWay;
 use WHMCS\Database\Capsule;
@@ -295,10 +296,27 @@ final class PortalServicesTest extends DatabaseTestCase
         $serviceId = $this->insertService(status: 'Pending');
         $this->order($ordered, $serviceId);
 
+        $why = $this->inTheWay()->why ?? '';
+
         self::assertStringStartsWith(
             sprintf('Service #%d (Pending) of Acme & Co (#7) already has this portal\'s address', $serviceId),
-            $this->inTheWay()->why ?? '',
+            $why,
         );
+        self::assertStringEndsWith(
+            ' If an import made it more than five minutes ago, it was cut off: cancel its order, then import the '
+                . 'portal again.',
+            $why,
+        );
+    }
+
+    #[Test]
+    public function anOrderWhoseCreateFailedIsNoImports(): void
+    {
+        $serviceId = $this->insertService(status: 'Pending');
+        $this->order(self::HOST, $serviceId);
+        $this->link($serviceId, null);
+
+        self::assertStringEndsWith(' if they no longer have it.', $this->inTheWay()->why ?? '');
     }
 
     #[Test]
@@ -411,6 +429,55 @@ final class PortalServicesTest extends DatabaseTestCase
 
         self::assertStringContainsString(
             'client\'s, link its product to a package on the Packages tab, then put the tenant id',
+            $this->inTheWay()->why ?? '',
+        );
+    }
+
+    /**
+     * @return iterable<string, array{string, string}> What the service says, and what the list says then.
+     */
+    public static function unfinishedImports(): iterable
+    {
+        yield 'running, or cut off' => [
+            PortalImport::RUNNING,
+            'This portal is being imported to service #%d of Acme & Co (#7). If that began more than five minutes ago, '
+                . 'it was cut off: cancel that service\'s order, then import the portal again.',
+        ];
+        yield 'stopped' => [
+            PortalImport::STOPPED,
+            'The import of this portal to service #%d of Acme & Co (#7) did not finish. Cancel that service\'s order, '
+                . 'then import the portal again.',
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('unfinishedImports')]
+    public function theServiceOfAnUnfinishedImportIsInTheWay(string $lastError, string $why): void
+    {
+        $serviceId = $this->insertService();
+        $link = new ServiceLink($serviceId, 1, hostname: self::HOST, lastError: $lastError);
+        (new ServiceRepository())->save($link);
+
+        $inTheWay = $this->inTheWay();
+
+        self::assertFalse($inTheWay?->isManager);
+        self::assertSame(sprintf($why, $serviceId), $inTheWay->why);
+    }
+
+    #[Test]
+    public function aNewerServiceWithTheIdOfAnUnfinishedImportsIsNoImports(): void
+    {
+        $serviceId = $this->insertService(status: 'Pending');
+        $link = new ServiceLink($serviceId, 1, hostname: self::HOST, lastError: PortalImport::STOPPED);
+        (new ServiceRepository())->save($link);
+        $this->giveItsIdToANewerService();
+
+        self::assertNull($this->inTheWay());
+
+        $this->order(self::HOST, $serviceId);
+
+        self::assertStringStartsWith(
+            sprintf('Service #%d (Pending) of Acme & Co (#7) already has this portal\'s address', $serviceId),
             $this->inTheWay()->why ?? '',
         );
     }

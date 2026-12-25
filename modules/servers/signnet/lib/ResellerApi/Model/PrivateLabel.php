@@ -66,4 +66,10 @@ final class PrivateLabel
     {
         return $this->status === TenantStatus::SUSPENDED;
     }
+
+    /** Whether nobody is on it: it has no owner, and no other admin or member. */
+    public function hasNobody(): bool
+    {
+        return $this->owner === null && $this->memberCount === 0;
+    }
 }

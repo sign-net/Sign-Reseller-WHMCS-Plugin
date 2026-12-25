@@ -68,13 +68,17 @@ final class PortalServices
             . 'twice. Anyone can order an address. If the portal is this client\'s, %sput the tenant id %s in the '
             . 'service\'s Username, choose the Sign.net server, save, and click "Link existing portal": they then '
             . 'control the portal. If it is not, correct the service\'s Portal address, Domain and Username first, or '
-            . 'set its Status to Cancelled if they no longer have it.',
+            . 'set its Status to Cancelled if they no longer have it.%s',
             $service['id'],
             $service['domainstatus'],
             ClientName::of($service),
             $service['userid'],
             self::toHaveTheButton((string) $service['servertype']),
             $portal->tenantId,
+            $service['domainstatus'] === 'Pending' && $link === null
+                ? ' If an import made it more than five minutes ago, it was cut off: cancel its order, then import '
+                    . 'the portal again.'
+                : '',
         );
     }
 
@@ -102,6 +106,11 @@ final class PortalServices
     private static function unfinished(ServiceLink $link, bool $hasCreate): ?string
     {
         return match (true) {
+            $link->lastError === PortalImport::RUNNING => 'This portal is being imported to service #%d of %s (#%d). '
+                . 'If that began more than five minutes ago, it was cut off: cancel that service\'s order, then import '
+                . 'the portal again.',
+            $link->lastError === PortalImport::STOPPED => 'The import of this portal to service #%d of %s (#%d) did '
+                . 'not finish. Cancel that service\'s order, then import the portal again.',
             $hasCreate && $link->attemptState === ServiceLink::ATTEMPT_UNKNOWN => 'Service #%d of %s (#%d) may have '
                 . 'made this portal: Sign.net never answered its Create. Run Create on that service again. If it made '
                 . 'the portal, that links the two.',

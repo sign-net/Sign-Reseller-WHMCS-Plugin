@@ -33,10 +33,10 @@ add_hook(
     static function (array $vars): array {
         return \SignNet\Whmcs\Hooks\HookGuard::run(
             'ShoppingCartValidateCheckout',
-            static fn (): array => (new \SignNet\Whmcs\Hooks\CartValidator())->validate(
-                $_SESSION['cart']['products'] ?? [],
-                $vars,
-            ),
+            // Whether WHMCS runs this hook for an order an import places is not documented.
+            static fn (): array => \SignNet\Whmcs\Import\PortalImport::isRunning()
+                ? []
+                : (new \SignNet\Whmcs\Hooks\CartValidator())->validate($_SESSION['cart']['products'] ?? [], $vars),
             [],
         );
     },
