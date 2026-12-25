@@ -51,10 +51,9 @@ final class OrphanProblems
     private static function beforeUnlinking(ServiceCase $case): string
     {
         return sprintf(
-            'WHMCS has given the deleted service\'s id to a newer service, which leaves this portal alone. Note its '
-            . 'tenant id, %2$s, before you click "Unlink (keeps the portal)" on service #%1$d: after that, WHMCS '
-            . 'lists the portal nowhere. Then delete the portal in your Sign.net console, or link it to another '
-            . 'service.%3$s',
+            'WHMCS has given the deleted service\'s id to a newer service, which leaves this portal (tenant %2$s) '
+            . 'alone. Click "Unlink (keeps the portal)" on service #%1$d. Then delete the portal in your Sign.net '
+            . 'console, link it to another service, or import it on the Portals tab.%3$s',
             $case->link->serviceId,
             (string) $case->link->tenantId,
             OrphanedLinkException::ifOnlyTheDateChanged($case->link, $case->service),
@@ -64,7 +63,8 @@ final class OrphanProblems
     private static function onceUnlinked(ServiceCase $case): string
     {
         return sprintf(
-            'Delete the portal (tenant %s) in your Sign.net console, or link it to another service.',
+            'Delete the portal (tenant %s) in your Sign.net console, link it to another service, or import it on the '
+            . 'Portals tab.',
             (string) $case->link->tenantId,
         );
     }
@@ -80,7 +80,7 @@ final class OrphanProblems
         return match (true) {
             $case->portals === null => 'Sign.net never answered the call that was to make its portal, so there may be '
                 . 'one which no service manages. Look for its address in your Sign.net console: if it is there, '
-                . 'delete it, or link it to another service.',
+                . 'delete it, link it to another service, or import it on the Portals tab.',
             $portal === null => UnansweredCall::mayStillBeRunning($case->link) ? sprintf(
                 'Sign.net has not answered the call that was to make its portal, and may still make it. Open this '
                 . 'page again after %s UTC.',
@@ -89,7 +89,8 @@ final class OrphanProblems
             $case->portals->isLinked($portal), UnansweredCall::isOlder($case->link, $portal->createdAt) => null,
             default => sprintf(
                 'Sign.net never answered the call that was to make its portal. It has a portal on that address which '
-                . 'no service manages (tenant %s): delete it in your Sign.net console, or link it to another service.',
+                . 'no service manages (tenant %s): delete it in your Sign.net console, link it to another service, or '
+                . 'import it on the Portals tab.',
                 $portal->tenantId,
             ),
         };

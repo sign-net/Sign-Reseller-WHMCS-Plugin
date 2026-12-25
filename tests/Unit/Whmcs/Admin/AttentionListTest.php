@@ -628,7 +628,8 @@ final class AttentionListTest extends DatabaseTestCase
 
         self::assertSame(['#108 WHMCS service deleted, portal still live'], self::summaries($items));
         self::assertSame(
-            ['Delete the portal (tenant t-108) in your Sign.net console, or link it to another service.'],
+            ['Delete the portal (tenant t-108) in your Sign.net console, link it to another service, or import it on '
+                . 'the Portals tab.'],
             $items[0]->details,
             'Not what stopped the service\'s last Terminate: there is no page left to run it from.',
         );
@@ -648,15 +649,15 @@ final class AttentionListTest extends DatabaseTestCase
         self::assertSame(['#141 WHMCS service deleted, portal may exist'], self::summaries($unread));
         self::assertSame(
             ['Sign.net never answered the call that was to make its portal, so there may be one which no service '
-                . 'manages. Look for its address in your Sign.net console: if it is there, delete it, or link it to '
-                . 'another service.'],
+                . 'manages. Look for its address in your Sign.net console: if it is there, delete it, link it to '
+                . 'another service, or import it on the Portals tab.'],
             $unread[0]->details,
         );
         self::assertSame(['#141 WHMCS service deleted, portal may exist'], self::summaries($listed));
         self::assertSame(
             ['Sign.net never answered the call that was to make its portal. It has a portal on that address which no '
-                . 'service manages (tenant t-141): delete it in your Sign.net console, or link it to another '
-                . 'service.'],
+                . 'service manages (tenant t-141): delete it in your Sign.net console, link it to another service, or '
+                . 'import it on the Portals tab.'],
             $listed[0]->details,
         );
     }
@@ -706,10 +707,9 @@ final class AttentionListTest extends DatabaseTestCase
 
         self::assertSame(['#118 WHMCS service deleted, portal still live'], self::summaries($items));
         self::assertSame(
-            ['WHMCS has given the deleted service\'s id to a newer service, which leaves this portal alone. Note '
-                . 'its tenant id, t-118, before you click "Unlink (keeps the portal)" on service #118: after that, '
-                . 'WHMCS lists the portal nowhere. Then delete the portal in your Sign.net console, or link it to '
-                . 'another service.'],
+            ['WHMCS has given the deleted service\'s id to a newer service, which leaves this portal (tenant t-118) '
+                . 'alone. Click "Unlink (keeps the portal)" on service #118. Then delete the portal in your Sign.net '
+                . 'console, link it to another service, or import it on the Portals tab.'],
             $items[0]->details,
         );
         self::assertSame('clientsservices.php?userid=7&id=118', $items[0]->serviceUrl());
@@ -734,7 +734,8 @@ final class AttentionListTest extends DatabaseTestCase
     public static function portalsOfServicesNowOfAnotherModule(): iterable
     {
         $live = 'WHMCS service not on a Sign.net product, portal still live';
-        $free = 'Delete the portal (tenant t-141) in your Sign.net console, or link it to another service.';
+        $free = 'Delete the portal (tenant t-141) in your Sign.net console, link it to another service, or import it '
+            . 'on the Portals tab.';
         yield 'ended' => ['Cancelled', self::live('t-141'), $live, $free];
         yield 'recorded as deleted' => ['Active', self::deleted('t-141'), $live, $free];
         yield 'still billed' => [
@@ -750,8 +751,8 @@ final class AttentionListTest extends DatabaseTestCase
             ['attemptState' => ServiceLink::ATTEMPT_UNKNOWN, 'attemptAt' => time() - 3600],
             'WHMCS service not on a Sign.net product, portal may exist',
             'Sign.net never answered the call that was to make its portal. It has a portal on that address which no '
-                . 'service manages (tenant t-141): delete it in your Sign.net console, or link it to another '
-                . 'service.',
+                . 'service manages (tenant t-141): delete it in your Sign.net console, link it to another service, or '
+                . 'import it on the Portals tab.',
         ];
     }
 
@@ -798,7 +799,8 @@ final class AttentionListTest extends DatabaseTestCase
 
         self::assertSame(['#118 WHMCS service deleted, portal still live'], self::summaries($items));
         self::assertSame(
-            ['Delete the portal (tenant t-118) in your Sign.net console, or link it to another service.'],
+            ['Delete the portal (tenant t-118) in your Sign.net console, link it to another service, or import it on '
+                . 'the Portals tab.'],
             $items[0]->details,
         );
         self::assertNull($items[0]->serviceUrl());
@@ -816,7 +818,7 @@ final class AttentionListTest extends DatabaseTestCase
 
         self::assertSame(['#120 WHMCS service deleted, portal still live'], self::summaries($items));
         self::assertStringEndsWith(
-            'or link it to another service. If #120 is still the same service and only its registration date was '
+            'or import it on the Portals tab. If #120 is still the same service and only its registration date was '
                 . 'changed, put the tenant id in its Username and save it instead.',
             $items[0]->details[0],
         );
