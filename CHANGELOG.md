@@ -31,6 +31,11 @@ Notable changes to the plugin, newest first. The format follows
   checkout, or put it in your own words, in WHMCS's override files (`lang/overrides`). No update touches those, and a
   text you leave out shows in English. The order form's **Portal address** and **Portal name** can be translated in
   WHMCS too.
+- **Import existing portals**, also on the Portals tab, turns a portal you already have in Sign.net into a service of
+  the client you choose, on the product and next due date you choose. It asks WHMCS for no invoice and no email to the
+  client, and leaves the portal as it is, except that the client becomes the owner of a portal nobody is on. Your
+  administrator role needs WHMCS's permission *Add New Order*. The dashboard and the activity log now suggest it for a
+  portal whose WHMCS service was deleted.
 - The plugin runs on WHMCS 9.1, and on PHP 8.4.
 - **Allow deletion**, a new button on the service page, lets one **Terminate** within an hour delete a portal
   its product protects. The button deletes nothing itself.
@@ -205,9 +210,9 @@ Notable changes to the plugin, newest first. The format follows
 - A new WHMCS service given the id of a deleted one no longer takes over, or deletes, that service's live portal.
   Every action on it is refused with a message naming the portal until you click **Unlink (keeps the portal)**,
   and the dashboard lists the portal. Such services are told apart by their order, or by their registration date
-  when neither came from an order, as after an import. A new service of another kind, such as web hosting, has no
-  such button, so you can link the portal to another service at once. Nor does WHMCS's cron take a deleted service's
-  cancellation request for one of the new service.
+  when neither came from an order, as after a database import. A new service of another kind, such as web hosting, has
+  no such button, so you can link the portal to another service, or import it, at once. Nor does WHMCS's cron take a
+  deleted service's cancellation request for one of the new service.
 - The cancellation request a service's portal was deleted for no longer lets **Terminate** delete the service's next
   portal. WHMCS keeps old requests, so an overdue invoice was enough to lose a portal nobody had asked to delete. If a
   service already got its next portal with an earlier version, void the old request: see *Upgrading* in the
@@ -248,7 +253,7 @@ Notable changes to the plugin, newest first. The format follows
 - The address of a portal you moved to another service with **Link existing portal** can be ordered again once
   that portal is deleted, unless its domain was connected. Checkout used to refuse it for good.
 - A portal whose service was moved to a product of another kind, such as web hosting, is no longer stuck with that
-  service once WHMCS has ended it: you can link the portal to another service.
+  service once WHMCS has ended it: you can link the portal to another service, or import it.
 - **Create** asks Sign.net for an address whose WHMCS service was deleted, instead of refusing the order for good
   in the deleted service's name. Checkout still refuses such an address, because WHMCS cannot tell whether that
   portal is gone: make the order in the admin area.

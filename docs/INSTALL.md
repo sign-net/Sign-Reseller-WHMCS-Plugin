@@ -357,8 +357,83 @@ place, then click **Retry domain attach**.
 | **Retry domain attach** | The domain shows *Not attached*, or a portal that was live no longer opens although its DNS records are in place. |
 | **Resend owner invite** | The owner's set-password link expired, or the dashboard says *The owner was not emailed*: Sign.net made the portal but could not send its owner the link. Sign.net limits how often it emails a person the link; a refusal says how long to wait. |
 | **Allow deletion** | You want to delete a portal its product protects. It deletes nothing itself: run **Terminate** within an hour (see [Terminating](#terminating)). |
-| **Link existing portal** | The portal already exists in Sign.net, for example one you made in the reseller console, or one whose WHMCS service was deleted. Put its tenant id in the service's *Username* field, or its address or custom domain in *Domain*, save, then click. The client area and the welcome email then show the portal's own name, owner and DNS records. The activity log names the owner too, so you can check it is the client's: linking does not change the owner. A portal with no users at all has none, so the client becomes its owner, and Sign.net emails them a link to set their password. If the service is still *Pending*, run **Create** next: the portal gets the package the service sells, and WHMCS activates the service and sends the welcome email. If the product counts extra use for charging, that starts now if the portal holds what the service sells, and otherwise once **Create** or **Apply plan** has given it that. |
+| **Link existing portal** | The portal already exists in Sign.net, for example one you made in the reseller console, or one whose WHMCS service was deleted. To make a new service for it, import it instead: see [Portals you already have](#portals-you-already-have). To link it to this one, put its tenant id in the service's *Username* field, or its address or custom domain in *Domain*, save, then click. The client area and the welcome email then show the portal's own name, owner and DNS records. The activity log names the owner too, so you can check it is the client's: linking does not change the owner. A portal with no users at all has none, so the client becomes its owner, and Sign.net emails them a link to set their password. If the service is still *Pending*, run **Create** next: the portal gets the package the service sells, and WHMCS activates the service and sends the welcome email. If the product counts extra use for charging, that starts now if the portal holds what the service sells, and otherwise once **Create** or **Apply plan** has given it that. |
 | **Unlink (keeps the portal)** | This service should stop managing its portal, for example to manage another one. The portal itself is left as it is. The service's *Username* no longer holds its tenant id, which the activity log keeps. Sign.net is not asked, so this works after you revoke the API key or delete the server too, and so does **Terminate** once the service has no portal. |
+
+### Portals you already have
+
+A portal you sold before you installed the plugin, or made in your Sign.net console, has no service that manages it.
+An import makes one. Before you start:
+
+- **If a WHMCS service already bills your client for the portal, do not import it.** Keep that service and link it, as
+  *When a service already has the portal* below says. If they pay for the portal in WHMCS in another way, such as a
+  product addon, end that first. Otherwise they are billed twice.
+- **Make sure that a product sells the portal's package**, and the add-ons it holds, at a price in the client's
+  currency: see [section 4](#4-create-packages-and-products) and [section 5](#5-sell-add-ons-optional).
+- **If another WHMCS uses the same Sign.net account**, such as a test copy, its portals are on the list too. Do not
+  import those: both would then bill, suspend and end them.
+
+1. Open **Addons → Sign.net Reseller → Portals** and click **Import existing portals**. It lists the portals no
+   service in this WHMCS manages, with each one's owner, package and the day it was made. Click **Import** beside one.
+2. Choose the client it belongs to. The page looks for the portal's owner among your clients first, but never chooses
+   for you: whoever you choose controls the portal from WHMCS, as far as its product allows. Anyone can register in
+   WHMCS under any name and email address, so make sure that they are who you think. Someone who is not a client yet
+   has to be added in WHMCS first. WHMCS emails them a welcome unless you untick it.
+3. Choose a product and billing cycle, the day the client's next payment is due (tomorrow or later), and a payment
+   method. WHMCS makes the invoice and emails it some days before that day: 14, unless you changed it under
+   **System Settings → Automation Settings**. For a nearer day, it does so on its next daily run. If you have already
+   invoiced that payment, give the due date after it.
+4. Click **Import this portal**.
+
+The client then has an accepted order and an active service, registered today and linked to the portal. The import
+itself asks WHMCS for no invoice and no email to the client, and changes nothing in the portal. To tell the client
+about it, write to them yourself. The product's welcome email does not fit: it says that a link to set a password is on
+its way, which is true only if nobody was on the portal.
+
+- **The price** is the product's, in the client's currency. Add-ons the portal holds are added at your prices. The page
+  names those WHMCS bills nothing for, because the product does not sell them or they have no price in that currency
+  for the billing cycle you chose. To bill for those, or to bill another amount, change *Recurring Amount* on the
+  service afterwards.
+- **The products** on offer are the recurring and free ones that sell a package, hidden and retired ones too. A
+  recurring one needs a price in the client's currency. Those that sell the package the portal holds come first. If you
+  choose another, the portal keeps its own package until you click **Apply plan** on the service, and the dashboard
+  lists it until then. For a product paid once, place the order yourself and use **Link existing portal**. A product's
+  *Recurring Cycles Limit* and *Auto Terminate/Fixed Term* count from the import, not from when you first sold the
+  portal.
+- **A portal nobody is on** gets the client as its owner, once you tick the box that says so, and Sign.net emails them
+  a link to set their password. An import changes nothing else in a portal.
+- **When a service already has the portal**, the list names it in place of **Import**. It finds one by what the plugin
+  recorded, by the portal's address in *Domain*, or in the *Portal address* of an order that has no portal yet, or by
+  its tenant id in *Username*, and nowhere else, so look through the client's services yourself. If WHMCS has ended the
+  service, the list says to click **Unlink (keeps the portal)** on it first. If Sign.net never answered the service's
+  **Create**, which may have made the portal, the list says so: run **Create** on it again. Otherwise, if the portal is
+  that client's, make sure that the service's product sells a package: link the product to one on the Packages tab or,
+  if it uses another module, move the service to a product that does. Then put the portal's address in the service's
+  *Domain*, or its tenant id in *Username*, choose the Sign.net server, save, and click **Link existing portal**.
+- **If an import stops part way**, the page says why, and which order and service WHMCS had made by then. WHMCS's
+  activity log keeps that, and the dashboard lists the service. If the import could not tell which service WHMCS
+  made, as when the client orders the same product in that moment, the page and the log say how to find it instead,
+  and the dashboard does not list it. Cancel the order, then import the portal again. The portal stays as it is,
+  unless Sign.net had made the client its owner by then. If the import stops for the same reason again, finish it by
+  hand. Accept the order, if it is still pending, with *Run Module Create* and the welcome email unticked. On the
+  service, set *Status* to Active, *Server* to your Sign.net server, *Next Due Date* to the day the client's next
+  payment is due, and how many of each add-on the portal holds, then save with *Auto Recalculate on Save* ticked.
+  Last, click **Link existing portal**.
+- **If the page breaks off before it says anything**, the import may still be running. Open the list again five minutes
+  after you began. If the portal is no longer on it, the import finished, so leave its order alone. If it still is, the
+  list says what to do.
+- **To undo a finished import**, click **Unlink (keeps the portal)** on the service first, then cancel its order. If you
+  cancel the order first, WHMCS runs **Terminate**, which deletes the portal for good if the product's *Automated
+  termination* is *Always*.
+- **If you chose the wrong client**, move the service to the right one in WHMCS. That changes nothing in the portal. An
+  invoice WHMCS has already made stays with the first client: cancel it, and move the service's *Next Due Date* by a
+  day so that WHMCS invoices the right one. If they pay in another currency, save the service with *Auto Recalculate on
+  Save* ticked. If the import made the wrong client the portal's owner, first read
+  [A service that changes hands](#a-service-that-changes-hands).
+- **Extra use**, if the product counts it for charging, is counted from the import on, or from **Apply plan** when the
+  portal does not hold what the service sells.
+- **Your administrator role** needs WHMCS's permission *Add New Order*. WHMCS may tell your own staff about the order,
+  as about any other.
 
 ### A service that changes hands
 
@@ -556,14 +631,13 @@ Otherwise change the service's portal address first.
   changed nothing. Run it again in a minute.
 - **"…was made for a WHMCS service since deleted…"**: WHMCS gave this service the id of a deleted
   service whose portal is still live. MySQL 5.7 and MariaDB before 10.2.4 can reuse the newest id
-  after a restart, and an import can too. The plugin knows each service by the WHMCS order it came
-  from, and one without an order, such as an import may add, by its registration date. So it leaves
-  that portal alone and refuses every action on the service until you click
+  after a restart, and a database import can too. The plugin knows each service by the WHMCS order it
+  came from, and one without an order, such as a database import may add, by its registration date. So
+  it leaves that portal alone and refuses every action on the service until you click
   **Unlink (keeps the portal)**; Create then gives the service a portal of its own. Unlinking leaves
-  the old portal live, but WHMCS then lists it nowhere, the dashboard included, so note its address
-  and tenant id first: the message and the dashboard give both, and so does the activity log entry
-  Unlink writes. Then delete the portal in your Sign.net console, with **Deprovision** on its Accounts
-  list, or link it to the service it belongs to with **Link existing portal**. A service without an order
+  the old portal live, with no service. So [import it](#portals-you-already-have) next, link it to the
+  service it belongs to with **Link existing portal**, or delete it in your Sign.net console, with
+  **Deprovision** on its Accounts list. A service without an order
   also gets this message when you change its registration date while its *Username* does not hold its
   portal's tenant id. Put the tenant id there and save, and the service manages its portal again.
 - **"Not deleted: …"**, though the client asked to cancel: a request counts only if it was made on or after
@@ -611,8 +685,9 @@ Your override files stay as they are, and a text that is new shows in English un
 of the plugin's templates into your theme, the copy keeps its own English words. To translate those, copy the new
 template instead, and make your changes in it again.
 
-Whoever may open the addon can now also manage the people, colours and logos of every portal. Check which admin roles
-have access to it, in the addon's **Configure**.
+Whoever may open the addon can now also manage the people, colours and logos of every portal. If their role has WHMCS's
+permission *Add New Order*, they can also import a portal for any client, who then controls it. Check which admin roles
+have access to the addon, in its **Configure**.
 
 Earlier versions did not record when WHMCS's own suspension of a portal began, which is how the
 plugin now tells it from a suspension made outside WHMCS. So the first time the plugin reads such a
