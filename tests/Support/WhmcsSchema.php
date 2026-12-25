@@ -34,6 +34,10 @@ final class WhmcsSchema
             $table->string('firstname')->default('');
             $table->string('lastname')->default('');
             $table->string('companyname')->default('');
+            $table->string('email')->default('');
+            $table->string('status')->default('Active');
+            $table->unsignedInteger('currency')->default(1);
+            $table->string('defaultgateway')->default('');
         });
 
         $schema->create('tblservers', static function (Blueprint $table): void {

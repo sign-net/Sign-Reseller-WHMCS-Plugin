@@ -51,10 +51,19 @@ final class WhmcsServices
         return $service !== null && $link->isFor(ServiceIdentity::fromRow($service)) ? (int) $service['server'] : null;
     }
 
+    /** Whether WHMCS still has the service the link was made for, and not a newer one with its id. */
+    public static function has(ServiceLink $link): bool
+    {
+        $service = self::identity($link->serviceId);
+
+        return $service !== null && $link->isFor($service);
+    }
+
     /**
      * Whether the link keeps its portal from other services. It does while WHMCS may still bill its own service, and
      * while the service with its id has a button that unlinks the portal. Once the portal is recorded as deleted, it
      * does only while its own service could be linked to it again.
+     * "Link existing portal" takes any other over, so the list of portals to import has to ask this too.
      */
     public static function holds(ServiceLink $link): bool
     {

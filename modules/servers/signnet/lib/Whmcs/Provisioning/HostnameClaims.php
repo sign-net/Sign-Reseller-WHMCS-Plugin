@@ -28,7 +28,7 @@ final class HostnameClaims
     {
         foreach ($this->links->withHostname($asking->hostname) as $link) {
             $isAnother = $link->serverId === $asking->serverId && $link->serviceId !== $asking->serviceId;
-            $isLeftBehind = $link->isLive() && self::wasDeleted($link);
+            $isLeftBehind = $link->isLive() && !WhmcsServices::has($link);
             if ($isAnother && !$isLeftBehind && self::isHeld($link) && !self::givesWay($link, $asking)) {
                 return $link;
             }
@@ -93,7 +93,7 @@ final class HostnameClaims
     private static function isInDoubt(ServiceLink $link): bool
     {
         return $link->attemptState === ServiceLink::ATTEMPT_UNKNOWN
-            && (!self::wasDeleted($link) || UnansweredCall::mayStillBeRunning($link));
+            && (WhmcsServices::has($link) || UnansweredCall::mayStillBeRunning($link));
     }
 
     /**
@@ -103,16 +103,8 @@ final class HostnameClaims
     private static function isWaiting(ServiceLink $link): bool
     {
         return $link->state === ServiceLink::STATE_PENDING
-            && !self::wasDeleted($link)
+            && WhmcsServices::has($link)
             && !in_array(WhmcsServices::status($link->serviceId), WhmcsServices::ENDED_STATUSES, true);
-    }
-
-    /** Whether WHMCS has deleted the service, and perhaps given its id to a newer one. */
-    private static function wasDeleted(ServiceLink $link): bool
-    {
-        $service = WhmcsServices::identity($link->serviceId);
-
-        return $service === null || !$link->isFor($service);
     }
 
     private static function isKeptByItsPortal(ServiceLink $link): bool
