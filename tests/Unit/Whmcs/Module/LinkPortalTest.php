@@ -414,6 +414,26 @@ final class LinkPortalTest extends ModuleTestCase
         self::assertSame([false, R::TENANT_ID], [$isFirstTry, $this->link()->tenantId]);
     }
 
+    #[Test]
+    public function itClaimsThePortalBeforeItChangesWhmcsServices(): void
+    {
+        $this->transport->queueData(R::labels([R::TENANT_ID => 'sign.acme.test']));
+        $this->transport->queueData(R::label());
+        $changed = [];
+        Capsule::connection()->beforeExecuting(static function (string $query, array $values) use (&$changed): void {
+            if (preg_match('/^(?:insert into|update) ["`](\w+)/', $query, $table) === 1) {
+                $changed[] = in_array(R::TENANT_ID, $values, true) ? $table[1] : '';
+            }
+        });
+
+        self::assertSame('success', signnet_linkPortal($this->params(['username' => R::TENANT_ID])));
+
+        self::assertSame([Schema::SERVICES, 'tblhosting'], array_values(array_unique(array_filter(
+            $changed,
+            static fn (string $table): bool => $table !== '',
+        ))), 'MySQL would end one of two simultaneous requests twice.');
+    }
+
     /**
      * Service 202, which WHMCS has ended, with the portal: the plugin recorded it as deleted, and Sign.net has it.
      */

@@ -232,7 +232,8 @@ final class CustomActions
     /**
      * Another request may have linked the portal while this one waited for Sign.net, or given the service that had it
      * another one, so who has it is read again first. MySQL ends one of two requests that link the same portal at
-     * once, and the second try of that one finds the portal linked.
+     * once, and that one tries again until it finds the portal linked. The link is saved before WHMCS's services,
+     * which the two would otherwise lock in opposite orders and be ended for again.
      *
      * @return ServiceLink|null What the portal was taken over from.
      *
@@ -240,16 +241,16 @@ final class CustomActions
      */
     private function saveTakenOver(ServiceLink $link): ?ServiceLink
     {
-        $tries = 2;
+        $tries = 5;
 
         return Capsule::connection()->transaction(function () use ($link): ?ServiceLink {
             $tenantId = (string) $link->tenantId;
             $former = $this->formerLink($tenantId, $link->serviceId);
+            $this->links->takeOver($link, $former);
             WhmcsServices::showPortal($link);
             WhmcsServices::forgetElsewhere($link);
             // What the portal used past its package so far is not this customer's to pay.
             (new UsageRepository())->forget($tenantId);
-            $this->links->takeOver($link, $former);
 
             return $former;
         }, $tries);
