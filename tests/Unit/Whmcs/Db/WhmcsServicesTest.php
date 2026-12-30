@@ -98,6 +98,8 @@ final class WhmcsServicesTest extends DatabaseTestCase
         yield 'its own' => [$own + ['domainstatus' => 'Active'], 'signnet', true];
         yield 'its own, moved to a product without a module' => [$own + ['domainstatus' => 'Suspended'], '', true];
         yield 'its own, which WHMCS ended' => [$own + ['domainstatus' => 'Cancelled'], 'signnet', true];
+        yield 'its own, moved before it was active' => [$own + ['domainstatus' => 'Pending'], 'cpanel', true];
+        yield 'its own, moved and completed' => [$own + ['domainstatus' => 'Completed'], 'cpanel', true];
         yield 'its own, moved and ended' => [$own + ['domainstatus' => 'Terminated'], 'cpanel', false];
         yield 'a newer one' => [$newer + ['domainstatus' => 'Active'], 'signnet', true];
         yield 'a newer one of another module' => [$newer + ['domainstatus' => 'Active'], 'cpanel', false];
@@ -131,6 +133,41 @@ final class WhmcsServicesTest extends DatabaseTestCase
 
         Capsule::table('tblhosting')->delete();
         self::assertFalse(WhmcsServices::holds($link), 'The service was deleted.');
+    }
+
+    #[Test]
+    public function aLinkHoldsItsPortalWhenTheServicesProductIsGone(): void
+    {
+        Capsule::table('tblhosting')->update(['orderid' => 500, 'domainstatus' => 'Active', 'packageid' => 999]);
+
+        self::assertTrue(WhmcsServices::holds(new ServiceLink(
+            self::SERVICE_ID,
+            1,
+            self::TENANT_ID,
+            state: ServiceLink::STATE_ACTIVE,
+            orderId: 500,
+        )));
+    }
+
+    #[Test]
+    public function aLinkHoldsThePortalItsServicesUsernameStillNames(): void
+    {
+        Capsule::table('tblhosting')->update([
+            'orderid' => 0,
+            'regdate' => '2026-02-02',
+            'username' => self::TENANT_ID,
+            'domainstatus' => 'Active',
+            'packageid' => WhmcsCatalogueSchema::insertProduct('Any', 'cpanel'),
+        ]);
+
+        self::assertTrue(WhmcsServices::holds(new ServiceLink(
+            self::SERVICE_ID,
+            1,
+            self::TENANT_ID,
+            state: ServiceLink::STATE_ACTIVE,
+            orderId: 0,
+            registeredOn: '2026-01-01',
+        )));
     }
 
     #[Test]

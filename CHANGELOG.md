@@ -254,8 +254,8 @@ Notable changes to the plugin, newest first. The format follows
   that portal is deleted, unless its domain was connected. Checkout used to refuse it for good.
 - A portal whose service was moved to a product of another kind, such as web hosting, is no longer stuck with that
   service once WHMCS has ended it: you can link the portal to another service, or import it.
-- **Create** asks Sign.net for an address whose WHMCS service was deleted, instead of refusing the order for good
-  in the deleted service's name. Checkout still refuses such an address, because WHMCS cannot tell whether that
+- **Create** asks Sign.net for an address whose WHMCS service was deleted, or ended after a move to a product of
+  another kind, instead of refusing the order for good in that service's name. Checkout still refuses such an address, because WHMCS cannot tell whether that
   portal is gone: make the order in the admin area.
 - **Unlink** works when the server has no API key or its record was deleted, and so does **Terminate** once the
   service has no portal.

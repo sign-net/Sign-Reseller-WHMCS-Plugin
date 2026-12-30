@@ -6,7 +6,9 @@ namespace SignNet\Tests\Unit\Whmcs\Provisioning;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use SignNet\Tests\Support\DatabaseTestCase;
+use SignNet\Tests\Support\WhmcsCatalogueSchema;
 use SignNet\Whmcs\Db\Schema;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
@@ -68,6 +70,23 @@ final class HostnameClaimsTest extends DatabaseTestCase
         self::assertSame($isHeld ? self::SERVICE_ID : null, $claims->holder(self::asking(101))?->serviceId);
         self::assertSame($isTaken, $claims->isTaken(self::HOST));
         self::assertFalse($claims->isTaken('other.acme.test'));
+    }
+
+    #[Test]
+    #[TestWith(['cpanel', 'Cancelled', false])]
+    #[TestWith(['cpanel', 'Active', true])]
+    #[TestWith(['signnet', 'Cancelled', true])]
+    public function aServiceThatEndedOnAnotherModulesProductLeavesTheAddressToSignNet(
+        string $module,
+        string $status,
+        bool $isHeld,
+    ): void {
+        $this->save(['tenantId' => 't-55', 'state' => ServiceLink::STATE_ACTIVE], $status);
+        Capsule::table('tblhosting')->update(['packageid' => WhmcsCatalogueSchema::insertProduct('Any', $module)]);
+
+        $holder = (new HostnameClaims(new ServiceRepository()))->holder(self::asking(101));
+
+        self::assertSame($isHeld ? self::SERVICE_ID : null, $holder?->serviceId);
     }
 
     #[Test]

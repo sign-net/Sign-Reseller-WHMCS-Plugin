@@ -70,7 +70,7 @@ final class OrphanProblems
     }
 
     /**
-     * What is known of the portal the deleted service's unanswered call may have made; null once Sign.net's list
+     * What is known of the portal the service's unanswered call may have made; null once Sign.net's list
      * shows that it made none, or that a service manages the portal on its address.
      */
     private static function doubt(ServiceCase $case): ?string

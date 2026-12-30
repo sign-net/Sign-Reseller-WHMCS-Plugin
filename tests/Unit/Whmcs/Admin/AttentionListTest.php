@@ -786,6 +786,9 @@ final class AttentionListTest extends DatabaseTestCase
         $this->moveToWebHosting();
 
         self::assertSame([], (new AttentionList())->build([self::SERVER_ID => []], []), 'Sign.net has no portal.');
+
+        Capsule::table('tblhosting')->update(['server' => 0]);
+        self::assertSame([], (new AttentionList())->build([self::SERVER_ID => []], []), 'It needs no server.');
     }
 
     #[Test]
@@ -907,7 +910,8 @@ final class AttentionListTest extends DatabaseTestCase
     private function moveToWebHosting(): void
     {
         $productId = WhmcsCatalogueSchema::insertProduct('Web hosting', 'cpanel');
-        Capsule::table('tblhosting')->update(['packageid' => $productId]);
+        // Its server is that module's too, so it is not the one the portal is on.
+        Capsule::table('tblhosting')->update(['packageid' => $productId, 'server' => self::SERVER_ID + 1]);
     }
 
     /**

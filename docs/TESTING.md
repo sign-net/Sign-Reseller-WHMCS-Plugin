@@ -1582,8 +1582,8 @@ request, which looks the same to it.
 **G17 · normal · A service moved to a product of another kind**
 
 1. Create a product “QA Hosting” by hand in your product group, with no module and a Monthly price of 5.00.
-2. Order and pay QA Starter on `p38.qa1.example.com`. On its service's page, change the product to QA Hosting and save.
-   Open Addons → Sign.net Reseller → Dashboard.
+2. Order and pay QA Starter on `p38.qa1.example.com`. On its service's page, change the product to QA Hosting, set
+   Server to “None” if it still names your Sign.net server, and save. Open Addons → Sign.net Reseller → Dashboard.
 3. On the service, set Status to “Cancelled” and save. Open the Dashboard again.
 4. On a service of the test client without a portal (add an unpaid QA Starter order if you need one), set Username
    to the tenant id the Dashboard gives, save, and click “Link existing portal”. Open the Dashboard again.
