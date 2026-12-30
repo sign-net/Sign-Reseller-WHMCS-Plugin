@@ -19,6 +19,7 @@ use SignNet\Whmcs\Db\Schema;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
 use SignNet\Whmcs\Db\WhmcsServices;
+use SignNet\Whmcs\Import\PortalImport;
 use SignNet\Whmcs\Patience;
 use SignNet\Whmcs\Provisioning\DomainState;
 use SignNet\Whmcs\Provisioning\InvalidOrderException;
@@ -213,6 +214,11 @@ final class ServerModule
      */
     public static function createAccount(array $params): string
     {
+        if (PortalImport::isRunning()) {
+            // WHMCS accepts an import's order without Create. If it runs it all the same, the portal is there already.
+            return ProvisionService::SUCCESS;
+        }
+
         return self::run($params, 'CreateAccount', static function () use ($params): string {
             try {
                 $provisioning = self::provisioning($params);

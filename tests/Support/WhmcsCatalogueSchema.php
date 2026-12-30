@@ -49,6 +49,13 @@ final class WhmcsCatalogueSchema
             $table->timestamp('updated_at')->nullable();
         });
 
+        $schema->create('tblcustomfieldsvalues', static function (Blueprint $table): void {
+            $table->increments('id');
+            $table->unsignedInteger('fieldid');
+            $table->unsignedInteger('relid');
+            $table->text('value');
+        });
+
         $schema->create('tblemailtemplates', static function (Blueprint $table): void {
             $table->increments('id');
             foreach (['type', 'name', 'subject', 'message', 'attachments', 'fromname', 'fromemail'] as $column) {
@@ -86,6 +93,18 @@ final class WhmcsCatalogueSchema
         ]);
     }
 
+    /**
+     * What the client entered in a product's custom field when they ordered the service.
+     */
+    public static function insertCustomFieldValue(int $fieldId, int $serviceId, string $value): void
+    {
+        Capsule::table('tblcustomfieldsvalues')->insert([
+            'fieldid' => $fieldId,
+            'relid' => $serviceId,
+            'value' => $value,
+        ]);
+    }
+
     public static function insertCustomField(int $productId, string $fieldName): int
     {
         return Capsule::table('tblcustomfields')->insertGetId([
@@ -102,6 +121,19 @@ final class WhmcsCatalogueSchema
             'showinvoice' => '',
             'sortorder' => 0,
         ]);
+    }
+
+    /**
+     * @param string $type What the price is of: product or configoptions.
+     * @param array<string, string> $amounts By billing cycle. It is not sold in the others.
+     */
+    public static function insertPrice(string $type, int $relId, int $currencyId, array $amounts): void
+    {
+        $setupFees = array_fill_keys(array_slice(self::PRICE_COLUMNS, 0, 6), '0.00');
+        Capsule::table('tblpricing')->insert(
+            ['type' => $type, 'relid' => $relId, 'currency' => $currencyId]
+                + $amounts + $setupFees + array_fill_keys(self::PRICE_COLUMNS, '-1.00'),
+        );
     }
 
     public static function insertGroup(string $table, string $name): int

@@ -15,7 +15,7 @@ It has two parts:
 | Part | Folder | What it does |
 |---|---|---|
 | **Provisioning module** "Sign.net Private Label" | `modules/servers/signnet/` | Creates the portal when an order is paid, suspends and unsuspends it with the service, applies package and add-on changes, deletes it on termination, and shows it on the admin and client service pages. |
-| **Addon** "Sign.net Reseller" | `modules/addons/signnet_reseller/` | Your Sign.net packages and add-ons (create, edit, archive, and turn them into WHMCS products and configurable options), your allowance and points, the people and branding of each portal, and a list of services that need attention. Also sets the default branding new portals start with. |
+| **Addon** "Sign.net Reseller" | `modules/addons/signnet_reseller/` | Your Sign.net packages and add-ons (create, edit, archive, and turn them into WHMCS products and configurable options), your allowance and points, the people and branding of each portal, an import for the portals you already have, and a list of services that need attention. Also sets the default branding new portals start with. |
 
 ## Features
 
@@ -27,6 +27,8 @@ It has two parts:
   the product is set to confirm automatically.
 - **The portal follows the service.** Suspend and unsuspend, upgrades, downgrades and add-on changes, and
   deletion on termination.
+- **Bring in the portals you already have.** Turn a portal from your Sign.net account into a service of the client
+  you choose, billed from the day you choose. WHMCS sends them no invoice and no email for the import itself.
 - **Your catalogue, managed in WHMCS.** Create, edit and archive Sign.net packages and add-ons, and turn
   them into WHMCS products and configurable options.
 - **A client area that explains itself.** Customers see their portal's state, the DNS records to create,

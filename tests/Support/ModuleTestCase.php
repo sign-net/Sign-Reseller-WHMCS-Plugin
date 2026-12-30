@@ -11,6 +11,7 @@ use SignNet\Whmcs\ClientFactory;
 use SignNet\Whmcs\Db\Cache;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
+use SignNet\Whmcs\Version;
 use WHMCS\Database\Capsule;
 
 /**
@@ -25,6 +26,8 @@ abstract class ModuleTestCase extends DatabaseTestCase
     protected const ACCESS_TOKEN = 'minted.jwt.token';
     protected const SERVICE_ID = 101;
     protected const CLIENT_ID = 7;
+    /** The product services are on: one of this module, whose services have its buttons. */
+    protected const PRODUCT_ID = 3;
     /** The WHMCS order that made service 101. */
     protected const ORDER_ID = 500;
 
@@ -112,11 +115,14 @@ abstract class ModuleTestCase extends DatabaseTestCase
         string $status = 'Pending',
         int $orderId = self::ORDER_ID,
     ): void {
+        if (!Capsule::table('tblproducts')->where('id', self::PRODUCT_ID)->exists()) {
+            WhmcsCatalogueSchema::insertProduct('Team portal', Version::MODULE, ['id' => self::PRODUCT_ID]);
+        }
         Capsule::table('tblhosting')->insert([
             'id' => $serviceId,
             'userid' => self::CLIENT_ID,
             'orderid' => $orderId,
-            'packageid' => 3,
+            'packageid' => self::PRODUCT_ID,
             'server' => $this->serverId,
             'domainstatus' => $status,
         ]);

@@ -67,8 +67,10 @@ final class ResellerClient
 
     private const PERIOD_PATTERN = '/^\d{4}-(0[1-9]|1[0-2])$/D';
 
-    /** The most rows Sign.net answers on a page. It caps a catalogue at 100 entries, so one page holds it all. */
+    /** The most rows Sign.net answers on a page of a catalogue, which it caps at 100 entries: one page holds it all. */
     private const PAGE_SIZE = 100;
+    /** The most people it answers on a page. */
+    private const PEOPLE_PAGE_SIZE = 200;
     private const MAX_PAGES = 50;
 
     private readonly TokenProvider $tokens;
@@ -202,6 +204,27 @@ final class ResellerClient
             static fn (array $data): array => Payload::of($data)
                 ->decodeList('members', [PortalUser::class, 'fromArray']),
         );
+    }
+
+    /**
+     * The owner of every private label that has one, in a call for each 200 of them.
+     *
+     * @return array<string, PortalUser> By tenant id.
+     *
+     * @throws ApiException
+     */
+    public function listOwners(): array
+    {
+        $rows = self::everyPage(
+            fn (int $page): Exchange => $this->call(
+                'GET',
+                sprintf('/people?role=owner&page=%d&pageSize=%d', $page, self::PEOPLE_PAGE_SIZE),
+            ),
+            'people',
+            static fn (array $row): array => [Payload::of($row)->string('tenantId'), PortalUser::fromArray($row)],
+        );
+
+        return array_column($rows, 1, 0);
     }
 
     /**
@@ -614,7 +637,7 @@ final class ResellerClient
     }
 
     /**
-     * Every row of a catalogue, read page by page.
+     * Every row of a catalogue.
      *
      * @template T
      *
@@ -626,10 +649,35 @@ final class ResellerClient
      */
     private function search(string $path, string $listKey, callable $decoder): array
     {
+        return self::everyPage(
+            fn (int $page): Exchange => $this->call(
+                'POST',
+                $path,
+                ['query' => '', 'page' => $page, 'pageSize' => self::PAGE_SIZE],
+                isReadOnly: true,
+            ),
+            $listKey,
+            $decoder,
+        );
+    }
+
+    /**
+     * Every row of a list that Sign.net answers page by page.
+     *
+     * @template T
+     *
+     * @param callable(int): Exchange $read Asks for a page by its number, from 1.
+     * @param callable(array<mixed>): T $decoder
+     *
+     * @return list<T>
+     *
+     * @throws ApiException
+     */
+    private static function everyPage(callable $read, string $listKey, callable $decoder): array
+    {
         $rows = [];
         for ($page = 1; $page <= self::MAX_PAGES; $page++) {
-            $query = ['query' => '', 'page' => $page, 'pageSize' => self::PAGE_SIZE];
-            $exchange = $this->call('POST', $path, $query, isReadOnly: true);
+            $exchange = $read($page);
             $found = $exchange->data(
                 static fn (array $data): array => Payload::of($data)->decodeList($listKey, $decoder),
             );

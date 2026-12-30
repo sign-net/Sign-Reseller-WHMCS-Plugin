@@ -21,14 +21,14 @@ final class HostnameClaims
 
     /**
      * Another service on the same Sign.net server that has the address of the service asking for a portal, or comes
-     * first for a portal on it. A portal a deleted service left on it does not count: it may have been deleted since,
-     * which only Sign.net knows.
+     * first for a portal on it. A portal left on it by a service that was deleted, or that ended on another module's
+     * product, does not count: it may have been deleted since, which only Sign.net knows.
      */
     public function holder(ServiceLink $asking): ?ServiceLink
     {
         foreach ($this->links->withHostname($asking->hostname) as $link) {
             $isAnother = $link->serverId === $asking->serverId && $link->serviceId !== $asking->serviceId;
-            $isLeftBehind = $link->isLive() && self::wasDeleted($link);
+            $isLeftBehind = $link->isLive() && !(WhmcsServices::has($link) && WhmcsServices::holds($link));
             if ($isAnother && !$isLeftBehind && self::isHeld($link) && !self::givesWay($link, $asking)) {
                 return $link;
             }
@@ -93,7 +93,7 @@ final class HostnameClaims
     private static function isInDoubt(ServiceLink $link): bool
     {
         return $link->attemptState === ServiceLink::ATTEMPT_UNKNOWN
-            && (!self::wasDeleted($link) || UnansweredCall::mayStillBeRunning($link));
+            && (WhmcsServices::has($link) || UnansweredCall::mayStillBeRunning($link));
     }
 
     /**
@@ -103,16 +103,8 @@ final class HostnameClaims
     private static function isWaiting(ServiceLink $link): bool
     {
         return $link->state === ServiceLink::STATE_PENDING
-            && !self::wasDeleted($link)
+            && WhmcsServices::has($link)
             && !in_array(WhmcsServices::status($link->serviceId), WhmcsServices::ENDED_STATUSES, true);
-    }
-
-    /** Whether WHMCS has deleted the service, and perhaps given its id to a newer one. */
-    private static function wasDeleted(ServiceLink $link): bool
-    {
-        $service = WhmcsServices::identity($link->serviceId);
-
-        return $service === null || !$link->isFor($service);
     }
 
     private static function isKeptByItsPortal(ServiceLink $link): bool

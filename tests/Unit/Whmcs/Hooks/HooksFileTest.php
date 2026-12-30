@@ -12,6 +12,7 @@ use SignNet\Whmcs\Admin\EmailTemplateInstaller;
 use SignNet\Whmcs\Db\Schema;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
+use SignNet\Whmcs\Import\PortalImport;
 use WHMCS\Database\Capsule;
 
 /**
@@ -71,6 +72,21 @@ final class HooksFileTest extends DatabaseTestCase
         self::assertCount(2, $errors);
         self::assertStringStartsWith('Your first and last name are both needed', $errors[0]);
         self::assertStringStartsWith('Sign.net Starter: ', $errors[1]);
+    }
+
+    #[Test]
+    public function theCheckoutRulesDoNotStopTheOrderAnImportPlaces(): void
+    {
+        $productId = WhmcsCatalogueSchema::insertProduct('Sign.net Starter', 'signnet');
+        $_SESSION['cart']['products'] = [['pid' => $productId, 'domain' => 'acme']];
+        $isImporting = new \ReflectionProperty(PortalImport::class, 'isRunning');
+        $isImporting->setValue(null, true);
+
+        try {
+            self::assertSame([], self::$hooks['ShoppingCartValidateCheckout'](['custtype' => 'new']));
+        } finally {
+            $isImporting->setValue(null, false);
+        }
     }
 
     #[Test]

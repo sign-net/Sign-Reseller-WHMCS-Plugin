@@ -8,6 +8,7 @@ use SignNet\Tests\Support\ModuleTestCase;
 use SignNet\Tests\Support\WhmcsCatalogueSchema;
 use SignNet\Tests\Support\WhmcsFake;
 use SignNet\Whmcs\Admin\AdminRouter;
+use WHMCS\User\Admin;
 
 /**
  * Renders the addon's admin pages the way its output function does, with a fake Sign.net behind them.
@@ -21,6 +22,7 @@ abstract class AdminPageTestCase extends ModuleTestCase
         parent::setUp();
         WhmcsCatalogueSchema::create();
         WhmcsCatalogueSchema::insertCurrency('USD', true);
+        WhmcsFake::$admin = new Admin(['Add New Order']);
     }
 
     /**

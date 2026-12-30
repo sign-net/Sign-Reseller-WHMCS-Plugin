@@ -66,6 +66,7 @@ final class PortalsPageTest extends AdminPageTestCase
             $html,
         );
         self::assertStringContainsString('id=102">#102</a> Pending</td><td>Not read yet</td>', $html);
+        self::assertStringContainsString('action=import" class="btn btn-default">Import existing portals</a>', $html);
         self::assertStringContainsString('<a href="' . self::PEOPLE_URL . '" class="btn btn-default btn-sm">', $html);
         self::assertStringNotContainsString('#103', $html);
         self::assertStringNotContainsString('#104', $html);

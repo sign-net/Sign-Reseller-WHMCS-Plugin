@@ -27,6 +27,11 @@ final class WhmcsSchema
             $table->string('username')->default('');
             $table->string('domainstatus')->default('Pending');
             $table->text('suspendreason')->nullable();
+            $table->string('billingcycle')->default('');
+            $table->decimal('amount', 16, 2)->default(0);
+            $table->string('paymentmethod')->default('');
+            $table->date('nextduedate')->nullable();
+            $table->date('nextinvoicedate')->nullable();
         });
 
         $schema->create('tblclients', static function (Blueprint $table): void {
@@ -34,6 +39,10 @@ final class WhmcsSchema
             $table->string('firstname')->default('');
             $table->string('lastname')->default('');
             $table->string('companyname')->default('');
+            $table->string('email')->default('');
+            $table->string('status')->default('Active');
+            $table->unsignedInteger('currency')->default(1);
+            $table->string('defaultgateway')->default('');
         });
 
         $schema->create('tblservers', static function (Blueprint $table): void {

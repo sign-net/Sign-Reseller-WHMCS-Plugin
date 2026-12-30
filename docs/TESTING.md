@@ -63,7 +63,7 @@ Use these values, so the messages you see match this guide.
 |---|---|
 | Your own packages | `QA1-START` “QA Starter”: Monthly, base price 19.00, Documents 100, Seats 5, Templates 3.<br>`QA1-PRO` “QA Pro”: Monthly, base price 49.00, Documents 500, Seats 20, Templates 10, Notarisations 20.<br>`QA1-YEAR` “QA Yearly”: Annually, base price 190.00, Documents 100, Seats 5 (B13).<br>`QA1-MINI` “QA Mini”: Monthly, base price 9.00, Documents 2, Seats 2, Templates 1 (J1). |
 | Add-ons | `QA1-SEATS` “5 extra seats”: Monthly, 5.00 per unit, grants Seats 5.<br>`QA1-TAGS`, named `<i>QA</i> & "tags" &amp;`: Monthly, 1.00 per unit, grants Seats 1 (B10).<br>`QA1.DOT` “QA dot”: Monthly, 1.00 per unit, grants Seats 1 (B11).<br>`QA1-ONCE` “QA once”: One time, 20.00 per unit, grants Documents 50 (B14). |
-| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p24.qa1.example.com`, as each case says, `late.qa1-dns.example.com` in C13, and `p25.qa1-dns.example.com` (J1), p26 (J5), p27 (K8), p28 (L3), p29 (L4), p30 (M1), and p31 and p32 (M2). Only p01 and p25 need DNS; from its fourth day the Dashboard lists an active portal without it (C13). |
+| Portal addresses | `p01.qa1-dns.example.com` for the first portal (C2). Then `p02.qa1.example.com` to `p24.qa1.example.com`, as each case says, `late.qa1-dns.example.com` in C13, and `p25.qa1-dns.example.com` (J1), p26 (J5), p27 (K8), p28 (L3), p29 (L4), p30 (M1), p31 and p32 (M2), p33 to p37 (F9 to F14), and p38 (G17). Only p01 and p25 need DNS; from its fourth day the Dashboard lists an active portal without it (C13). |
 
 ### On Sign.net staging
 
@@ -1136,6 +1136,129 @@ straight away, so this case writes the earlier state by hand.
   gave p02 in F1 was the client, the entry ends instead with “Sign.net sent them no email: click "Resend owner
   invite" if they have no password yet.”
 
+**F9 · critical · Import a portal**
+
+1. In the console, provision `p33.qa1.example.com` on QA Starter as in F1, with the test client's name and email
+   address as its owner's.
+2. On Addons → Sign.net Reseller → Portals, click “Import existing portals”, then “Import” beside p33.
+3. Click “Choose” beside the test client. Click “Import this portal” with the form as it is.
+4. Under “Product and billing cycle”, choose “QA Starter (#<id>): Monthly, 19.00 <currency>”. Set “Next due date” to a
+   day two months from now, and choose the payment gateway you can mark paid by hand. Click “Import this portal”.
+5. Open the new service, then its order.
+
+- [ ] In step 2, the list has p33, with its owner, “QA Starter (QA1-START)” and the day you made it. It has neither
+  p01 nor p02, which services manage. Above it stands how many portals it has. p33's page asks “Whose portal is it?”.
+  It has searched for the owner's address, so it lists the test client, but it has chosen nobody.
+- [ ] Step 3 imports nothing. It says “Choose a product and billing cycle.” and “Give a next due date after today.”,
+  and also “Choose a payment method.” if the client has none of their own.
+- [ ] Step 4 says “p33.qa1.example.com is imported: service #<id> for <client> (#<id>), on order #<id>.”, “WHMCS bills
+  them 19.00 <currency> monthly, next due on <date>. It invoices that payment as for any service: the import itself
+  asked for no invoice and no email.” and “The portal's owner signs in as <client's email>.” The list below no longer
+  has p33.
+- [ ] The service is Active. Its Registration Date is today, its Next Due Date is the day you chose, and its Recurring
+  Amount is 19.00. Its Username is p33's tenant id. Its Domain and “Portal address” read `p33.qa1.example.com`. Its
+  Sign.net fields show p33 with “QA Starter (QA1-START)”, and there is no “Needs attention”.
+- [ ] The order is Active. On the client's profile, the Invoices and Emails tabs list nothing new.
+- [ ] The activity log has “Sign.net: service #<id> linked to the existing portal p33.qa1.example.com, owned by
+  <client's email>.” In the module log, every Sign.net call since step 2 starts “GET”, except “POST
+  /api/v1/auth/token”: nothing changed the portal.
+- [ ] Write down whether your own staff got an email about the order, whether WHMCS's activity log says that it ran the
+  module's Create for the service, and, if you use fraud protection, whether WHMCS checked the order. Its
+  documentation does not say.
+
+**F10 · high · A portal with add-ons, on an address a service has**
+
+1. As the test client, order QA Starter on `p34.qa1.example.com` with “5 extra seats” set to 2, and pay. In the
+   console's Accounts list, open the p34 row, click “Add add-on”, and add one unit of QA1-TAGS, which QA Starter does
+   not offer since B10.
+2. On its service, click “Unlink (keeps the portal)”. On the addon's Portals tab, click “Import existing portals”.
+3. Set the service's Status to Cancelled and save. Reload the list, and click “Import” beside p34.
+4. Import p34 for the test client as in F9, with a next due date three days from now.
+5. On the new service, click “Apply plan”.
+
+- [ ] In step 2, p34 has no “Import”. Beside it stands “Service #<id> (Active) of <client> (#<id>) already has this
+  portal's address or tenant id, so importing would bill it twice. Anyone can order an address. If the portal is this
+  client's, put the tenant id <id> in the service's Username, choose the Sign.net server, save, and click "Link
+  existing portal": they then control the portal. If it is not, correct the service's Portal address, Domain and
+  Username first, or set its Status to Cancelled if they no longer have it.”
+- [ ] In step 3, p34 has “Import”. Its page says that it holds “QA Starter (QA1-START)” and both add-ons, “QA1-SEATS ×
+  2” and “QA1-TAGS × 1”.
+- [ ] Step 4 says “WHMCS bills them 29.00 <currency> monthly, next due on <date>. …”: the product's 19.00, and 5.00
+  for each unit of “5 extra seats”, which reads 2 on the service.
+- [ ] It also warns “WHMCS bills nothing for these add-ons of the portal, because the product does not sell them or
+  they have no price in <currency> for this billing cycle: QA1-TAGS × 1. To bill for them, raise Recurring Amount on
+  the service.”
+- [ ] Step 5 succeeds, and “Package” still reads “QA Starter (QA1-START)”, with both add-ons.
+
+**F11 · high · The first invoice after an import**
+
+1. In System Settings → Automation Settings, check that “Invoice Generation” is 3 days or more.
+2. Run `php -q <path to>/crons/cron.php do --CreateInvoices`, look at the client's invoices, then run it again.
+3. Terminate p33 and p34.
+
+- [ ] The first run makes one invoice for F10's new service: 29.00, due on the day you chose, with no setup fee. It
+  makes none for F9's service, which is due in two months.
+- [ ] The second run makes no other.
+
+**F12 · high · Choosing the client**
+
+1. Add two clients: Pat O'Hara, of the company `O'Hara & Sons`, and Olive O'Hara, with no company. Give each an alias of
+   the second mailbox as email address. Set Olive's Status to Closed.
+2. In the console, provision `p35.qa1.example.com` on QA Pro as in F1, with another alias as its owner's email address,
+   one no client has.
+3. As the test client, order QA Pro with Portal address `p35.qa1.example.com`, and do not pay. On the Portals tab,
+   click “Import existing portals”.
+4. Cancel that order. Reload the list, and click “Import” beside p35.
+5. Under “Find a client”, type `O'Hara`, and click “Search”.
+6. Click “Choose” beside O'Hara & Sons, and open the list under “Product and billing cycle”.
+
+- [ ] In step 3, p35 has no “Import”. Beside it stands what F10 says, about the unpaid order's service, which is
+  “(Pending)”. It ends in “If an import made it more than five minutes ago, it was cut off: cancel its order, then
+  import the portal again.”
+- [ ] Step 4 says “No client matches "<the owner's address>".”
+- [ ] Step 5 lists “O'Hara & Sons (#<id>)” and “Olive O'Hara (#<id>)”, exactly like that. Olive has “WHMCS takes no
+  orders for a closed client.” in place of “Choose”.
+- [ ] Step 6 warns “The portal's owner signs in as <address>, which is neither this client's email address nor that of
+  one of its users. Check that this is the right client: importing gives them control of the portal, and leaves its
+  owner as it is.”
+- [ ] “QA Pro (#<id>): Monthly, 49.00 <currency>” is the first product on the list. QA Starter's line ends in “(sells
+  another package)”.
+
+**F13 · high · A retired product, a free one, and who may import**
+
+1. On QA Pro's Details tab, tick “Retired” and save. Import p35 for O'Hara & Sons on QA Pro, with a next due date a
+   month from now. Then untick “Retired” and save.
+2. On QA1-START, click “WHMCS product” and create the product “QA Free”. On its Pricing tab choose “Free”, on its
+   Details tab tick “Hidden”, and save.
+3. In the console, provision `p36.qa1.example.com` on QA Starter as in F1. Import it for the test client on QA Free,
+   leaving “Next due date” empty.
+4. Give an administrator a role that may open the addon (A1) but lacks the permission “Add New Order”. Sign in as
+   them, open the Portals tab, and click “Import existing portals”.
+5. Sign in as yourself again, and terminate p35 and p36.
+
+- [ ] Step 1 imports p35, though WHMCS sells QA Pro to nobody meanwhile.
+- [ ] In step 3, the product reads “QA Free (#<id>): Free”. The page then says “The product is free, so WHMCS never
+  invoices it. It was told to send them no email about this.” The service is Active, and its billing cycle is Free
+  Account.
+- [ ] In step 4, the page says only “Importing a portal places an order, and your administrator role may not add
+  orders. It needs the permission "Add New Order".”
+
+**F14 · normal · Importing a portal nobody is on**
+
+1. In the console, provision `p37.qa1.example.com` on QA Starter as in F1. Ask Sign.net to remove its owner, so that
+   nobody is on it.
+2. Click “Import” beside it. Under “Find a client”, type the test client's email address, and click “Search”. Import
+   p37 for them as in F9, without ticking the box at the end of the form.
+3. Tick the box, and click “Import this portal” again.
+4. Terminate p37.
+
+- [ ] The list says “None” under “Owner”, and p37's page “None. Nobody is on this portal yet.”
+- [ ] Step 2 is refused with “Nobody is on this portal, so importing it makes the client its owner. Tick the box to
+  agree.” The form still holds what you entered.
+- [ ] Step 3 says “The client is now the portal's owner. WHMCS's activity log says whether Sign.net emailed them a
+  link to set their password.” The activity log has F8's entry about the owner, for p37, and “Owner” on the service
+  page names the client.
+
 ### G. Deleting portals
 
 **G1 · critical · Terminate**
@@ -1220,10 +1343,14 @@ p01's domain was connected in C8.
    on its service.
 
 - [ ] The activity log has “Sign.net: WHMCS service #<id> was deleted, but its Sign.net portal p03.qa1.example.com
-  (tenant <id>) is still active. Delete it in your Sign.net console, or link it to another service.”
+  (tenant <id>) is still active. Delete it in your Sign.net console, link it to another service, or import it under
+  Addons > Sign.net Reseller > Portals.”
 - [ ] The Dashboard lists “WHMCS service deleted, portal still live”, against “#<id> (deleted)”, with “Delete the
-  portal (tenant <id>) in your Sign.net console, or link it to another service.”
+  portal (tenant <id>) in your Sign.net console, link it to another service, or import it on the Portals tab.” That
+  tab's “Import existing portals” lists p03, with “Import”.
 - [ ] Step 3 succeeds, the service's Sign.net fields show p03, and the Dashboard no longer lists the deleted service.
+  In the activity log, the entry that says the service was linked ends “Service #<id> no longer has it.”, with the
+  deleted service's id.
 - [ ] After step 4 the Dashboard lists neither service.
 - [ ] Step 5 makes a new portal: p03's domain was never connected, so its address was free. If Sign.net says the
   address is already in use, it could not read the domain when p03 was deleted.
@@ -1271,7 +1398,7 @@ p01's domain was connected in C8.
 **G9 · normal · A service with a deleted service's id**
 
 WHMCS can give a new service the id of a deleted one: MySQL 5.7 and MariaDB before 10.2.4 can after a restart,
-and an import can too. The plugin tells the two apart by the WHMCS order each service came from, so this case
+and a database import can too. The plugin tells the two apart by the WHMCS order each service came from, so this case
 changes the order the plugin recorded for a service, which looks the same to it.
 
 1. Order and pay QA Starter on `p12.qa1.example.com`, and note the service's id.
@@ -1301,9 +1428,9 @@ changes the order the plugin recorded for a service, which looks the same to it.
 - [ ] In step 5:
   - “Sign.net portal” reads “Unavailable:”, then the same message;
   - the Dashboard lists “WHMCS service deleted, portal still live” against “#<id>”, with “WHMCS has given the
-    deleted service's id to a newer service, which leaves this portal alone. Note its tenant id, <id>, before you
-    click "Unlink (keeps the portal)" on service #<id>: after that, WHMCS lists the portal nowhere. Then delete
-    the portal in your Sign.net console, or link it to another service.”;
+    deleted service's id to a newer service, which leaves this portal (tenant <id>) alone. Click "Unlink (keeps the
+    portal)" on service #<id>. Then delete the portal in your Sign.net console, link it to another service, or
+    import it on the Portals tab.”;
   - the client area shows “Unavailable”, and not p12's address;
   - the activity log has one entry for these pages, however often they are opened within an hour: “Sign.net: the
     service page could not show the portal of service #<id>:”, then the same message.
@@ -1323,7 +1450,8 @@ so this case changes what the plugin recorded for a service, which looks the sam
      attempt_at = created_at WHERE service_id = <id>;
    ```
 
-3. On the service, run “Terminate”, then click “Allow deletion” and run “Terminate” again.
+3. On the addon's Portals tab, click “Import existing portals”. Then, on the service, run “Terminate”, click “Allow
+   deletion” and run “Terminate” again.
 4. In WHMCS's database, run:
 
    ```sql
@@ -1334,6 +1462,8 @@ so this case changes what the plugin recorded for a service, which looks the sam
 5. On the service, run “Terminate”.
 
 - [ ] In step 3:
+  - the list has no “Import” beside p16, but “Service #<id> of <client> (#<id>) may have made this portal: Sign.net
+    never answered its Create. Run Create on that service again. If it made the portal, that links the two.”;
   - the first Terminate finds the portal and is refused with G1's message, “Not deleted: …”; the service's
     Sign.net fields show p16 again, and the activity log has “Sign.net: service #<id> linked to the portal
     p16.qa1.example.com. Its provisioning call went unanswered, and this portal fits that call: …”;
@@ -1354,13 +1484,14 @@ so this case changes what the plugin recorded for a service, which looks the sam
   the dashboard lists it if it does.”
 - [ ] In step 3, the Dashboard lists “WHMCS service deleted, portal may exist” against “#<id> (deleted)”, with
   “Sign.net never answered the call that was to make its portal. It has a portal on that address which no service
-  manages (tenant <id>): delete it in your Sign.net console, or link it to another service.”
+  manages (tenant <id>): delete it in your Sign.net console, link it to another service, or import it on the Portals
+  tab.”
 - [ ] In step 4, the Dashboard no longer lists it.
 - [ ] In step 5, checkout accepts the address, and the new portal is made.
 
 **G12 · normal · A deleted service's id, when neither service has an order**
 
-A service that an import or a script added may have no order. The plugin tells such services apart by their
+A service that a database import or a script added may have no order. The plugin tells such services apart by their
 registration date, so this case takes the order off a service and changes its registration date, which looks the
 same to it.
 
@@ -1447,6 +1578,26 @@ request, which looks the same to it.
 - [ ] In step 4, write down whether the client could ask again while the old request was there. WHMCS's documentation
   does not say.
 - [ ] Step 5 deletes p04.
+
+**G17 · normal · A service moved to a product of another kind**
+
+1. Create a product “QA Hosting” by hand in your product group, with no module and a Monthly price of 5.00.
+2. Order and pay QA Starter on `p38.qa1.example.com`. On its service's page, change the product to QA Hosting, set
+   Server to “None” if it still names your Sign.net server, and save. Open Addons → Sign.net Reseller → Dashboard.
+3. On the service, set Status to “Cancelled” and save. Open the Dashboard again.
+4. On a service of the test client without a portal (add an unpaid QA Starter order if you need one), set Username
+   to the tenant id the Dashboard gives, save, and click “Link existing portal”. Open the Dashboard again.
+5. Terminate p38. Delete the service of step 2, then QA Hosting.
+
+- [ ] After step 2, “Needs attention” lists “WHMCS service not on a Sign.net product, portal still live”, with “The
+  service still has this portal (tenant <id>), and you are billed for its package, but the service's product gives it
+  none of the buttons that manage a portal. Move the service to a product that sells one of your packages, or delete
+  the portal in your Sign.net console.”
+- [ ] After step 3, it says “Delete the portal (tenant <id>) in your Sign.net console, link it to another service, or
+  import it on the Portals tab.” instead.
+- [ ] Step 4 succeeds, and the Dashboard no longer lists the service of step 2. In the activity log, the entry that
+  says the service was linked ends “Service #<id> no longer has it.”, with the id of the service of step 2.
+- [ ] Step 5 deletes p38.
 
 ### H. The allowance
 
@@ -1981,12 +2132,18 @@ All on p25, whose service stays Active from J.
 
 1. On the WHMCS 8.13 install, do the [In WHMCS](#in-whmcs) setup steps.
 2. Run every **critical** case again, in order, with the next run number: codes `QA2-…`, and addresses
-   `p01.qa2-dns.example.com`, `p25.qa2-dns.example.com`, `p06.qa2.example.com` and `p30.qa2.example.com`. The same
-   test reseller and full key can be used.
+   `p01.qa2-dns.example.com`, `p25.qa2-dns.example.com`, `p06.qa2.example.com`, `p30.qa2.example.com` and
+   `p33.qa2.example.com`. The same test reseller and full key can be used.
+   - First archive the first run's packages and add-ons, on the addon's Packages and Add-ons pages of the WHMCS that run
+     used. This run's have the same names, and the console lists them by name and price only.
    - Add four cases the critical ones rely on: A5 step 2 (for C9's colour), B7 (for B9's second product), E3 (for
      G1's figures) and J2 step 2 (for J3's).
    - Run B10 too: it checks how WHMCS 8.13's order form shows an add-on's name. Run M2 too, on `p31.qa2.example.com` and
      `p32.qa2.example.com`: it checks how WHMCS 8.13 names a translated field to the module.
+   - Portals of the first run that are still live are on F9's import list too. Leave them alone.
+   - Run F10, on `p34.qa2.example.com`, and F11 too, with “Continuous Invoice Generation” ticked on the Invoices tab
+     of System Settings → General Settings: WHMCS then invoices by another date, which an import sets too. Untick it
+     afterwards.
    - C8 and J1 each need their DNS record.
    - Run H3 right after H2: J1's order needs the allowance it frees.
 3. Finish with [Cleaning up](#cleaning-up).
@@ -2014,6 +2171,16 @@ fails, the assumption is probably what broke.
 | WHMCS keeps whether a product is retired in `tblproducts.retired`, 1 or 0 | B16: the warning goes when QA Pro is retired |
 | WHMCS keeps the reason it suspended a service for in `tblhosting.suspendreason`, as it passed it to the module | D9 step 3: the Dashboard does not list the service |
 | Moving a service to another client keeps its `tblhosting.orderid` | G9 step 2: the refresh succeeds |
+| `AddOrder` makes no invoice and sends the client nothing when it is told so, and leaves the order and its service Pending | F9: the client has no new invoice or email, and the order could be accepted |
+| `UpdateClientProduct` makes a service Active without running the module or emailing the client | F9: no call in the module log changed the portal, WHMCS's activity log does not say that it ran Create, and the client has no new email |
+| `AcceptOrder`, told not to set the service up or email the client, runs no Create and sends no email | F9: WHMCS's activity log does not say that it ran Create, and the client has no new email |
+| `ModuleCustom` runs the module's “Link existing portal” | F9: the service's Sign.net fields show p33 |
+| WHMCS invoices by `tblhosting.nextduedate`, and by `tblhosting.nextinvoicedate` with “Continuous Invoice Generation” on | F11, on WHMCS 9.1 and on WHMCS 8.13 |
+| `UpdateClientProduct` takes a configurable option's quantity as `optionid` and `qty`, and works out the price again when it is told to | F10: two units, 29.00 |
+| `GetClients` finds a name WHMCS keeps HTML-encoded, when it is asked for the name as typed and as encoded | F12: `O'Hara` finds both clients |
+| WHMCS keeps what a customer enters in a product's custom field in `tblcustomfieldsvalues`, by field and service | F12 step 3: the unpaid order keeps p35 from being imported |
+| `AddOrder` takes a retired product and a hidden one, and a free one without a billing cycle | F13 steps 1 and 3 |
+| `hasPermission()` of WHMCS's `Admin` class knows a permission by the name Administrator Roles gives it | F9 opens the page, and F13 step 4 is refused |
 | WHMCS runs the hook `AfterCronJob` each time its cron runs | F7 step 4: the Dashboard follows without the service being opened |
 | What the hook `ClientAreaPageProductDetails` answers replaces the page's own variables | C7: no Username or Server Name |
 | WHMCS passes the add-on's id, as `addonId`, when it runs the module for a product add-on | E10 step 3: each command is refused |
@@ -2050,16 +2217,23 @@ It also checks what the plugin assumes of Sign.net's reseller console, which it 
 | A package that gives no notarisations leaves the portal notarising from the reseller's own allowance | C7: no Notarisations line |
 | Unassigning a package ends its add-ons, and they can be attached again straight away | E3: QA1-SEATS is there on the new package |
 
-The run cannot settle two assumptions, and it does not need to:
+The run cannot settle three assumptions, and it does not need to:
 
 - **Whether WHMCS stores a dropdown setting's key or its label.** The plugin reads either. G7 and H4 check
   that a setting changed on WHMCS's Module Settings form takes effect.
 - **Whether WHMCS gives the Sign.net package dropdown the product's server.** When it does not, the plugin
   uses the addon's Sign.net server. With a single server, as here, both give the same list.
+- **Whether WHMCS checks an order from its API as it checks a customer's.** The plugin's own checkout rules let an
+  import's order through: F10 imports a portal whose address they would refuse a customer.
 
 Nor can it show a portal whose owner Sign.net could not email, because nothing in WHMCS can cause that. Create
 still succeeds then, and until “Resend owner invite” does too, the service page's “Needs attention” and the
 Dashboard's “The owner was not emailed” ask for it. The automated tests cover it.
+
+Nor can it show an import that stops once WHMCS has made the order. The page then names the order and the service, and
+the Dashboard lists the service under “Import not finished”. If the import cannot tell which service WHMCS made, the page
+and the activity log say how to find it instead. Once that order is cancelled, the portal can be imported again. The
+automated tests cover that too.
 
 ## Reporting a failure
 

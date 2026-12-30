@@ -73,6 +73,23 @@ final class PriceMapper
         return false;
     }
 
+    /**
+     * What a product costs in each billing cycle it is sold for.
+     *
+     * @param array<string, mixed> $pricing A row of tblpricing.
+     *
+     * @return array<string, string> WHMCS's name for the cycle => amount, with two decimals.
+     */
+    public static function offered(array $pricing): array
+    {
+        $sold = array_filter(
+            array_intersect_key($pricing, self::COLUMNS),
+            static fn (mixed $amount): bool => (float) $amount >= 0,
+        );
+
+        return array_map(static fn (mixed $amount): string => sprintf('%.2F', (float) $amount), $sold);
+    }
+
     public static function toDecimal(int $minor): string
     {
         $absolute = abs($minor);

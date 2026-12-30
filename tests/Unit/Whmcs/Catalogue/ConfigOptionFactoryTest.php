@@ -47,6 +47,10 @@ final class ConfigOptionFactoryTest extends DatabaseTestCase
             [$row['optionname'], (string) $row['optiontype'], (int) $row['qtyminimum'], (int) $row['qtymaximum']],
         );
         self::assertSame([$this->starterId], $option->linkedProductIds);
+        self::assertSame(
+            (int) Capsule::table('tblproductconfigoptionssub')->where('configid', $option->optionId)->value('id'),
+            $option->unitId,
+        );
     }
 
     #[Test]
@@ -259,6 +263,18 @@ final class ConfigOptionFactoryTest extends DatabaseTestCase
         Capsule::table('tblproductconfigoptions')->insert($copy);
 
         self::assertSame($option->optionId, $factory->find('SEATS5')?->optionId);
+    }
+
+    #[Test]
+    public function itKeepsToTheFirstUnitWhenTheOptionWasGivenAnother(): void
+    {
+        $factory = new ConfigOptionFactory();
+        $option = $factory->save(self::addon(), 50, []);
+        Capsule::table('tblproductconfigoptionssub')->insert(
+            ['configid' => $option->optionId, 'optionname' => 'Another unit', 'sortorder' => 0, 'hidden' => 0],
+        );
+
+        self::assertSame($option->unitId, $factory->find('SEATS5')?->unitId);
     }
 
     #[Test]

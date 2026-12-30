@@ -6,6 +6,7 @@ namespace SignNet\Tests\Unit\Whmcs\Module;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use SignNet\Tests\Support\ModuleTestCase;
 use SignNet\Tests\Support\SignNetResponses as R;
 use SignNet\Tests\Support\WhmcsCatalogueSchema;
@@ -815,11 +816,13 @@ final class ServerModuleTest extends ModuleTestCase
     }
 
     #[Test]
-    public function linkExistingPortalRefusesOneAnotherServiceHolds(): void
+    #[TestWith([ServiceLink::STATE_ACTIVE])]
+    #[TestWith([ServiceLink::STATE_TERMINATED])]
+    public function linkExistingPortalRefusesOneAnotherServiceHolds(string $state): void
     {
         $this->insertService();
         $this->insertService(202, 'Active');
-        $this->links->save(new ServiceLink(202, $this->serverId, R::TENANT_ID, 'sign.acme.test'));
+        $this->links->save(new ServiceLink(202, $this->serverId, R::TENANT_ID, 'sign.acme.test', state: $state));
         $this->queueToken();
         $this->transport->queueData(R::labels([R::TENANT_ID => 'sign.acme.test']));
 

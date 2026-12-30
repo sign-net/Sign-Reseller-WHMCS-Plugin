@@ -6,11 +6,15 @@ namespace SignNet\Tests\Unit\Whmcs\Module;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use SignNet\Tests\Support\MeanwhileTransport;
 use SignNet\Tests\Support\ModuleTestCase;
 use SignNet\Tests\Support\SignNetResponses as R;
+use SignNet\Tests\Support\WhmcsFake;
 use SignNet\Whmcs\Admin\Dashboard\AttentionList;
 use SignNet\Whmcs\Admin\EmailTemplateInstaller;
+use SignNet\Whmcs\ClientFactory;
 use SignNet\Whmcs\Db\Rows;
+use SignNet\Whmcs\Db\Schema;
 use SignNet\Whmcs\Db\ServiceLink;
 use SignNet\Whmcs\Db\ServiceRepository;
 use SignNet\Whmcs\Hooks\WelcomeEmailFields;
@@ -325,6 +329,142 @@ final class LinkPortalTest extends ModuleTestCase
         $columnsLeft = array_diff_assoc($waiting->toRow(), $fresh->toRow());
         self::assertSame([], array_intersect_assoc($columnsLeft, $link->toRow()), 'Nothing of it is kept.');
         self::assertSame(self::ORDER_ID, $link->orderId, 'The link is still that of the same WHMCS order.');
+    }
+
+    #[Test]
+    public function theServiceThePortalIsTakenFromNoLongerNamesIt(): void
+    {
+        $this->endedServiceWithThePortal();
+
+        self::assertSame('success', signnet_linkPortal($this->params(['username' => R::TENANT_ID])));
+
+        self::assertSame(['', R::TENANT_ID], [$this->username(202), $this->username(self::SERVICE_ID)]);
+        self::assertStringEndsWith(' Service #202 no longer has it.', WhmcsFake::activityMessages()[0] ?? '');
+    }
+
+    #[Test]
+    public function aServiceThatVersionOneUnlinkedFromThePortalNoLongerNamesIt(): void
+    {
+        foreach ([202 => R::TENANT_ID, 203 => 'acme'] as $serviceId => $username) {
+            $this->insertService($serviceId, 'Active');
+            Capsule::table('tblhosting')->where('id', $serviceId)->update(['username' => $username]);
+        }
+        $this->transport->queueData(R::labels([R::TENANT_ID => 'sign.acme.test']));
+        $this->transport->queueData(R::label());
+
+        self::assertSame('success', signnet_linkPortal($this->params(['username' => R::TENANT_ID])));
+
+        self::assertSame(['', 'acme'], [$this->username(202), $this->username(203)]);
+        self::assertStringNotContainsString('no longer has it', WhmcsFake::activityMessages()[0] ?? '');
+    }
+
+    #[Test]
+    public function aPortalItsServiceGotBackMeanwhileStaysThere(): void
+    {
+        $former = $this->endedServiceWithThePortal();
+        $this->whileWaitingForThePortal(function () use ($former): void {
+            Capsule::table('tblhosting')->where('id', 202)->update(['domainstatus' => 'Active']);
+            $this->links->save($former->with(['state' => ServiceLink::STATE_ACTIVE]));
+        });
+
+        self::assertSame(
+            'That portal is linked to service #202.',
+            signnet_linkPortal($this->params(['username' => R::TENANT_ID])),
+        );
+
+        self::assertSame(202, $this->links->findByTenant(R::TENANT_ID)?->serviceId);
+        self::assertNull($this->links->find(self::SERVICE_ID));
+        self::assertSame([R::TENANT_ID, ''], [$this->username(202), $this->username(self::SERVICE_ID)]);
+    }
+
+    #[Test]
+    public function aPortalThatItsFormerServiceWasGivenMeanwhileIsKept(): void
+    {
+        $former = $this->endedServiceWithThePortal();
+        $this->whileWaitingForThePortal(function () use ($former): void {
+            $this->links->save($former->with([
+                'tenantId' => self::OTHER_TENANT,
+                'hostname' => 'sign.other.test',
+                'state' => ServiceLink::STATE_ACTIVE,
+            ]));
+        });
+
+        self::assertSame('success', signnet_linkPortal($this->params(['username' => R::TENANT_ID])));
+
+        self::assertSame(self::SERVICE_ID, $this->links->findByTenant(R::TENANT_ID)?->serviceId);
+        self::assertSame(202, $this->links->findByTenant(self::OTHER_TENANT)?->serviceId);
+    }
+
+    #[Test]
+    public function itTriesAgainWhenMysqlEndsItForAnotherRequest(): void
+    {
+        $this->transport->queueData(R::labels([R::TENANT_ID => 'sign.acme.test']));
+        $this->transport->queueData(R::label());
+        $isFirstTry = true;
+        Capsule::connection()->beforeExecuting(static function (string $query) use (&$isFirstTry): void {
+            if ($isFirstTry && str_contains($query, Schema::USAGE)) {
+                $isFirstTry = false;
+                throw new \PDOException('SQLSTATE[40001]: Serialization failure: 1213 Deadlock found when trying to '
+                    . 'get lock; try restarting transaction');
+            }
+        });
+
+        self::assertSame('success', signnet_linkPortal($this->params(['username' => R::TENANT_ID])));
+
+        self::assertSame([false, R::TENANT_ID], [$isFirstTry, $this->link()->tenantId]);
+    }
+
+    #[Test]
+    public function itClaimsThePortalBeforeItChangesWhmcsServices(): void
+    {
+        $this->transport->queueData(R::labels([R::TENANT_ID => 'sign.acme.test']));
+        $this->transport->queueData(R::label());
+        $changed = [];
+        Capsule::connection()->beforeExecuting(static function (string $query, array $values) use (&$changed): void {
+            if (preg_match('/^(?:insert into|update) ["`](\w+)/', $query, $table) === 1) {
+                $changed[] = in_array(R::TENANT_ID, $values, true) ? $table[1] : '';
+            }
+        });
+
+        self::assertSame('success', signnet_linkPortal($this->params(['username' => R::TENANT_ID])));
+
+        self::assertSame([Schema::SERVICES, 'tblhosting'], array_values(array_unique(array_filter(
+            $changed,
+            static fn (string $table): bool => $table !== '',
+        ))), 'MySQL would end one of two simultaneous requests twice.');
+    }
+
+    /**
+     * Service 202, which WHMCS has ended, with the portal: the plugin recorded it as deleted, and Sign.net has it.
+     */
+    private function endedServiceWithThePortal(): ServiceLink
+    {
+        $this->insertService(202, 'Cancelled');
+        Capsule::table('tblhosting')->where('id', 202)->update(['username' => R::TENANT_ID]);
+        $this->transport->queueData(R::labels([R::TENANT_ID => 'sign.acme.test']));
+        $this->transport->queueData(R::label());
+
+        return $this->links->save(new ServiceLink(
+            202,
+            $this->serverId,
+            R::TENANT_ID,
+            'sign.acme.test',
+            state: ServiceLink::STATE_TERMINATED,
+        ));
+    }
+
+    /** Lets another request do $work while Sign.net is asked for the portal. */
+    private function whileWaitingForThePortal(\Closure $work): void
+    {
+        ClientFactory::useTestDoubles(
+            new MeanwhileTransport($this->transport, 'GET ' . R::LABEL, $work),
+            $this->sleeper,
+        );
+    }
+
+    private function username(int $serviceId): string
+    {
+        return (string) Capsule::table('tblhosting')->where('id', $serviceId)->value('username');
     }
 
     /**

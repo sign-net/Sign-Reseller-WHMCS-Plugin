@@ -7,6 +7,7 @@ namespace SignNet\Tests\Unit\Whmcs\Module;
 use PHPUnit\Framework\Attributes\Test;
 use SignNet\Tests\Support\ModuleTestCase;
 use SignNet\Tests\Support\SignNetResponses as R;
+use SignNet\Tests\Support\WhmcsCatalogueSchema;
 use SignNet\Tests\Support\WhmcsFake;
 use SignNet\Whmcs\Db\Rows;
 use SignNet\Whmcs\Db\ServiceLink;
@@ -158,6 +159,23 @@ final class ReusedServiceIdTest extends ModuleTestCase
         self::assertSame('success', $onceUnlinked);
         $link = $this->links->find(102);
         self::assertSame([self::OLD_TENANT_ID, 700], [$link?->tenantId, $link?->orderId]);
+    }
+
+    #[Test]
+    public function aNewerServiceOfAnotherModuleHasNothingToUnlinkItWithSoItMovesAtOnce(): void
+    {
+        $hosting = WhmcsCatalogueSchema::insertProduct('Web hosting', 'cpanel');
+        Capsule::table('tblhosting')->where('id', self::SERVICE_ID)->update(['packageid' => $hosting]);
+        $this->insertService(102, 'Active', 700);
+        $this->queueToken();
+        $this->transport->queueData(R::labels([self::OLD_TENANT_ID => self::OLD_HOST]));
+        $this->transport->queueData(R::label(['tenantId' => self::OLD_TENANT_ID, 'primaryHost' => self::OLD_HOST]));
+
+        $linked = signnet_linkPortal($this->params(['serviceid' => 102, 'username' => self::OLD_TENANT_ID]));
+
+        self::assertSame('success', $linked);
+        self::assertSame(102, $this->links->findByTenant(self::OLD_TENANT_ID)?->serviceId);
+        self::assertSame(ServiceLink::STATE_UNLINKED, $this->links->find(self::SERVICE_ID)?->state);
     }
 
     #[Test]

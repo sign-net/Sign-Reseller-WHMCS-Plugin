@@ -46,6 +46,22 @@ final class ConfigOptionFactory
     }
 
     /**
+     * Whether WHMCS charges for the option on services billed in the currency and cycle.
+     *
+     * @param string $cycle As tblpricing names it: monthly, for instance.
+     */
+    public static function isBilled(AddonOption $option, int $currencyId, string $cycle): bool
+    {
+        $price = Capsule::table('tblpricing')
+            ->where('type', self::PRICING_TYPE)
+            ->where('relid', $option->unitId)
+            ->where('currency', $currencyId)
+            ->value($cycle);
+
+        return (float) $price > 0;
+    }
+
+    /**
      * Creates the add-on's option priced per unit from the add-on or, when it already exists,
      * changes only its maximum, leaving its WHMCS prices as they are. Either way the option is
      * then linked to exactly the Sign.net products in $productIds; links to other products stay.
@@ -194,6 +210,7 @@ final class ConfigOptionFactory
     {
         return new AddonOption(
             (int) $row['id'],
+            (int) Capsule::table('tblproductconfigoptionssub')->where('configid', $row['id'])->min('id'),
             (int) $row['gid'],
             htmlspecialchars_decode((string) $row['name'], ENT_QUOTES),
             (int) $row['qtymaximum'],

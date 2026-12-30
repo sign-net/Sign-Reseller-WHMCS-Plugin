@@ -53,7 +53,7 @@ committed, in the files or in any commit a change adds.
 | `modules/servers/signnet/signnet.php` | The `signnet_*` functions WHMCS calls. Thin: each hands over to `Module\ServerModule`. |
 | `modules/addons/signnet_reseller/` | The addon's `signnet_reseller_*` functions and `hooks.php`. Thin too. WHMCS loads both on its pages, so they must load without the server module's folder, which holds their classes. |
 | `modules/servers/signnet/lib/ResellerApi/` | `SignNet\ResellerApi`: the API client. **Never references WHMCS** (CI greps for it), because it is meant to become a standalone package. |
-| `modules/servers/signnet/lib/Whmcs/` | `SignNet\Whmcs`: `Db/` (the plugin's tables and WHMCS's `tblhosting`), `Support/` (settings, logging, error text, HTML), `Provisioning/` (create, plan, lifecycle), `Module/` (what the entry functions do), `Usage/` (what portals used, and what counts as extra), `People/` and `Branding/` (a portal's people, colours and logos), `Customer/` (the customer's own pages), `Admin/`, `Catalogue/` and `Hooks/` (the addon). |
+| `modules/servers/signnet/lib/Whmcs/` | `SignNet\Whmcs`: `Db/` (the plugin's tables and WHMCS's `tblhosting`), `Support/` (settings, logging, error text, HTML), `Provisioning/` (create, plan, lifecycle), `Module/` (what the entry functions do), `Usage/` (what portals used, and what counts as extra), `People/` and `Branding/` (a portal's people, colours and logos), `Import/` (a service for a portal that has none), `Customer/` (the customer's own pages), `Admin/`, `Catalogue/` and `Hooks/` (the addon). |
 | `modules/servers/signnet/templates/` | Client-area Smarty templates. |
 | `modules/servers/signnet/texts.php` | What customers read, in English, as lines a reseller can copy into WHMCS's override files. |
 | `tests/` | PHPUnit. `tests/stubs/` fakes WHMCS; `tests/Support/` holds the base test cases and canned Sign.net answers. |
@@ -75,6 +75,13 @@ committed, in the files or in any commit a change adds.
 - **Creating a portal must stay idempotent.** `ProvisionService` records an attempt before calling
   Sign.net and, after a lost answer, looks for the portal before trying again. A hostname Sign.net
   says is taken is adopted only when this service's own unanswered attempt explains it. Keep both.
+- **An import places a real order, and links last.** `Import\PortalImport` asks WHMCS for the order, without an
+  invoice, an email or a run of Create, which does nothing if WHMCS runs it all the same. It looks up the service
+  WHMCS made in `tblhosting` rather than trust WHMCS's answer, and sets its dates before the order is accepted and
+  again after. Only the module's own "Link existing portal", run last, gives the service the portal, so whatever stops
+  an import before that leaves the portal as it was.
+- **No `signnet_ListAccounts`.** With it, WHMCS's *Sync Accounts* would match portals to clients by email address, and
+  could create clients and end services. Who gets a portal is the administrator's explicit choice.
 - **One command at a time on a service.** WHMCS runs the module from web requests, the cron and the
   module queue at once. A command that changes the service or its portal runs under
   `Provisioning\ServiceLock` and reads the service's link inside it. Never nest the lock: an approval

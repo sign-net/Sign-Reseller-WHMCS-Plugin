@@ -17,9 +17,12 @@ use SignNet\Whmcs\Db\WhmcsServices;
 final class ServiceCase
 {
     /**
-     * @param int|null $clientId The client of the WHMCS service that has the link's service id; null when none has.
+     * @param int|null $clientId The client of the WHMCS service that has the link's service id; null when none has, or
+     *     only a newer one of another module, which has no button to unlink the portal with.
      * @param string $status That service's status in WHMCS.
      * @param ServiceIdentity $service What tells that service from another that had its id.
+     * @param bool $hasButtons Whether that service's product is of this module. One of another module has none of the
+     *     buttons that manage a portal, and its Create and Terminate are for something else.
      * @param string|null $soldPackageId The Sign.net package that service's product sells; null when it sells none.
      * @param ServerPortals|null $portals Sign.net's portals on the server the link's portal is on; null when they
      *     could not be read.
@@ -29,21 +32,28 @@ final class ServiceCase
         private readonly ?int $clientId,
         public readonly string $status,
         public readonly ServiceIdentity $service,
+        private readonly bool $hasButtons,
         public readonly ?string $soldPackageId,
         public readonly ?ServerPortals $portals,
     ) {
     }
 
     /** Whether WHMCS has deleted the service the link was made for, and perhaps given its id to a newer one. */
-    public function hasLostItsService(): bool
+    public function isServiceDeleted(): bool
     {
         return $this->clientId === null || !$this->link->isFor($this->service);
     }
 
-    /** Whether WHMCS has given the deleted service's id to a newer service. */
+    /** Whether WHMCS has given the deleted service's id to a newer service, on which the portal is unlinked first. */
     public function hasNewerService(): bool
     {
-        return $this->clientId !== null && $this->hasLostItsService();
+        return $this->clientId !== null && $this->isServiceDeleted();
+    }
+
+    /** Whether no service is left to manage the portal from: its own was deleted, or has none of the buttons. */
+    public function hasLostItsService(): bool
+    {
+        return $this->isServiceDeleted() || !$this->hasButtons;
     }
 
     public function isBilled(): bool

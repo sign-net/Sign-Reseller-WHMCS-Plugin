@@ -29,7 +29,8 @@ final class AdminRouter
         . 'most 1 MB.';
 
     private const ONE_OF_SEVERAL = 'These pages show the Sign.net account of the server "%s", chosen under System '
-        . 'Settings > Addon Modules. Only the lists of portals cover all your servers.';
+        . 'Settings > Addon Modules. Only the lists of portals, and the pages about one portal, cover all your '
+        . 'servers.';
 
     private const TABS = [
         'dashboard' => 'Dashboard',

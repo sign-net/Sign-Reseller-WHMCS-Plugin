@@ -20,17 +20,14 @@ final class PortalTable
      */
     public static function render(AdminRequest $request, array $portals): string
     {
-        $support = '<p>' . AdminHtml::link(
-            $request->url(PortalsPage::PAGE, ['action' => PortalsPage::SUPPORT]),
-            'Where new owners ask for help',
-            'btn btn-default',
-        ) . '</p>';
+        $buttons = '<p>' . self::pageButton($request, PortalsPage::SUPPORT, 'Where new owners ask for help')
+            . ' ' . self::pageButton($request, PortalsPage::IMPORT, 'Import existing portals') . '</p>';
         if ($portals === []) {
-            return $support . '<p>No service manages a portal yet.</p>';
+            return $buttons . '<p>No service manages a portal yet.</p>';
         }
         $rows = array_map(static fn (ListedPortal $portal): array => self::row($request, $portal), $portals);
 
-        return $support . Html::table(
+        return $buttons . Html::table(
             ['Portal', 'Client', 'Service', 'Used of its package', ''],
             $rows,
             'table table-striped',
@@ -79,6 +76,11 @@ final class PortalTable
         return implode('<br>', $uses) . ($reading->isStale()
             ? sprintf('<br><small>Last read %s UTC</small>', gmdate('Y-m-d H:i', $reading->readAt))
             : '');
+    }
+
+    private static function pageButton(AdminRequest $request, string $action, string $label): string
+    {
+        return AdminHtml::link($request->url(PortalsPage::PAGE, ['action' => $action]), $label, 'btn btn-default');
     }
 
     private static function button(AdminRequest $request, ListedPortal $portal, string $action, string $label): string

@@ -12,6 +12,7 @@ use SignNet\ResellerApi\Http\Response;
 use SignNet\ResellerApi\Model\AllocationOutcome;
 use SignNet\ResellerApi\Model\ItemCode;
 use SignNet\ResellerApi\Model\PortalUser;
+use SignNet\ResellerApi\Model\PrivateLabel;
 use SignNet\ResellerApi\Model\ProvisionRequest;
 use SignNet\ResellerApi\Model\ProvisionResult;
 use SignNet\ResellerApi\Model\TenantStatus;
@@ -173,6 +174,9 @@ final class ResponseParsingTest extends ClientTestCase
         self::assertNull($label->package);
         self::assertNull($label->suspendedAt);
         self::assertSame('portal.acme.test', $label->customDomain);
+        self::assertFalse($label->hasNobody(), 'It has members.');
+        self::assertTrue(PrivateLabel::fromArray(['memberCount' => 0] + $body)->hasNobody());
+        self::assertFalse(PrivateLabel::fromArray(['memberCount' => 0] + ApiFixtures::privateLabel())->hasNobody());
     }
 
     #[Test]
@@ -304,6 +308,26 @@ final class ResponseParsingTest extends ClientTestCase
         self::assertSame('u-1', $second->userId);
         self::assertSame('Active', $second->status);
         self::assertSame(ApiFixtures::CREATED_AT, $second->createdAt);
+    }
+
+    #[Test]
+    public function itListsTheOwnerOfEveryPortalPageByPage(): void
+    {
+        $other = 'ffffffffffffffffffffffffffffffff';
+        $owner = ['role' => 'owner', 'isOwner' => true] + ApiFixtures::user();
+        $this->transport->queueData(['people' => [['tenantId' => self::T] + $owner], 'total' => 2]);
+        $this->transport->queueData([
+            'people' => [['tenantId' => $other, 'email' => 'ada@other.test'] + $owner],
+            'total' => 2,
+        ]);
+
+        $owners = $this->client->listOwners();
+
+        self::assertSame(
+            [self::T => 'member@acme.test', $other => 'ada@other.test'],
+            array_map(static fn (PortalUser $person): string => $person->email, $owners),
+        );
+        self::assertStringEndsWith('/people?role=owner&page=2&pageSize=200', $this->transport->lastRequest()->url);
     }
 
     /**

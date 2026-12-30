@@ -31,6 +31,11 @@ Notable changes to the plugin, newest first. The format follows
   checkout, or put it in your own words, in WHMCS's override files (`lang/overrides`). No update touches those, and a
   text you leave out shows in English. The order form's **Portal address** and **Portal name** can be translated in
   WHMCS too.
+- **Import existing portals**, also on the Portals tab, turns a portal you already have in Sign.net into a service of
+  the client you choose, on the product and next due date you choose. It asks WHMCS for no invoice and no email to the
+  client, and leaves the portal as it is, except that the client becomes the owner of a portal nobody is on. Your
+  administrator role needs WHMCS's permission *Add New Order*. The dashboard and the activity log now suggest it for a
+  portal whose WHMCS service was deleted.
 - The plugin runs on WHMCS 9.1, and on PHP 8.4.
 - **Allow deletion**, a new button on the service page, lets one **Terminate** within an hour delete a portal
   its product protects. The button deletes nothing itself.
@@ -40,6 +45,7 @@ Notable changes to the plugin, newest first. The format follows
   - an Active or Suspended service whose portal holds no package in Sign.net, another package than its product
     sells, or one that only Sign.net can end;
   - an active portal made more than three days ago whose address has never been seen working;
+  - a live portal whose service was moved to a product of another kind, such as web hosting, and has no buttons for it;
   - a portal whose package or add-ons could not be applied, with the reason and what to run next;
   - an order the plugin refused before asking Sign.net, such as one with no portal address or on a server without
     a usable API key.
@@ -80,7 +86,8 @@ Notable changes to the plugin, newest first. The format follows
 - Commands on one service run one after the other. One that finds another still running after five seconds
   changes nothing and says so.
 - **Link existing portal** names the linked portal's owner in the activity log, so you can check that it is the
-  client's.
+  client's, and the service that had the portal before, if one did. It takes the portal's tenant id out of any other
+  service's Username, so usage billing counts the portal for one service only.
 - **Unlink (keeps the portal)** names the portal's tenant id in the activity log, and empties the service's
   Username, so the service can be linked to another portal by the address in its Domain.
 - Sign.net now frees the address of a deleted portal whose domain was never connected, so the plugin no longer
@@ -203,8 +210,9 @@ Notable changes to the plugin, newest first. The format follows
 - A new WHMCS service given the id of a deleted one no longer takes over, or deletes, that service's live portal.
   Every action on it is refused with a message naming the portal until you click **Unlink (keeps the portal)**,
   and the dashboard lists the portal. Such services are told apart by their order, or by their registration date
-  when neither came from an order, as after an import. Nor does WHMCS's cron take a deleted service's
-  cancellation request for one of the new service.
+  when neither came from an order, as after a database import. A new service of another kind, such as web hosting, has
+  no such button, so you can link the portal to another service, or import it, at once. Nor does WHMCS's cron take a
+  deleted service's cancellation request for one of the new service.
 - The cancellation request a service's portal was deleted for no longer lets **Terminate** delete the service's next
   portal. WHMCS keeps old requests, so an overdue invoice was enough to lose a portal nobody had asked to delete. If a
   service already got its next portal with an earlier version, void the old request: see *Upgrading* in the
@@ -244,8 +252,10 @@ Notable changes to the plugin, newest first. The format follows
   portal's tenant id in its Username, so empty it before you link another portal.
 - The address of a portal you moved to another service with **Link existing portal** can be ordered again once
   that portal is deleted, unless its domain was connected. Checkout used to refuse it for good.
-- **Create** asks Sign.net for an address whose WHMCS service was deleted, instead of refusing the order for good
-  in the deleted service's name. Checkout still refuses such an address, because WHMCS cannot tell whether that
+- A portal whose service was moved to a product of another kind, such as web hosting, is no longer stuck with that
+  service once WHMCS has ended it: you can link the portal to another service, or import it.
+- **Create** asks Sign.net for an address whose WHMCS service was deleted, or ended after a move to a product of
+  another kind, instead of refusing the order for good in that service's name. Checkout still refuses such an address, because WHMCS cannot tell whether that
   portal is gone: make the order in the admin area.
 - **Unlink** works when the server has no API key or its record was deleted, and so does **Terminate** once the
   service has no portal.

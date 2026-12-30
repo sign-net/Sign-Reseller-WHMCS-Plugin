@@ -117,6 +117,15 @@ final class PriceMapperTest extends TestCase
     }
 
     #[Test]
+    public function itReadsWhatAProductCostsInEachCycleItIsSoldFor(): void
+    {
+        $pricing = ['type' => 'product', 'relid' => 3, 'msetupfee' => '5.00', 'monthly' => '49.00']
+            + ['quarterly' => '-1.00', 'annually' => '0.00'];
+
+        self::assertSame(['monthly' => '49.00', 'annually' => '0.00'], PriceMapper::offered($pricing));
+    }
+
+    #[Test]
     public function itPutsAOneTimeAddonPriceInTheMonthlyColumnOnly(): void
     {
         $pricing = PriceMapper::configOptionPricing(BillingCycle::ONE_TIME, 2500);

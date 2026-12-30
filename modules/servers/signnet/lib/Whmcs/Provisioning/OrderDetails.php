@@ -45,13 +45,7 @@ final class OrderDetails
         $customFields = self::stringMap($params['customfields'] ?? []);
         $client = self::stringMap($params['clientsdetails'] ?? []);
 
-        $hostname = HostnameNormalizer::normalize(
-            self::firstFilled([
-                $customFields[self::HOST_FIELD_KEY] ?? '',
-                $customFields[self::HOST_FIELD] ?? '',
-                (string) ($params['domain'] ?? ''),
-            ]),
-        );
+        $hostname = self::addressFrom($params);
         $owner = self::ownerFrom($params);
 
         return new self(
@@ -66,6 +60,24 @@ final class OrderDetails
             $owner['firstName'],
             $owner['lastName'],
         );
+    }
+
+    /**
+     * The address of the portal an order is for, as Sign.net would store it.
+     *
+     * @param array<string, mixed> $params WHMCS module parameters.
+     *
+     * @throws InvalidOrderException
+     */
+    public static function addressFrom(array $params): string
+    {
+        $customFields = self::stringMap($params['customfields'] ?? []);
+
+        return HostnameNormalizer::normalize(self::firstFilled([
+            $customFields[self::HOST_FIELD_KEY] ?? '',
+            $customFields[self::HOST_FIELD] ?? '',
+            (string) ($params['domain'] ?? ''),
+        ]));
     }
 
     /**

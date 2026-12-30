@@ -49,6 +49,23 @@ final class AdminHtml
     }
 
     /**
+     * A form that only asks for a page, so the browser's Back button shows its answer again.
+     *
+     * @param string $url A browser drops what such a form's own address asks for, so that goes along in hidden fields.
+     */
+    public static function searchForm(string $url, string $html): string
+    {
+        [$page, $query] = explode('?', $url, 2) + [1 => ''];
+        parse_str($query, $parameters);
+        $hidden = '';
+        foreach ($parameters as $name => $value) {
+            $hidden .= self::hidden((string) $name, is_string($value) ? $value : '');
+        }
+
+        return '<form' . self::attributes(['method' => 'get', 'action' => $page]) . '>' . $hidden . $html . '</form>';
+    }
+
+    /**
      * A one-button POST form, for actions such as archiving.
      */
     public static function postButton(string $action, string $text): string
